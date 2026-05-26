@@ -1,0 +1,25 @@
+{
+  "name": "lms",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend",
+    "shared"
+  ],
+  "scripts": {
+    "dev:frontend": "bun --filter @lms/frontend dev",
+    "dev:backend": "bun --filter @lms/backend dev",
+    "dev": "bun run --parallel dev:*",
+    "build:backend": "bun run --filter @lms/backend build",
+    "build:frontend": "bun run --filter @lms/frontend build",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "quality": "bun run lint && bun run fmt:check"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.51.0",
+    "oxlint": "^1.66.0"
+  }
+}

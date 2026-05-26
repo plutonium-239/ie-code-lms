@@ -1,0 +1,17 @@
+{
+  "ignorePatterns": [],
+  "printWidth": 140,
+  "arrowParens": "avoid",
+  "jsdoc": {
+    "bracketSpacing": true
+  },
+  "objectWrap": "collapse",
+  "overrides": [
+    {
+      "files": ["*.json"],
+      "options": {
+        "printWidth": 80
+      }
+    }
+  ]
+}
