@@ -1,6 +1,8 @@
 {
-  "ignorePatterns": [],
-  "printWidth": 140,
+  "ignorePatterns": ["dist/**", "*.min.js", "*.md"],
+  "sortImports": true,
+  "tabWidth": 4,
+  "printWidth": 120,
   "arrowParens": "avoid",
   "jsdoc": {
     "bracketSpacing": true

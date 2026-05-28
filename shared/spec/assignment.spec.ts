@@ -1,0 +1,183 @@
+import { createRoute, z } from "@hono/zod-openapi";
+
+import { ErrorSchema } from "./common";
+
+// Shared Assignment Schema
+export const AssignmentSchema = z
+  .object({
+    id: z.uuid(),
+    processId: z.uuid(),
+    type: z.enum(["Content", "Task"]),
+    taskId: z.uuid().optional(),
+    contentId: z.uuid().optional(),
+    assigneeId: z.uuid(),
+    title: z.string().optional(),
+    status: z.enum(["Pending", "In Progress", "Completed", "Archived", "Deleted"]),
+    maxAttempts: z.number().int().optional(),
+    passingScore: z.number().int().optional(),
+    dueDate: z.iso.datetime().optional(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .openapi("assignment");
+
+// # Create Assignment
+
+const createAssignmentReqSchema = AssignmentSchema.pick({
+  assigneeId: true,
+  processId: true,
+  type: true,
+  taskId: true,
+  contentId: true,
+  title: true,
+  maxAttempts: true,
+  passingScore: true,
+  dueDate: true,
+}).refine(
+  (data) =>
+    (data.type === "Content" && data.contentId && !data.taskId) ||
+    (data.type === "Task" && data.taskId && !data.contentId),
+  { message: "Must provide taskId for type='Task' or contentId for type='Content'", path: ["taskId", "contentId"] }
+);
+
+export const createAssignmentSpec = createRoute({
+  method: "post",
+  path: "/create",
+  request: { body: { content: { "application/json": { schema: createAssignmentReqSchema } } } },
+  responses: {
+    201: {
+      content: { "application/json": { schema: AssignmentSchema } },
+      description: "Assignment created successfully",
+    },
+    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+  },
+  description: "Create a new assignment",
+});
+
+// # Get Assignments By User
+
+export const getAssignmentsByUserSpec = createRoute({
+  method: "get",
+  path: "/user/{process_id}/{user_id}",
+  request: {
+    params: z.object({ process_id: z.uuid(), user_id: z.uuid() }),
+    query: z.object({
+      status: z.enum(["Pending", "In Progress", "Completed", "Archived", "Deleted"]).optional(),
+      query: z.string().optional(),
+      page: z.coerce.number().int().optional(),
+      limit: z.coerce.number().int().optional(),
+    }),
+  },
+  responses: {
+    200: {
+      content: { "application/json": { schema: AssignmentSchema.array() } },
+      description: "Assignments for the user",
+    },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "User or process not found" },
+  },
+  description: "Get assignments for a user within a process",
+});
+
+// # Get Assignments By Process
+
+export const getAssignmentsByProcessSpec = createRoute({
+  method: "get",
+  path: "/process/{process_id}",
+  request: { params: z.object({ process_id: z.uuid() }) },
+  responses: {
+    200: {
+      content: { "application/json": { schema: AssignmentSchema.array() } },
+      description: "Assignments for the process",
+    },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
+  },
+  description: "Get all assignments for a specific process",
+});
+
+// # Get Assignment By ID
+
+export const getAssignmentByIdSpec = createRoute({
+  method: "get",
+  path: "/{assignment_id}",
+  request: { params: z.object({ assignment_id: z.uuid() }) },
+  responses: {
+    200: { content: { "application/json": { schema: AssignmentSchema } }, description: "Assignment details" },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
+  },
+  description: "Get a specific assignment by ID",
+});
+
+// # Update Assignment
+
+const updateAssignmentReqSchema = z.object({ action: z.enum(["start", "complete"]) });
+
+export const updateAssignmentSpec = createRoute({
+  method: "patch",
+  path: "/update/{assignment_id}",
+  request: {
+    params: z.object({ assignment_id: z.uuid() }),
+    body: { content: { "application/json": { schema: updateAssignmentReqSchema } } },
+  },
+  responses: {
+    200: {
+      content: { "application/json": { schema: AssignmentSchema } },
+      description: "Assignment updated successfully",
+    },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
+    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+  },
+  description: "Start or complete an assignment",
+});
+
+// # Submit Assignment
+
+const submitAssignmentReqSchema = z.object({
+  answers: z
+    .array(
+      z.object({
+        questionId: z.uuid(),
+        selectedOptionIds: z.array(z.uuid()).optional(),
+        textAnswer: z.string().optional(),
+      })
+    )
+    .optional(),
+});
+
+export const submitAssignmentSpec = createRoute({
+  method: "patch",
+  path: "/submit/{assignment_id}",
+  request: {
+    params: z.object({ assignment_id: z.uuid() }),
+    body: { content: { "application/json": { schema: submitAssignmentReqSchema } } },
+  },
+  responses: {
+    200: {
+      content: { "application/json": { schema: AssignmentSchema } },
+      description: "Assignment submitted successfully",
+    },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
+    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+  },
+  description: "Submit answers for an assignment",
+});
+
+// # Assign Trainees
+
+const assignTraineesReqSchema = z.object({
+  traineeIds: z.array(z.uuid()).min(1, "At least one trainee ID is required"),
+});
+
+export const assignTraineesSpec = createRoute({
+  method: "post",
+  path: "/assign/{assignment_id}",
+  request: {
+    params: z.object({ assignment_id: z.uuid() }),
+    body: { content: { "application/json": { schema: assignTraineesReqSchema } } },
+  },
+  responses: {
+    201: { description: "Trainees assigned successfully" },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
+    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+  },
+  description: "Assign trainees to an existing assignment",
+});

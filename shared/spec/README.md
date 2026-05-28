@@ -5,20 +5,23 @@ On the backend, this will be used to construct the routers and to validate the r
 On the frontend, this will be used to construct a valid client and more importantly, ensure type safety for received data.
 
 The way to import any of these specs is:
+
 ```ts
-import { registerSpec } from '@lms/shared/spec/auth.spec'
-````
+import { registerSpec } from "@lms/shared/spec/auth.spec";
+```
+
 Don't define an `index.ts` file that re-exports the same entities.
 
 ### General Instructions (for Humans and Agents)
+
 1. Define generic schemas in `common.ts`
 2. Make route-specific files named `<route>.spec.ts`. For example, `auth.spec.ts`.
 3. In these route spec files, use `createRoute` to start a route definition and use `zod` to define the data structure expected for requests and responses. (refer to example below)
 4. If the schema has more than 2 fields, define it separately (like) the `registerReqSchema`, otherwise inline it.
 5. Define paths without any prefixes.
 6. Use semantically correct HTTP status codes.
-	- Use 409 for indicating duplicate entries
-	- Use 422 for Zod validation failed (not 400 - that is for malformed JSON)
+   - Use 409 for indicating duplicate entries
+   - Use 422 for Zod validation failed (not 400 - that is for malformed JSON)
 7. Don't add a status/message where an HTTP status code suffices. (for example, most requests that return HTTP 20x)
 8. For errors, a simple ErrorSchema has been defined for you in `common.ts`.
 9. Export only the complete route spec.
@@ -51,7 +54,10 @@ export const registerSpec = createRoute({
   request: { body: { content: { "application/json": { schema: registerReqSchema } } } },
   responses: {
     201: { description: "A new user is registered succcesfully" }, // no body
-    409: { content: { "application/json": { schema: ErrorSchema } }, description: "A user with this email or Employee ID already exists" },
+    409: {
+      content: { "application/json": { schema: ErrorSchema } },
+      description: "A user with this email or Employee ID already exists",
+    },
     422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
   },
   description: "Register a new user",

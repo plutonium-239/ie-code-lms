@@ -1,0 +1,149 @@
+import { createRoute, z } from "@hono/zod-openapi";
+
+import { ErrorSchema } from "./common";
+
+// Shared Task Schema
+export const TaskSchema = z
+  .object({
+    id: z.uuid(),
+    title: z.string(),
+    type: z.enum(["Quiz", "Simulation"]),
+    processId: z.uuid(),
+    description: z.string().optional(),
+    dueDate: z.iso.datetime().optional(),
+    maxAttempts: z.number().int(),
+    duration: z.number().int().optional(),
+    scoreDescription: z.string().optional(),
+    passingPercentage: z.number().int().optional(),
+    maxMarks: z.number().int().optional(),
+    status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .openapi("task");
+
+
+// # Create Task
+
+const createTaskReqSchema = TaskSchema.pick({
+  title: true,
+  type: true,
+  processId: true,
+  description: true,
+  dueDate: true,
+  maxAttempts: true,
+  duration: true,
+  scoreDescription: true,
+  passingPercentage: true,
+  maxMarks: true,
+}).extend({
+  questions: z.array(z.uuid()),
+});
+
+export const createTaskSpec = createRoute({
+  method: "post",
+  path: "/create",
+  request: { body: { content: { "application/json": { schema: createTaskReqSchema } } } },
+  responses: {
+    201: { content: { "application/json": { schema: TaskSchema } }, description: "Task created successfully" },
+    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+  },
+  description: "Create a new task",
+});
+
+// # Update Task
+
+const updateTaskReqSchema = TaskSchema.pick({
+  title: true,
+  type: true,
+  description: true,
+  dueDate: true,
+  maxAttempts: true,
+  duration: true,
+  scoreDescription: true,
+  passingPercentage: true,
+  maxMarks: true,
+  status: true,
+}).extend({
+  questions: z.array(z.uuid()),
+}).partial();
+
+export const updateTaskSpec = createRoute({
+  method: "patch",
+  path: "/update/{task_id}",
+  request: {
+    params: z.object({ task_id: z.uuid() }),
+    body: { content: { "application/json": { schema: updateTaskReqSchema } } },
+  },
+  responses: {
+    200: { content: { "application/json": { schema: TaskSchema } }, description: "Task updated successfully" },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Task not found" },
+    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+  },
+  description: "Update a task by ID",
+});
+
+// # Get Tasks By Process
+
+export const getTasksByProcessSpec = createRoute({
+  method: "get",
+  path: "/process/{process_id}",
+  request: {
+    params: z.object({ process_id: z.uuid() }),
+    query: z.object({
+      page: z.coerce.number().int(),
+      limit: z.coerce.number().int(),
+      type: z.enum(["Quiz", "Simulation"]),
+      status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
+    }).partial(),
+  },
+  responses: {
+    200: {
+      content: { "application/json": { schema: TaskSchema.array() } },
+      description: "List of tasks for the process",
+    },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
+  },
+  description: "Get paginated tasks for a specific process",
+});
+
+// # Get Task By ID
+
+export const getTaskByIdSpec = createRoute({
+  method: "get",
+  path: "/{task_id}",
+  request: { params: z.object({ task_id: z.uuid() }) },
+  responses: {
+    200: { content: { "application/json": { schema: TaskSchema } }, description: "Task details" },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Task not found" },
+  },
+  description: "Get a specific task by ID",
+});
+
+// # Publish Task
+
+export const publishTaskSpec = createRoute({
+  method: "patch",
+  path: "/publish/{task_id}",
+  request: { params: z.object({ task_id: z.uuid() }) },
+  responses: {
+    200: { content: { "application/json": { schema: TaskSchema } }, description: "Task published successfully" },
+    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Task not found" },
+  },
+  description: "Publish a draft task",
+});
+
+// # Check Title Availability
+
+export const checkTaskTitleSpec = createRoute({
+  method: "get",
+  path: "/check-title/{process_id}",
+  request: { params: z.object({ process_id: z.uuid() }), query: z.object({ title: z.string() }) },
+  responses: {
+    200: {
+      content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
+      description: "Whether the title is available",
+    },
+  },
+  description: "Check if a task title is available in a process",
+});
