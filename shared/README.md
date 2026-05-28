@@ -1,15 +1,9 @@
 # shared
 
-To install dependencies:
+This package (`@lms/shared`) is supposed to define things that the frontend and backend will be sharing.
 
-```bash
-bun install
-```
+This incldues:
+- common constants and enums
+- the API contract (`@lms/shared/spec`)
+- tbd
 
-To run:
-
-```bash
-bun run index.ts
-```
-
-This project was created using `bun init` in bun v1.3.9. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
