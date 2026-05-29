@@ -1,12 +1,13 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
+import { assignmentStatusValues, assignmentTypeValues, publishStatusValues } from "../enums";
 import { ErrorSchema } from "./common";
 
 export const ItemSchema = z.object({
     id: z.uuid(),
     module_id: z.uuid(),
     sort_order: z.int(),
-    type: z.enum(["Content", "Task"]),
+    type: z.enum(assignmentTypeValues),
     content_id: z.uuid().optional(),
     task_id: z.uuid().optional(),
 });
@@ -29,7 +30,7 @@ export const CourseSchema = z
         processId: z.uuid(),
         thumbnail: z.string().optional(),
         estimatedDuration: z.number().int().optional(),
-        status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
+        status: z.enum(publishStatusValues),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
         modules: z.array(ModuleSchema),
@@ -44,7 +45,7 @@ export const EnrollmentSchema = z
         traineeId: z.uuid(),
         processId: z.uuid(),
         assignedBy: z.uuid(),
-        status: z.enum(["Pending", "Completed", "In Progress", "Failed", "Archived"]),
+        status: z.enum(assignmentStatusValues),
         startedAt: z.iso.datetime().optional(),
         completedAt: z.iso.datetime().optional(),
         createdAt: z.iso.datetime(),

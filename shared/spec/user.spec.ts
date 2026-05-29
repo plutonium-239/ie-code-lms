@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
+import { processStatusValues, userRoleValues } from "../enums";
 import { ErrorSchema } from "./common";
 
 // Shared User Schema
@@ -9,11 +10,10 @@ export const UserSchema = z
         name: z.string(),
         email: z.email(),
         empId: z.string(),
-        role: z.enum(["Admin", "Trainer", "Trainee"]),
+        role: z.enum(userRoleValues),
         mobileNumber: z.string().optional(),
         permissions: z.array(z.enum(["Add Users", "Assign Tasks", "Review Tasks", "Add Content", "All"])).optional(),
         profilePicture: z.string().optional(),
-        status: z.enum(["Active", "Inactive"]).optional(),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
     })
@@ -30,7 +30,7 @@ export const getUsersByProcessSpec = createRoute({
             page: z.coerce.number().int().optional(),
             limit: z.coerce.number().int().optional(),
             query: z.string().optional(),
-            role: z.enum(["Admin", "Trainer", "Trainee"]).optional(),
+            role: z.enum(userRoleValues).optional(),
         }),
     },
     responses: {

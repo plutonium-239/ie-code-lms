@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
+import { processStatusValues } from "../enums";
 import { ErrorSchema } from "./common";
 
 // Reusable Base Process Output Schema
@@ -13,7 +14,7 @@ export const ProcessSchema = z
         maxTrainees: z.int(),
         profilePicture: z.url(),
         bannerImage: z.url(),
-        status: z.enum(["Active", "Inactive"]),
+        status: z.enum(processStatusValues),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
     })
@@ -21,7 +22,7 @@ export const ProcessSchema = z
 
 // # Create Process
 
-export const createProcessReqSchema = ProcessSchema.pick({
+const createProcessReqSchema = ProcessSchema.pick({
     name: true,
     description: true,
     metaDescription: true,
@@ -47,7 +48,7 @@ export const createProcessSpec = createRoute({
 
 // # Update Process
 
-export const updateProcessReqSchema = ProcessSchema.pick({
+const updateProcessReqSchema = ProcessSchema.pick({
     name: true,
     description: true,
     metaDescription: true,
@@ -120,9 +121,7 @@ export const getProcessByIdSpec = createRoute({
 
 // # Add Users to Process
 
-export const addUsersToProcessReqSchema = z.object({
-    userIds: z.array(z.uuid()).min(1, "At least one user ID is required"),
-});
+const addUsersToProcessReqSchema = z.object({ userIds: z.array(z.uuid()).min(1, "At least one user ID is required") });
 
 export const addUsersToProcessSpec = createRoute({
     method: "post",
@@ -140,22 +139,20 @@ export const addUsersToProcessSpec = createRoute({
 
 // # Get Process Asset Counts (Stats)
 
+const processStatsSchema = z.object({
+    contentCount: z.int(),
+    taskCount: z.int(),
+    courseCount: z.int(),
+    assignmentCount: z.int(),
+});
+
 export const getProcessStatsSpec = createRoute({
     method: "get",
     path: "/stats/{process_id}",
     request: { params: z.object({ process_id: z.uuid() }) },
     responses: {
         200: {
-            content: {
-                "application/json": {
-                    schema: z.object({
-                        contentCount: z.int(),
-                        taskCount: z.int(),
-                        courseCount: z.int(),
-                        assignmentCount: z.int(),
-                    }),
-                },
-            },
+            content: { "application/json": { schema: processStatsSchema } },
             description: "Asset counts for the process dashboard",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
@@ -165,7 +162,7 @@ export const getProcessStatsSpec = createRoute({
 
 // # Block/Unblock User in Process
 
-export const blockUserReqSchema = z.object({ action: z.enum(["block", "unblock"]) });
+const blockUserReqSchema = z.object({ action: z.enum(["block", "unblock"]) });
 
 export const blockUserSpec = createRoute({
     method: "patch",

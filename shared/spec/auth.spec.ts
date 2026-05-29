@@ -16,7 +16,7 @@ const registerReqSchema = UserSchema.pick({
 }).extend({ processIds: z.array(z.uuid()).optional(), password: z.string().optional() });
 
 export const registerSpec = createRoute({
-    method: "get",
+    method: "post",
     path: "/register",
     request: { body: { content: { "application/json": { schema: registerReqSchema } } } },
     responses: {
