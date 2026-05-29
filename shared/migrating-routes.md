@@ -650,13 +650,6 @@ Enums:
 
 **Base prefix: `/v1/user`**
 
-### `create`
-- **Endpoint:** `POST /v1/user/create`
-- **Request:** Same fields as auth `register`.
-- **Responses:**
-  - `201 Created` — `{ user: User }`
-  - `409 Conflict`
-
 ### `getByProcess`
 - **Endpoint:** `GET /v1/user/process/:process_id`
 - **Params:** `process_id: UUID`

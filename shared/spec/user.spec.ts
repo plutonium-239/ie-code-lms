@@ -19,31 +19,6 @@ export const UserSchema = z
     })
     .openapi("user");
 
-// # Create User
-
-const createUserReqSchema = UserSchema.pick({
-    name: true,
-    email: true,
-    empId: true,
-    role: true,
-    mobileNumber: true,
-    permissions: true,
-}).extend({ processId: z.array(z.uuid()).optional(), password: z.string().optional() });
-
-export const createUserSpec = createRoute({
-    method: "post",
-    path: "/create",
-    request: { body: { content: { "application/json": { schema: createUserReqSchema } } } },
-    responses: {
-        201: { content: { "application/json": { schema: UserSchema } }, description: "User created successfully" },
-        409: {
-            content: { "application/json": { schema: ErrorSchema } },
-            description: "User with this email or Employee ID already exists",
-        },
-        422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
-    },
-    description: "Create a new user",
-});
 
 // # Get Users By Process
 
