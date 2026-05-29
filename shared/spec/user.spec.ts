@@ -19,7 +19,6 @@ export const UserSchema = z
     })
     .openapi("user");
 
-
 // # Get Users By Process
 
 export const getUsersByProcessSpec = createRoute({

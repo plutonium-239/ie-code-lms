@@ -118,31 +118,6 @@ export const getProcessByIdSpec = createRoute({
     description: "Get a specific process by its ID",
 });
 
-// : does this make sense here? since this is operating on users, it should be (already is) in the users api
-//
-// // # Get Process Users
-//
-// const MinimalUserSchema = z.object({
-//   id: z.uuid(),
-//   name: z.string(),
-//   email: z.email(),
-//   empId: z.string(),
-//   role: z.enum(["Admin", "Trainer", "Trainee"]),
-// });
-// export const getProcessUsersSpec = createRoute({
-//   method: "get",
-//   path: "/users/{process_id}",
-//   request: { params: z.object({ process_id: z.uuid() }) },
-//   responses: {
-//     200: {
-//       content: { "application/json": { schema: MinimalUserSchema.array() } },
-//       description: "List of users enrolled in the process",
-//     },
-//     404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
-//   },
-//   description: "Get all users assigned to a process",
-// });
-
 // # Add Users to Process
 
 export const addUsersToProcessReqSchema = z.object({
