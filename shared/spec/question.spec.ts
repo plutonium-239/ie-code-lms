@@ -4,131 +4,129 @@ import { ErrorSchema } from "./common";
 
 // Shared Question Schema
 export const QuestionSchema = z
-  .object({
-    id: z.uuid(),
-    text: z.string(),
-    type: z.enum(["Objective", "Subjective"]),
-    processId: z.uuid(),
-    allowMultiple: z.boolean(),
-    correctAnswerNote: z.string().optional(),
-    subjectiveGuideline: z.string().optional(),
-    maxMarks: z.number().int().optional(),
-    difficulty: z.enum(["Beginner", "Intermediate", "Advanced"]),
-    status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
-    generatedSessionId: z.uuid().optional(),
-    createdAt: z.iso.datetime(),
-    updatedAt: z.iso.datetime(),
-  })
-  .openapi("question");
+    .object({
+        id: z.uuid(),
+        text: z.string(),
+        type: z.enum(["Objective", "Subjective"]),
+        processId: z.uuid(),
+        allowMultiple: z.boolean(),
+        correctAnswerNote: z.string().optional(),
+        subjectiveGuideline: z.string().optional(),
+        maxMarks: z.number().int().optional(),
+        difficulty: z.enum(["Beginner", "Intermediate", "Advanced"]),
+        status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
+        generatedSessionId: z.uuid().optional(),
+        createdAt: z.iso.datetime(),
+        updatedAt: z.iso.datetime(),
+    })
+    .openapi("question");
 
 // Question Option Schema
 export const QuestionOptionSchema = z.object({
-  id: z.uuid(),
-  text: z.string(),
-  isCorrect: z.boolean(),
-  sortOrder: z.number().int(),
+    id: z.uuid(),
+    text: z.string(),
+    isCorrect: z.boolean(),
+    sortOrder: z.number().int(),
 });
 
 // # Create Question
 
 const createQuestionReqSchema = QuestionSchema.pick({
-  text: true,
-  type: true,
-  processId: true,
-  allowMultiple: true,
-  correctAnswerNote: true,
-  subjectiveGuideline: true,
-  maxMarks: true,
-  difficulty: true,
-}).extend({
-  options: z.array(z.object({
-    text: z.string(),
-    isCorrect: z.boolean(),
-  })).optional(),
-});
+    text: true,
+    type: true,
+    processId: true,
+    allowMultiple: true,
+    correctAnswerNote: true,
+    subjectiveGuideline: true,
+    maxMarks: true,
+    difficulty: true,
+}).extend({ options: z.array(z.object({ text: z.string(), isCorrect: z.boolean() })).optional() });
 
 export const createQuestionSpec = createRoute({
-  method: "post",
-  path: "/create",
-  request: { body: { content: { "application/json": { schema: createQuestionReqSchema } } } },
-  responses: {
-    201: { content: { "application/json": { schema: QuestionSchema } }, description: "Question created successfully" },
-    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
-  },
-  description: "Create a new question",
+    method: "post",
+    path: "/create",
+    request: { body: { content: { "application/json": { schema: createQuestionReqSchema } } } },
+    responses: {
+        201: {
+            content: { "application/json": { schema: QuestionSchema } },
+            description: "Question created successfully",
+        },
+        422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+    },
+    description: "Create a new question",
 });
 
 // # Update Question
 
 const updateQuestionReqSchema = QuestionSchema.pick({
-  text: true,
-  type: true,
-  allowMultiple: true,
-  correctAnswerNote: true,
-  subjectiveGuideline: true,
-  maxMarks: true,
-  difficulty: true,
-  status: true,
-}).extend({
-  options: z.array(z.object({
-    text: z.string(),
-    isCorrect: z.boolean(),
-  })),
-}).partial();
+    text: true,
+    type: true,
+    allowMultiple: true,
+    correctAnswerNote: true,
+    subjectiveGuideline: true,
+    maxMarks: true,
+    difficulty: true,
+    status: true,
+})
+    .extend({ options: z.array(z.object({ text: z.string(), isCorrect: z.boolean() })) })
+    .partial();
 
 export const updateQuestionSpec = createRoute({
-  method: "patch",
-  path: "/update/{question_id}",
-  request: {
-    params: z.object({ question_id: z.uuid() }),
-    body: { content: { "application/json": { schema: updateQuestionReqSchema } } },
-  },
-  responses: {
-    200: { content: { "application/json": { schema: QuestionSchema } }, description: "Question updated successfully" },
-    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Question not found" },
-    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
-  },
-  description: "Update a question by ID",
+    method: "patch",
+    path: "/update/{question_id}",
+    request: {
+        params: z.object({ question_id: z.uuid() }),
+        body: { content: { "application/json": { schema: updateQuestionReqSchema } } },
+    },
+    responses: {
+        200: {
+            content: { "application/json": { schema: QuestionSchema } },
+            description: "Question updated successfully",
+        },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Question not found" },
+        422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+    },
+    description: "Update a question by ID",
 });
 
 // # Check Title (Text) Availability
 
 export const checkQuestionTitleSpec = createRoute({
-  method: "get",
-  path: "/check-title/{process_id}",
-  request: { params: z.object({ process_id: z.uuid() }), query: z.object({ title: z.string() }) },
-  responses: {
-    200: {
-      content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
-      description: "Whether the question text is available",
+    method: "get",
+    path: "/check-title/{process_id}",
+    request: { params: z.object({ process_id: z.uuid() }), query: z.object({ title: z.string() }) },
+    responses: {
+        200: {
+            content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
+            description: "Whether the question text is available",
+        },
     },
-  },
-  description: "Check if a question title is available in a process",
+    description: "Check if a question title is available in a process",
 });
 
 // # Get Questions By Process
 
 export const getQuestionsByProcessSpec = createRoute({
-  method: "get",
-  path: "/process/{process_id}",
-  request: {
-    params: z.object({ process_id: z.uuid() }),
-    query: z.object({
-      page: z.coerce.number().int().optional(),
-      limit: z.coerce.number().int().optional(),
-      source: z.string().optional(),
-      type: z.enum(["Objective", "Subjective"]).optional(),
-      status: z.enum(["Draft", "Published", "Archived", "Deleted"]).optional(),
-      difficulty: z.enum(["Beginner", "Intermediate", "Advanced"]).optional(),
-      query: z.string().optional(),
-    }),
-  },
-  responses: {
-    200: {
-      content: { "application/json": { schema: QuestionSchema.array() } },
-      description: "List of questions for the process",
+    method: "get",
+    path: "/process/{process_id}",
+    request: {
+        params: z.object({ process_id: z.uuid() }),
+        query: z.object({
+            page: z.coerce.number().int().optional(),
+            limit: z.coerce.number().int().optional(),
+            source: z.string().optional(),
+            type: z.enum(["Objective", "Subjective"]).optional(),
+            status: z.enum(["Draft", "Published", "Archived", "Deleted"]).optional(),
+            difficulty: z.enum(["Beginner", "Intermediate", "Advanced"]).optional(),
+            query: z.string().optional(),
+        }),
     },
-    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
-  },
-  description: "Get paginated questions for a specific process",
+    responses: {
+        200: {
+            content: { "application/json": { schema: QuestionSchema.array() } },
+            description: "List of questions for the process",
+        },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
+    },
+    description: "Get paginated questions for a specific process",
 });

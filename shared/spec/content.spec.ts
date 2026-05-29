@@ -4,122 +4,128 @@ import { ErrorSchema } from "./common";
 
 // Shared Content Schema
 export const ContentSchema = z
-  .object({
-    id: z.uuid(),
-    title: z.string(),
-    type: z.enum(["Video", "Presentation", "PDF", "Document", "Spreadsheet", "Embedded Link", "Image"]),
-    difficultyLevel: z.enum(["Beginner", "Intermediate", "Advanced"]),
-    duration: z.int().optional(),
-    description: z.string().optional(),
-    url: z.string().optional(),
-    s3Key: z.url().optional(),
-    processId: z.uuid(),
-    status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
-    createdAt: z.iso.datetime(),
-    updatedAt: z.iso.datetime(),
-  })
-  .openapi("content");
+    .object({
+        id: z.uuid(),
+        title: z.string(),
+        type: z.enum(["Video", "Presentation", "PDF", "Document", "Spreadsheet", "Embedded Link", "Image"]),
+        difficultyLevel: z.enum(["Beginner", "Intermediate", "Advanced"]),
+        duration: z.int().optional(),
+        description: z.string().optional(),
+        url: z.string().optional(),
+        s3Key: z.url().optional(),
+        processId: z.uuid(),
+        status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
+        createdAt: z.iso.datetime(),
+        updatedAt: z.iso.datetime(),
+    })
+    .openapi("content");
 
 // # Create Content
 
 const createContentReqSchema = ContentSchema.pick({
-  title: true,
-  type: true,
-  difficultyLevel: true,
-  processId: true,
-  description: true,
-  duration: true,
-  url: true,
-  s3Key: true,
-}).extend({
-  videoLength: z.int().optional(),
-});
+    title: true,
+    type: true,
+    difficultyLevel: true,
+    processId: true,
+    description: true,
+    duration: true,
+    url: true,
+    s3Key: true,
+}).extend({ videoLength: z.int().optional() });
 
 export const createContentSpec = createRoute({
-  method: "post",
-  path: "/create",
-  request: { body: { content: { "application/json": { schema: createContentReqSchema } } } },
-  responses: {
-    201: { content: { "application/json": { schema: ContentSchema } }, description: "Content created successfully" },
-    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
-  },
-  description: "Create a new content item",
+    method: "post",
+    path: "/create",
+    request: { body: { content: { "application/json": { schema: createContentReqSchema } } } },
+    responses: {
+        201: {
+            content: { "application/json": { schema: ContentSchema } },
+            description: "Content created successfully",
+        },
+        422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+    },
+    description: "Create a new content item",
 });
 
 // # Update Content
 
 const updateContentReqSchema = ContentSchema.pick({
-  title: true,
-  difficultyLevel: true,
-  description: true,
-  status: true,
-}).extend({
-  videoLength: z.int().optional(),
-}).partial();
+    title: true,
+    difficultyLevel: true,
+    description: true,
+    status: true,
+})
+    .extend({ videoLength: z.int().optional() })
+    .partial();
 
 export const updateContentSpec = createRoute({
-  method: "patch",
-  path: "/update/{content_id}",
-  request: {
-    params: z.object({ content_id: z.uuid() }),
-    body: { content: { "application/json": { schema: updateContentReqSchema } } },
-  },
-  responses: {
-    200: { content: { "application/json": { schema: ContentSchema } }, description: "Content updated successfully" },
-    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
-    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
-  },
-  description: "Update content metadata (file changes are not allowed)",
+    method: "patch",
+    path: "/update/{content_id}",
+    request: {
+        params: z.object({ content_id: z.uuid() }),
+        body: { content: { "application/json": { schema: updateContentReqSchema } } },
+    },
+    responses: {
+        200: {
+            content: { "application/json": { schema: ContentSchema } },
+            description: "Content updated successfully",
+        },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
+        422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+    },
+    description: "Update content metadata (file changes are not allowed)",
 });
 
 // # Get Content By Process
 
 export const getContentByProcessSpec = createRoute({
-  method: "get",
-  path: "/process/{process_id}",
-  request: {
-    params: z.object({ process_id: z.uuid() }),
-    query: z.object({
-      page: z.coerce.number().int(),
-      limit: z.coerce.number().int(),
-      query: z.string(),
-      type: z.enum(["Video", "Document", "Audio", "Assessment", "Link"]),
-    }).partial(),
-  },
-  responses: {
-    200: {
-      content: { "application/json": { schema: ContentSchema.array() } },
-      description: "List of content for the process",
+    method: "get",
+    path: "/process/{process_id}",
+    request: {
+        params: z.object({ process_id: z.uuid() }),
+        query: z
+            .object({
+                page: z.coerce.number().int(),
+                limit: z.coerce.number().int(),
+                query: z.string(),
+                type: z.enum(["Video", "Document", "Audio", "Assessment", "Link"]),
+            })
+            .partial(),
     },
-    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
-  },
-  description: "Get paginated content items for a specific process",
+    responses: {
+        200: {
+            content: { "application/json": { schema: ContentSchema.array() } },
+            description: "List of content for the process",
+        },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
+    },
+    description: "Get paginated content items for a specific process",
 });
 
 // # Get Content By ID
 
 export const getContentByIdSpec = createRoute({
-  method: "get",
-  path: "/{content_id}",
-  request: { params: z.object({ content_id: z.uuid() }) },
-  responses: {
-    200: { content: { "application/json": { schema: ContentSchema } }, description: "Content details" },
-    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
-  },
-  description: "Get a specific content item by ID",
+    method: "get",
+    path: "/{content_id}",
+    request: { params: z.object({ content_id: z.uuid() }) },
+    responses: {
+        200: { content: { "application/json": { schema: ContentSchema } }, description: "Content details" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
+    },
+    description: "Get a specific content item by ID",
 });
 
 // # Check Title Availability
 
 export const checkContentTitleSpec = createRoute({
-  method: "get",
-  path: "/check-title/{process_id}",
-  request: { params: z.object({ process_id: z.uuid() }), query: z.object({ title: z.string() }) },
-  responses: {
-    200: {
-      content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
-      description: "Whether the title is available",
+    method: "get",
+    path: "/check-title/{process_id}",
+    request: { params: z.object({ process_id: z.uuid() }), query: z.object({ title: z.string() }) },
+    responses: {
+        200: {
+            content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
+            description: "Whether the title is available",
+        },
     },
-  },
-  description: "Check if a content title is available in a process",
+    description: "Check if a content title is available in a process",
 });

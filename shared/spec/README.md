@@ -12,6 +12,9 @@ import { registerSpec } from "@lms/shared/spec/auth.spec";
 
 Don't define an `index.ts` file that re-exports the same entities.
 
+The way these are broken down into modules is based on what the final return type semantically is. 
+For example, the route `/user/process/:process_id` returns all users enrolled in a process - that is why it is under `/user`.
+
 ### General Instructions (for Humans and Agents)
 
 1. Define generic schemas in `common.ts`

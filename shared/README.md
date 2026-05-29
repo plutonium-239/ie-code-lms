@@ -5,5 +5,6 @@ This package (`@lms/shared`) is supposed to define things that the frontend and 
 This incldues:
 - common constants and enums
 - the API contract (`@lms/shared/spec`)
+- the db definition
 - tbd
 

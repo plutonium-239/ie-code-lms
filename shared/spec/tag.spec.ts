@@ -4,123 +4,114 @@ import { ErrorSchema } from "./common";
 
 // Shared Tag Schema
 export const TagSchema = z
-  .object({
-    id: z.uuid(),
-    name: z.string(),
-    processId: z.uuid(),
-    color: z.string(),
-    description: z.string().optional(),
-    createdAt: z.iso.datetime(),
-    updatedAt: z.iso.datetime(),
-  })
-  .openapi("tag");
+    .object({
+        id: z.uuid(),
+        name: z.string(),
+        processId: z.uuid(),
+        color: z.string(),
+        description: z.string().optional(),
+        createdAt: z.iso.datetime(),
+        updatedAt: z.iso.datetime(),
+    })
+    .openapi("tag");
 
 // # Create Tag
 
-const createTagReqSchema = TagSchema.pick({
-  name: true,
-  processId: true,
-  color: true,
-  description: true,
-});
+const createTagReqSchema = TagSchema.pick({ name: true, processId: true, color: true, description: true });
 
 export const createTagSpec = createRoute({
-  method: "post",
-  path: "/tag/create",
-  request: { body: { content: { "application/json": { schema: createTagReqSchema } } } },
-  responses: {
-    201: { content: { "application/json": { schema: TagSchema } }, description: "Tag created successfully" },
-    409: {
-      content: { "application/json": { schema: ErrorSchema } },
-      description: "Tag already exists in this process",
+    method: "post",
+    path: "/tag/create",
+    request: { body: { content: { "application/json": { schema: createTagReqSchema } } } },
+    responses: {
+        201: { content: { "application/json": { schema: TagSchema } }, description: "Tag created successfully" },
+        409: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Tag already exists in this process",
+        },
+        422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
-    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
-  },
-  description: "Create a new tag for a process",
+    description: "Create a new tag for a process",
 });
 
 // # Get Tags By Process
 
 export const getTagsByProcessSpec = createRoute({
-  method: "get",
-  path: "/tag/process/{process_id}",
-  request: { params: z.object({ process_id: z.uuid() }), query: z.object({ q: z.string().optional() }) },
-  responses: {
-    200: {
-      content: { "application/json": { schema: TagSchema.array() } },
-      description: "List of tags for the process",
+    method: "get",
+    path: "/tag/process/{process_id}",
+    request: { params: z.object({ process_id: z.uuid() }), query: z.object({ q: z.string().optional() }) },
+    responses: {
+        200: {
+            content: { "application/json": { schema: TagSchema.array() } },
+            description: "List of tags for the process",
+        },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
-    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
-  },
-  description: "Get tags for a specific process",
+    description: "Get tags for a specific process",
 });
 
 // # Update Tag
 
-const updateTagReqSchema = TagSchema.pick({
-  name: true,
-  color: true,
-  description: true,
-}).partial();
+const updateTagReqSchema = TagSchema.pick({ name: true, color: true, description: true }).partial();
 
 export const updateTagSpec = createRoute({
-  method: "patch",
-  path: "/tag/update/{id}",
-  request: {
-    params: z.object({ id: z.uuid() }),
-    body: { content: { "application/json": { schema: updateTagReqSchema } } },
-  },
-  responses: {
-    200: { content: { "application/json": { schema: TagSchema } }, description: "Tag updated successfully" },
-    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Tag not found" },
-    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
-  },
-  description: "Update a tag by ID",
+    method: "patch",
+    path: "/tag/update/{id}",
+    request: {
+        params: z.object({ id: z.uuid() }),
+        body: { content: { "application/json": { schema: updateTagReqSchema } } },
+    },
+    responses: {
+        200: { content: { "application/json": { schema: TagSchema } }, description: "Tag updated successfully" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Tag not found" },
+        422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+    },
+    description: "Update a tag by ID",
 });
 
 // # Get Content Tags (Staging)
 
 export const getContentTagsSpec = createRoute({
-  method: "get",
-  path: "/content_tag/{content_id}",
-  request: { params: z.object({ content_id: z.uuid() }) },
-  responses: {
-    200: { content: { "application/json": { schema: TagSchema.array() } }, description: "List of content tags" },
-    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
-  },
-  description: "Get AI-generated staging tags for a specific content item",
+    method: "get",
+    path: "/content_tag/{content_id}",
+    request: { params: z.object({ content_id: z.uuid() }) },
+    responses: {
+        200: { content: { "application/json": { schema: TagSchema.array() } }, description: "List of content tags" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
+    },
+    description: "Get AI-generated staging tags for a specific content item",
 });
 
 // # Review Content Tags
 
-const reviewContentTagsReqSchema = z.object({
-  tagIds: z.array(z.uuid()),
-  action: z.enum(["approve", "reject"]),
-});
+const reviewContentTagsReqSchema = z.object({ tagIds: z.array(z.uuid()), action: z.enum(["approve", "reject"]) });
 
 export const reviewContentTagsSpec = createRoute({
-  method: "put",
-  path: "/content_tag/review",
-  request: { body: { content: { "application/json": { schema: reviewContentTagsReqSchema } } } },
-  responses: {
-    200: { content: { "application/json": { schema: TagSchema.array() } }, description: "Tags reviewed successfully" },
-    422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
-  },
-  description: "Approve or reject staging tags for content",
+    method: "put",
+    path: "/content_tag/review",
+    request: { body: { content: { "application/json": { schema: reviewContentTagsReqSchema } } } },
+    responses: {
+        200: {
+            content: { "application/json": { schema: TagSchema.array() } },
+            description: "Tags reviewed successfully",
+        },
+        422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+    },
+    description: "Approve or reject staging tags for content",
 });
 
 // # Approve Content Tags
 
 export const approveContentTagsSpec = createRoute({
-  method: "patch",
-  path: "/content_tag/approve/{content_id}",
-  request: { params: z.object({ content_id: z.uuid() }) },
-  responses: {
-    200: {
-      content: { "application/json": { schema: TagSchema.array() } },
-      description: "Tags approved and moved to standard tags",
+    method: "patch",
+    path: "/content_tag/approve/{content_id}",
+    request: { params: z.object({ content_id: z.uuid() }) },
+    responses: {
+        200: {
+            content: { "application/json": { schema: TagSchema.array() } },
+            description: "Tags approved and moved to standard tags",
+        },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
     },
-    404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
-  },
-  description: "Move staging tags to standard tags for content",
+    description: "Move staging tags to standard tags for content",
 });
