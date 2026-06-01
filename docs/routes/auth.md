@@ -36,7 +36,7 @@ Create a new user account and optionally enroll the user into one or more proces
 
 #### Database objects touched
 
-**`users` table** (`backend/src/db/schema/users_processes.ts`)
+**`users` table**
 - Insert a single row with:
   - `id`: `uuid` - auto-generated (`defaultRandom()`).
   - `name`: `varchar(255)` - from request.
@@ -52,7 +52,7 @@ Create a new user account and optionally enroll the user into one or more proces
   - `is_temp_password_updated`: `boolean` - default `false` if a temp password was generated; `true` if the user supplied their own password.
   - `created_at` / `updated_at`: timestamps - default `CURRENT_TIMESTAMP`.
 
-**`user_processes` join table** (`backend/src/db/schema/jointables.ts`)
+**`user_processes` join table**
 - For each UUID in `processIds`:
   - Verify the `processes.id` exists (optional FK pre-check to avoid silent skips).
   - Insert a row into `user_processes`:
@@ -97,7 +97,7 @@ Authenticate an existing user and issue a short-lived signed JWT for subsequent 
 
 #### Database objects touched
 
-**`users` table** (`backend/src/db/schema/users_processes.ts`)
+**`users` table**
 - Query `users` by `email` (unique index `users_email_key`).
 - Retrieve the full row, specifically:
   - `id`
@@ -150,7 +150,7 @@ Initiate a password reset flow by generating a cryptographically secure token an
 
 #### Database objects touched
 
-**`users` table** (`backend/src/db/schema/users_processes.ts`)
+**`users` table**
 - Query `users` by `email` (unique index `users_email_key`).
 - If a row is found, update it:
   - `password_reset_token`: set to a newly generated UUID v4.
@@ -193,7 +193,7 @@ Complete the password reset flow by consuming a valid reset token and setting a 
 
 #### Database objects touched
 
-**`users` table** (`backend/src/db/schema/users_processes.ts`)
+**`users` table**
 - Query `users` with:
   - `password_reset_token = <submitted token>`
   - `password_reset_token_expiry > NOW()`
