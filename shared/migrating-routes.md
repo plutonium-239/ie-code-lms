@@ -898,30 +898,32 @@ Enums:
 }
 ```
 
-### Content Tags (AI Staging)
+### Generated Content Tags (AI Staging)
 
 #### `getContentTags`
-- **Endpoint:** `GET /v1/content_tag/:content_id`
+- **Endpoint:** `GET /v1/generated_content_tag/:content_id`
 - **Params:** `content_id: UUID`
 - **Responses:**
   - `200 OK` — `{ tags: GeneratedTag[] }`
   - `404 Not Found`
 
 #### `review`
-- **Endpoint:** `PUT /v1/content_tag/review`
+- **Endpoint:** `PUT /v1/generated_content_tag/review`
 - **Request:**
   ```json
   {
-    "tagIds": "UUID[], required",
-    "action": "enum ['approve' | 'reject']"
+    "decisions": {
+      "tagId": "UUID, required",
+      "action": "enum ['approve' | 'reject'], required"
+    }[]
   }
   ```
 - **Responses:**
   - `200 OK` — `{ tags: GeneratedTag[] }`
   - `422 Validation Error`
 
-#### `approve`
-- **Endpoint:** `PATCH /v1/content_tag/approve/:content_id`
+#### `accept`
+- **Endpoint:** `PATCH /v1/generated_content_tag/accept/:content_id`
 - **Params:** `content_id: UUID`
 - **Responses:**
   - `200 OK` — `{ tags: Tag[] }` (standard tags, now moved from staging)

@@ -73,7 +73,7 @@ export const updateTagSpec = createRoute({
 
 export const getContentTagsSpec = createRoute({
     method: "get",
-    path: "/content_tag/{content_id}",
+    path: "/generated_content_tag/{content_id}",
     request: { params: z.object({ content_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: TagSchema.array() } }, description: "List of content tags" },
@@ -84,11 +84,13 @@ export const getContentTagsSpec = createRoute({
 
 // # Review Content Tags
 
-const reviewContentTagsReqSchema = z.object({ tagIds: z.array(z.uuid()), action: z.enum(["approve", "reject"]) });
+const reviewContentTagsReqSchema = z.object({
+    decisions: z.object({ tagId: z.uuid(), action: z.enum(["approve", "reject"]) }).array(),
+});
 
 export const reviewContentTagsSpec = createRoute({
     method: "put",
-    path: "/content_tag/review",
+    path: "/generated_content_tag/review",
     request: { body: { content: { "application/json": { schema: reviewContentTagsReqSchema } } } },
     responses: {
         200: {
@@ -100,11 +102,11 @@ export const reviewContentTagsSpec = createRoute({
     description: "Approve or reject staging tags for content",
 });
 
-// # Approve Content Tags
+// # Accept Content Tags
 
-export const approveContentTagsSpec = createRoute({
+export const acceptContentTagsSpec = createRoute({
     method: "patch",
-    path: "/content_tag/approve/{content_id}",
+    path: "/generated_content_tag/accept/{content_id}",
     request: { params: z.object({ content_id: z.uuid() }) },
     responses: {
         200: {
