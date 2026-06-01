@@ -17,7 +17,6 @@ export const users = pgTable(
         role: userRoleEnum().notNull(),
         permissions: text().array(),
         isVerified: boolean("is_verified").default(false),
-        isBlocked: boolean("is_blocked").default(false),
         online: boolean().default(false),
         isTempPasswordUpdated: boolean("is_temp_password_updated").default(false),
         passwordResetToken: text("password_reset_token"),

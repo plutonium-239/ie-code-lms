@@ -271,13 +271,13 @@ No request body.
 ## `PATCH /v1/process/users/block/{process_id}/{user_id}`
 
 ### Purpose
-Globally block or unblock a user, scoped to a process context for verification.
+Block or unblock a user from a process.
 
 ### What the route does
 1. Validates `process_id`, `user_id`, and the request body.
 2. Verifies the process exists.
 3. Verifies the user exists and is linked to the process via `user_processes`.
-4. Updates the user's `is_blocked` flag in `users` according to the action.
+4. Updates the user's `is_blocked` flag in `user_processes` according to the action.
 5. Returns success.
 
 ### How it does it
@@ -289,18 +289,11 @@ Globally block or unblock a user, scoped to a process context for verification.
 
 #### Database objects touched
 
-**`processes` table**
-- Query by `id` = `process_id` to confirm the process exists.
-
 **`user_processes` join table**
-- Query by `user_id` = `user_id` AND `process_id` = `process_id` to confirm the user is enrolled in the process.
-
-**`users` table**
-- Query by `id` = `user_id` to confirm the user exists.
+- Query by `user_id` = `user_id` AND `process_id` = `process_id` to confirm existence and that the user is enrolled in the process.
 - Update `is_blocked`:
   - `"block"` → `true`
   - `"unblock"` → `false`
-- `updated_by`: set from the authenticated user context.
 
 #### Data transformations
 - `action` string is mapped to boolean `true` / `false` for the `is_blocked` column.

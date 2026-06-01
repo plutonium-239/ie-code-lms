@@ -1,4 +1,4 @@
-import { foreignKey, integer, pgTable, primaryKey, uuid } from "drizzle-orm/pg-core";
+import { boolean, foreignKey, integer, pgTable, primaryKey, uuid } from "drizzle-orm/pg-core";
 
 import { contents, questions, tags } from "./content_questions";
 import { courses, tasks } from "./tasks_assignments_courses";
@@ -6,7 +6,11 @@ import { processes, users } from "./users_processes";
 
 export const userProcesses = pgTable(
     "user_processes",
-    { userId: uuid("user_id").notNull(), processId: uuid("process_id").notNull() },
+    {
+        userId: uuid("user_id").notNull(),
+        processId: uuid("process_id").notNull(),
+        isBlocked: boolean("is_blocked").default(false),
+    },
     table => [
         foreignKey({
             columns: [table.userId],
