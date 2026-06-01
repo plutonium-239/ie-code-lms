@@ -1,0 +1,7 @@
+-- Migration to remove the field `is_blocked` from the users table and add it to the user_processes join table
+BEGIN;
+ALTER TABLE users
+	DROP COLUMN is_blocked;
+ALTER TABLE user_processes
+	ADD COLUMN is_blocked BOOLEAN NOT NULL DEFAULT FALSE;
+COMMIT;

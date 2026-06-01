@@ -1,0 +1,407 @@
+/* # INSTRUCTIONS
+When creating a new table: 
+- define enums at the start of the file
+- add created_by and created_at fields
+- if making an editable entity, add the updated_by and updated_at fields also
+- add the update_modified_column trigger to your table at the end of the file
+
+For immutable reference fields, use arrays of UUIDs.
+For mutable referenec fields, use join tables.
+*/
+
+-- ============================================================================
+-- ENUMS
+-- ============================================================================
+
+CREATE TYPE user_role_enum AS ENUM ('Admin', 'Trainer', 'Trainee');
+CREATE TYPE process_status_enum AS ENUM ('Active', 'Inactive');
+CREATE TYPE content_type_enum AS ENUM ('Video', 'Presentation', 'PDF', 'Document', 'Spreadsheet', 'Embedded Link', 'Image');
+CREATE TYPE difficulty_level_enum AS ENUM ('Beginner', 'Intermediate', 'Advanced');
+CREATE TYPE publish_status_enum AS ENUM ('Draft', 'Published', 'Archived', 'Deleted');
+CREATE TYPE tag_status_enum AS ENUM ('Published', 'Deleted');
+CREATE TYPE tagging_status_enum AS ENUM ('Untagged', 'Waiting for Approval', 'Approved');
+CREATE TYPE content_tag_status_enum AS ENUM ('Pending', 'Selected', 'Rejected');
+CREATE TYPE question_type_enum AS ENUM ('Objective', 'Subjective');
+CREATE TYPE task_type_enum AS ENUM ('Quiz', 'Simulation');
+CREATE TYPE priority_enum AS ENUM ('Low', 'Medium', 'High');
+CREATE TYPE assignment_type_enum AS ENUM ('Content', 'Task');
+CREATE TYPE assignment_status_enum AS ENUM ('Pending', 'In Progress', 'Completed', 'Failed', 'Archived');
+CREATE TYPE progress_status_enum AS ENUM ('Locked', 'Pending', 'In Progress', 'Completed', 'Failed');
+
+-- ============================================================================
+-- COMMON FUNCTIONS
+-- ============================================================================
+
+-- Trigger function to automatically update 'updated_at' timestamp
+CREATE OR REPLACE FUNCTION update_modified_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = now();
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+-- ============================================================================
+-- TABLES
+-- ============================================================================
+
+-- 1. PROCESSES
+CREATE TABLE processes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(255) NOT NULL,
+    code VARCHAR(50) NOT NULL UNIQUE, -- System generated (e.g. AIE90491), formerly process_id
+    meta_description TEXT,
+    profile_picture TEXT,
+    banner_image TEXT,
+    description TEXT,
+    line_of_business TEXT[], -- Array of strings
+    status process_status_enum DEFAULT 'Active',
+    max_trainees INT,
+
+    created_by UUID,
+    updated_by UUID,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. USERS
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    mobile_number VARCHAR(20),
+    profile_picture TEXT,
+    professional_bio TEXT,
+    password TEXT NOT NULL,
+    emp_id VARCHAR(100) NOT NULL UNIQUE,
+    role user_role_enum NOT NULL,
+    permissions TEXT[], -- Array of strings ('Add Users', 'Assign Tasks', etc.)
+    is_verified BOOLEAN DEFAULT false,
+    is_blocked BOOLEAN DEFAULT false,
+    online BOOLEAN DEFAULT false,
+    is_temp_password_updated BOOLEAN DEFAULT false,
+    password_reset_token TEXT,
+    password_reset_token_expiry TIMESTAMP WITH TIME ZONE,
+
+    created_by UUID REFERENCES users(id),
+    updated_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+-- Sparse unique index for mobile number
+-- CREATE UNIQUE INDEX idx_users_mobile_number ON users(mobile_number) WHERE mobile_number IS NOT NULL;
+
+-- Many-to-Many: Users <-> Processes
+CREATE TABLE user_processes (
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    process_id UUID REFERENCES processes(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, process_id)
+);
+
+-- 3. TAGS
+CREATE TABLE tags (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(255) NOT NULL,
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    color VARCHAR(50) DEFAULT '#6366f1',
+    description VARCHAR(500),
+    status tag_status_enum,
+
+    created_by UUID REFERENCES users(id),
+    updated_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE (process_id, name)
+);
+
+-- 4. CONTENT LIBRARY
+CREATE TABLE contents (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    type content_type_enum NOT NULL,
+    video_length INT,
+    duration INT,
+    difficulty_level difficulty_level_enum NOT NULL,
+    url TEXT,
+    s3_key TEXT,
+
+    status publish_status_enum DEFAULT 'Draft',
+    tagging_status tagging_status_enum DEFAULT 'Untagged',
+
+    created_by UUID REFERENCES users(id),
+    updated_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (process_id, title)
+);
+
+-- Many-to-Many: Content <-> Tags (Actual approved join table)
+CREATE TABLE content_tags (
+    content_id UUID REFERENCES contents(id) ON DELETE CASCADE,
+    tag_id UUID REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (content_id, tag_id)
+);
+
+-- AI Generated Tags (Pending human review before becoming real tags)
+CREATE TABLE generated_content_tags (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    content_id UUID NOT NULL REFERENCES contents(id) ON DELETE CASCADE,
+    tag_name VARCHAR(255) NOT NULL,
+    status content_tag_status_enum DEFAULT 'Pending' NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (content_id, tag_name)
+);
+
+-- 5. QUESTIONS
+CREATE TABLE questions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    process_id UUID REFERENCES processes(id) ON DELETE CASCADE, -- NULL means isGlobal=true
+    text TEXT NOT NULL,
+    type question_type_enum NOT NULL,
+    allow_multiple BOOLEAN DEFAULT false,
+    correct_answer_note TEXT,
+    subjective_guideline TEXT,
+    max_marks INTEGER,
+    difficulty difficulty_level_enum DEFAULT 'Intermediate', -- Fixed default value!
+    
+    status publish_status_enum DEFAULT 'Draft',
+    generated_session_id UUID, -- Will reference generated_question_sessions
+
+    created_by UUID REFERENCES users(id),
+    updated_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Normalized Options for Questions (Objective Questions)
+CREATE TABLE question_options (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    question_id UUID NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    is_correct BOOLEAN NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0
+);
+
+-- Many-to-Many: Questions <-> Tags
+CREATE TABLE question_tags (
+    question_id UUID REFERENCES questions(id) ON DELETE CASCADE,
+    tag_id UUID REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (question_id, tag_id)
+);
+
+-- Many-to-Many: Questions <-> Content Reference
+CREATE TABLE question_content_references (
+    question_id UUID REFERENCES questions(id) ON DELETE CASCADE,
+    content_id UUID REFERENCES contents(id) ON DELETE CASCADE,
+    PRIMARY KEY (question_id, content_id)
+);
+
+-- 6. TASKS
+CREATE TABLE tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title VARCHAR(255) NOT NULL,
+    type task_type_enum NOT NULL,
+    description TEXT,
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    
+    due_date TIMESTAMP WITH TIME ZONE,
+    max_attempts INT DEFAULT 3,
+    duration INT,
+    score_description TEXT,
+    passing_percentage INTEGER, -- out of 100. disallowed decimals.
+    max_marks INTEGER,
+    status publish_status_enum DEFAULT 'Draft',
+
+    created_by UUID REFERENCES users(id),
+    updated_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE (process_id, title)
+);
+
+-- Join table between tasks and questions
+CREATE TABLE task_questions (
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    question_id UUID NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+    sort_order INT NOT NULL,
+    PRIMARY KEY (task_id, question_id)
+);
+
+-- 7. COURSES (Normalized Modules & Items)
+CREATE TABLE courses (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    thumbnail TEXT,
+
+    status publish_status_enum DEFAULT 'Draft',
+
+    created_by UUID REFERENCES users(id),
+    updated_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE (process_id, title)
+);
+
+CREATE TABLE course_tags (
+    course_id UUID REFERENCES courses(id) ON DELETE CASCADE,
+    tag_id UUID REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (course_id, tag_id)
+);
+
+CREATE TABLE course_modules (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    course_id UUID NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    sort_order INT NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    description TEXT
+);
+
+CREATE TABLE course_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    module_id UUID NOT NULL REFERENCES course_modules(id) ON DELETE CASCADE,
+    sort_order INT NOT NULL,
+    type assignment_type_enum NOT NULL,
+    content_id UUID REFERENCES contents(id) ON DELETE SET NULL,
+    task_id UUID REFERENCES tasks(id) ON DELETE SET NULL,
+    -- is_required BOOLEAN DEFAULT true,
+    -- Polymorphic check
+    CONSTRAINT chk_item_reference CHECK (
+        (type = 'Content' AND content_id IS NOT NULL AND task_id IS NULL) OR
+        (type = 'Task' AND task_id IS NOT NULL AND content_id IS NULL)
+    )
+);
+
+-- 8. COURSE ENROLLMENTS
+CREATE TABLE course_enrollments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    course_id UUID NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    trainee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    assigned_by UUID NOT NULL REFERENCES users(id),
+    status assignment_status_enum DEFAULT 'Pending',
+    started_at TIMESTAMP WITH TIME ZONE,
+    completed_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (course_id, trainee_id)
+);
+
+-- Normalized item progress for enrollments
+CREATE TABLE enrollment_item_progress (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    enrollment_id UUID NOT NULL REFERENCES course_enrollments(id) ON DELETE CASCADE,
+    module_id UUID NOT NULL REFERENCES course_modules(id) ON DELETE CASCADE,
+    item_id UUID NOT NULL REFERENCES course_items(id) ON DELETE CASCADE,
+    type assignment_type_enum NOT NULL,
+    status progress_status_enum DEFAULT 'Locked',
+    marks INTEGER,
+    percentage_score NUMERIC(4,2),
+    attempt INT DEFAULT 0,
+    qualified BOOLEAN DEFAULT false,
+    started_at TIMESTAMP WITH TIME ZONE,
+    completed_at TIMESTAMP WITH TIME ZONE,
+    submitted_answers JSONB, -- Best stored as JSONB to preserve exact state/snapshot
+    UNIQUE(enrollment_id, item_id)
+);
+
+-- 9. ASSIGNMENTS
+CREATE TABLE assignments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    task_id UUID REFERENCES tasks(id) ON DELETE CASCADE,
+    content_id UUID REFERENCES contents(id) ON DELETE CASCADE,
+    title VARCHAR(255),
+    assignee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    type assignment_type_enum NOT NULL,
+    status assignment_status_enum DEFAULT 'Pending',
+    due_date TIMESTAMP WITH TIME ZONE,
+    max_attempts INT DEFAULT 3,
+    passing_percentage INTEGER, -- out of 100. disallowed decimals.
+       
+    created_by UUID REFERENCES users(id),
+    updated_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    
+    -- Polymorphic check
+    CONSTRAINT chk_assignment_reference CHECK (
+        (type = 'Content' AND content_id IS NOT NULL AND task_id IS NULL) OR
+        (type = 'Task' AND task_id IS NOT NULL AND content_id IS NULL)
+    )
+);
+
+-- Partial Unique Indexes for Assignments
+-- CREATE UNIQUE INDEX idx_assignment_task_assignee 
+--     ON assignments(task_id, assignee_id) WHERE task_id IS NOT NULL AND status != 'Deleted';
+-- CREATE UNIQUE INDEX idx_assignment_content_assignee 
+--     ON assignments(content_id, assignee_id) WHERE content_id IS NOT NULL AND status != 'Deleted';
+
+
+-- 10. ASSIGNMENT RESPONSES (Quiz/Standalone Responses)
+CREATE TABLE assignment_responses (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    assignment_id UUID REFERENCES assignments(id) ON DELETE CASCADE,
+    trainee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    
+    -- Progress snapshot
+    seen BOOLEAN DEFAULT false,
+    completed BOOLEAN DEFAULT false,
+    completion_date TIMESTAMP WITH TIME ZONE,
+    
+    attempt INT DEFAULT 1,
+    response JSONB, -- Complex payload (Subjective/Objective mixed)
+    marks INTEGER NOT NULL,
+    percentage_score NUMERIC(4,2),
+    passed BOOLEAN NOT NULL,
+    
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 11. GENERATED QUESTION SESSIONS
+CREATE TABLE generated_question_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title VARCHAR(255),
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    num_easy INT NOT NULL,
+    num_medium INT NOT NULL,
+    num_hard INT NOT NULL,
+    
+    -- Using Array of UUIDs to closely mimic MongoDB's array of ObjectIds for session logs
+    tags UUID[], 
+    content_ids UUID[],
+    questions UUID[], 
+    
+    created_by UUID REFERENCES users(id),
+    updated_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+ALTER TABLE questions ADD CONSTRAINT fk_qb_gen_session FOREIGN KEY (generated_session_id) REFERENCES generated_question_sessions(id) ON DELETE SET NULL;
+
+
+-- ============================================================================
+-- ATTACH TRIGGERS FOR `updated_at`
+-- ============================================================================
+
+CREATE TRIGGER update_processes_updated_at BEFORE UPDATE ON processes FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_users_updated_at BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_tags_updated_at BEFORE UPDATE ON tags FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_contents_updated_at BEFORE UPDATE ON contents FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_generated_content_tags_updated_at BEFORE UPDATE ON generated_content_tags FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_questions_updated_at BEFORE UPDATE ON questions FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_tasks_updated_at BEFORE UPDATE ON tasks FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_courses_updated_at BEFORE UPDATE ON courses FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_course_enrollments_updated_at BEFORE UPDATE ON course_enrollments FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_assignments_updated_at BEFORE UPDATE ON assignments FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_assignment_responses_updated_at BEFORE UPDATE ON assignment_responses FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_generated_question_sessions_updated_at BEFORE UPDATE ON generated_question_sessions FOR EACH ROW EXECUTE FUNCTION update_modified_column();
