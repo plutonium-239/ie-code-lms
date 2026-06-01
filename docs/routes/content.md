@@ -46,8 +46,8 @@ Create a new content item within a process.
 - `title` uniqueness is enforced per process by the `contents_process_id_title_key` unique constraint.
 
 #### Response contract
-- `201 Created` — Returns the full `ContentSchema` object.
-- `422 Unprocessable Entity` — Zod validation failure.
+- `201 Created` - Returns the full `ContentSchema` object.
+- `422 Unprocessable Entity` - Zod validation failure.
 
 ---
 
@@ -87,9 +87,9 @@ All fields are optional. Partial updates are supported. File-related fields (`ty
 - `type`, `process_id`, `url`, and `s3_key` are never modified by this route.
 
 #### Response contract
-- `200 OK` — Returns the full updated `ContentSchema` object.
-- `404 Not Found` — `{ message: "Content not found" }` if no content matches `content_id`.
-- `422 Unprocessable Entity` — Zod validation failure.
+- `200 OK` - Returns the full updated `ContentSchema` object.
+- `404 Not Found` - `{ message: "Content not found" }` if no content matches `content_id`.
+- `422 Unprocessable Entity` - Zod validation failure.
 
 ---
 
@@ -132,8 +132,8 @@ No request body.
 - Pagination offset calculated as `(page - 1) * limit`.
 
 #### Response contract
-- `200 OK` — Returns `ContentSchema[]`.
-- `404 Not Found` — `{ message: "Process not found" }` if the process does not exist.
+- `200 OK` - Returns `ContentSchema[]`.
+- `404 Not Found` - `{ message: "Process not found" }` if the process does not exist.
 
 ---
 
@@ -165,8 +165,8 @@ No request body.
 - None.
 
 #### Response contract
-- `200 OK` — Returns the full `ContentSchema` object.
-- `404 Not Found` — `{ message: "Content not found" }` if no content matches `content_id`.
+- `200 OK` - Returns the full `ContentSchema` object.
+- `404 Not Found` - `{ message: "Content not found" }` if no content matches `content_id`.
 
 ---
 
@@ -199,4 +199,4 @@ No request body.
 - None.
 
 #### Response contract
-- `200 OK` — Returns `{ available: boolean }`. `true` if no content with this title exists in the process; `false` otherwise.
+- `200 OK` - Returns `{ available: boolean }`. `true` if no content with this title exists in the process; `false` otherwise.

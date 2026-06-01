@@ -43,8 +43,8 @@ Create a new training process.
 - Image fields (`profilePicture`, `bannerImage`): stored as the literal URL strings received in the request.
 
 #### Response contract
-- `201 Created` — Returns the full `ProcessSchema` object (includes auto-generated `id`, `code`, `status`, `createdAt`, `updatedAt`).
-- `422 Unprocessable Entity` — Zod validation failure (malformed URL, missing required field, wrong type, etc.).
+- `201 Created` - Returns the full `ProcessSchema` object (includes auto-generated `id`, `code`, `status`, `createdAt`, `updatedAt`).
+- `422 Unprocessable Entity` - Zod validation failure (malformed URL, missing required field, wrong type, etc.).
 
 ---
 
@@ -87,8 +87,8 @@ All fields are optional. Partial updates are supported.
 - The `code` field is never modified by this route.
 
 #### Response contract
-- `200 OK` — Returns the full updated `ProcessSchema` object.
-- `404 Not Found` — `{ message: "Process not found" }` if no row matches `process_id`.
+- `200 OK` - Returns the full updated `ProcessSchema` object.
+- `404 Not Found` - `{ message: "Process not found" }` if no row matches `process_id`.
 
 ---
 
@@ -115,7 +115,7 @@ No request body.
 - None.
 
 #### Response contract
-- `200 OK` — Returns `ProcessSchema[]` (array of all processes).
+- `200 OK` - Returns `ProcessSchema[]` (array of all processes).
 
 ---
 
@@ -150,8 +150,8 @@ No request body.
 - The join resolves `process_id` foreign keys into full `processes` rows.
 
 #### Response contract
-- `200 OK` — Returns `ProcessSchema[]` for the user.
-- `404 Not Found` — `{ message: "User not found" }` if no user matches `user_id`.
+- `200 OK` - Returns `ProcessSchema[]` for the user.
+- `404 Not Found` - `{ message: "User not found" }` if no user matches `user_id`.
 
 ---
 
@@ -179,8 +179,8 @@ No request body.
 - None.
 
 #### Response contract
-- `200 OK` — Returns the full `ProcessSchema` object.
-- `404 Not Found` — `{ message: "Process not found" }` if no row matches `process_id`.
+- `200 OK` - Returns the full `ProcessSchema` object.
+- `404 Not Found` - `{ message: "Process not found" }` if no row matches `process_id`.
 
 ---
 
@@ -221,8 +221,8 @@ Assign one or more existing users to a process.
 - None.
 
 #### Response contract
-- `201 Created` — Empty body. Users successfully added.
-- `404 Not Found` — `{ message: "Process or Users not found" }` if the process does not exist or any `userIds` do not resolve to existing users.
+- `201 Created` - Empty body. Users successfully added.
+- `404 Not Found` - `{ message: "Process or Users not found" }` if the process does not exist or any `userIds` do not resolve to existing users.
 
 ---
 
@@ -263,8 +263,8 @@ No request body.
 - Four independent `COUNT(*)` queries are aggregated into a single response object.
 
 #### Response contract
-- `200 OK` — Returns `{ contentCount: integer, taskCount: integer, courseCount: integer, assignmentCount: integer }`.
-- `404 Not Found` — `{ message: "Process not found" }` if no row matches `process_id`.
+- `200 OK` - Returns `{ contentCount: integer, taskCount: integer, courseCount: integer, assignmentCount: integer }`.
+- `404 Not Found` - `{ message: "Process not found" }` if no row matches `process_id`.
 
 ---
 
@@ -299,5 +299,5 @@ Block or unblock a user from a process.
 - `action` string is mapped to boolean `true` / `false` for the `is_blocked` column.
 
 #### Response contract
-- `204 No Content` — Block status updated successfully.
-- `404 Not Found` — `{ message: "Process or User not found" }` if the process does not exist, the user does not exist, or the user is not linked to the process.
+- `204 No Content` - Block status updated successfully.
+- `404 Not Found` - `{ message: "Process or User not found" }` if the process does not exist, the user does not exist, or the user is not linked to the process.
