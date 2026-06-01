@@ -36,8 +36,7 @@ Create a new training process.
   - `name`, `description`, `meta_description`, `line_of_business`, `max_trainees`, `profile_picture`, `banner_image`: from request.
   - `code`: generated server-side. Must be unique (`processes_code_key`), not null, max 50 characters.
   - `status`: defaults to `"Active"` via `process_status_enum`.
-  - `created_by`, `updated_by`: set from the authenticated user context.
-  - `created_at`, `updated_at`: default `CURRENT_TIMESTAMP`.
+  - `created_by`: set from the authenticated user context.
 
 #### Data transformations
 - `code` generation: derived automatically from the process name (e.g., slugified name plus a random suffix) and checked for uniqueness against the existing `processes.code` values before insert. Must not exceed 50 characters.
@@ -82,7 +81,6 @@ All fields are optional. Partial updates are supported.
 - Query by `id` = `process_id`.
 - If found, update only the fields present in the request body.
 - `updated_by`: set from the authenticated user context.
-- `updated_at`: set to `CURRENT_TIMESTAMP`.
 
 #### Data transformations
 - Only fields present in the request body are written; omitted fields retain their existing values.
@@ -302,7 +300,7 @@ Globally block or unblock a user, scoped to a process context for verification.
 - Update `is_blocked`:
   - `"block"` → `true`
   - `"unblock"` → `false`
-- `updated_at`: set to `CURRENT_TIMESTAMP`.
+- `updated_by`: set from the authenticated user context.
 
 #### Data transformations
 - `action` string is mapped to boolean `true` / `false` for the `is_blocked` column.

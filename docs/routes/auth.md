@@ -50,7 +50,6 @@ Create a new user account and optionally enroll the user into one or more proces
   - `is_blocked`: `boolean` - default `false`.
   - `online`: `boolean` - default `false`.
   - `is_temp_password_updated`: `boolean` - default `false` if a temp password was generated; `true` if the user supplied their own password.
-  - `created_at` / `updated_at`: timestamps - default `CURRENT_TIMESTAMP`.
 
 **`user_processes` join table**
 - For each UUID in `processIds`:
@@ -155,7 +154,7 @@ Initiate a password reset flow by generating a cryptographically secure token an
 - If a row is found, update it:
   - `password_reset_token`: set to a newly generated UUID v4.
   - `password_reset_token_expiry`: set to a future timestamp (recommended: 1 hour from now, e.g., `NOW() + INTERVAL '1 hour'`).
-  - `updated_at`: set to `CURRENT_TIMESTAMP`.
+  - `updated_by`: set from the authenticated user context.
 - If no row is found, perform a no-op (do not leak absence).
 
 #### Data transformations
@@ -202,7 +201,7 @@ Complete the password reset flow by consuming a valid reset token and setting a 
   - `is_temp_password_updated`: set to `true` (the user has now explicitly set a password).
   - `password_reset_token`: set to `NULL`.
   - `password_reset_token_expiry`: set to `NULL`.
-  - `updated_at`: set to `CURRENT_TIMESTAMP`.
+  - `updated_by`: set from the authenticated user context.
 
 #### Data transformations
 - Password hashing: Same algorithm and parameters as `register`.
