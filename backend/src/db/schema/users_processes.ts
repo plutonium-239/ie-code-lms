@@ -1,0 +1,57 @@
+import { sql } from "drizzle-orm";
+import { boolean, foreignKey, integer, pgTable, text, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
+
+import { processStatusEnum, userRoleEnum } from "./enums";
+
+export const users = pgTable(
+    "users",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        name: varchar({ length: 255 }).notNull(),
+        email: varchar({ length: 255 }).notNull(),
+        mobileNumber: varchar("mobile_number", { length: 20 }),
+        profilePicture: text("profile_picture"),
+        professionalBio: text("professional_bio"),
+        password: text().notNull(),
+        empId: varchar("emp_id", { length: 100 }).notNull(),
+        role: userRoleEnum().notNull(),
+        permissions: text().array(),
+        isVerified: boolean("is_verified").default(false),
+        isBlocked: boolean("is_blocked").default(false),
+        online: boolean().default(false),
+        isTempPasswordUpdated: boolean("is_temp_password_updated").default(false),
+        passwordResetToken: text("password_reset_token"),
+        passwordResetTokenExpiry: timestamp("password_reset_token_expiry", { withTimezone: true, mode: "string" }),
+        createdBy: uuid("created_by"),
+        updatedBy: uuid("updated_by"),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+    },
+    table => [
+        foreignKey({ columns: [table.createdBy], foreignColumns: [table.id], name: "users_created_by_fkey" }),
+        foreignKey({ columns: [table.updatedBy], foreignColumns: [table.id], name: "users_updated_by_fkey" }),
+        unique("users_email_key").on(table.email),
+        unique("users_emp_id_key").on(table.empId),
+    ],
+);
+
+export const processes = pgTable(
+    "processes",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        name: varchar({ length: 255 }).notNull(),
+        code: varchar({ length: 50 }).notNull(),
+        metaDescription: text("meta_description"),
+        profilePicture: text("profile_picture"),
+        bannerImage: text("banner_image"),
+        description: text(),
+        lineOfBusiness: text("line_of_business").array(),
+        status: processStatusEnum().default("Active"),
+        maxTrainees: integer("max_trainees"),
+        createdBy: uuid("created_by"),
+        updatedBy: uuid("updated_by"),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+    },
+    table => [unique("processes_code_key").on(table.code)],
+);

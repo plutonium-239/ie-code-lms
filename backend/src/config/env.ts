@@ -1,0 +1,34 @@
+import * as dotenv from "dotenv";
+import { z } from "zod";
+
+dotenv.config();
+
+const envSchema = z.object({
+    NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+    PORT: z.coerce.number().default(3080),
+
+    DATABASE_URL: z.url(),
+    CLOUDFRONT_BASE_URL: z.url(),
+    AI_SERVICE_URL: z.url(),
+
+    JWT_SECRET_KEY: z.string(),
+    JWT_EXPIRY: z.string().default("7d"),
+
+    SMTP_EMAIL_USER: z.email(),
+    SMTP_EMAIL_PASSWORD: z.string(),
+
+    AWS_ACCESS_KEY_ID: z.string(),
+    AWS_SECRET_ACCESS_KEY: z.string(),
+    AWS_REGION: z.string(),
+    AWS_S3_BUCKET_NAME: z.string(),
+});
+
+const _parsedEnv = envSchema.safeParse(process.env);
+
+if (!_parsedEnv.success) {
+    console.error("Invalid environment variables:", JSON.stringify(z.treeifyError(_parsedEnv.error)));
+    process.exit(1);
+}
+
+const env = _parsedEnv.data;
+export default env;

@@ -1,0 +1,286 @@
+import { sql } from "drizzle-orm";
+import {
+    boolean,
+    check,
+    foreignKey,
+    integer,
+    jsonb,
+    numeric,
+    pgTable,
+    text,
+    timestamp,
+    unique,
+    uuid,
+    varchar,
+} from "drizzle-orm/pg-core";
+
+import { contents } from "./content_questions";
+import { assignmentStatusEnum, assignmentTypeEnum, progressStatusEnum, publishStatusEnum, taskTypeEnum } from "./enums";
+import { processes, users } from "./users_processes";
+
+export const tasks = pgTable(
+    "tasks",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        title: varchar({ length: 255 }).notNull(),
+        type: taskTypeEnum().notNull(),
+        description: text(),
+        processId: uuid("process_id").notNull(),
+        dueDate: timestamp("due_date", { withTimezone: true, mode: "string" }),
+        maxAttempts: integer("max_attempts").default(3),
+        duration: integer(),
+        scoreDescription: text("score_description"),
+        passingPercentage: integer("passing_percentage"),
+        maxMarks: integer("max_marks"),
+        status: publishStatusEnum().default("Draft"),
+        createdBy: uuid("created_by"),
+        updatedBy: uuid("updated_by"),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+    },
+    table => [
+        foreignKey({
+            columns: [table.processId],
+            foreignColumns: [processes.id],
+            name: "tasks_process_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({ columns: [table.createdBy], foreignColumns: [users.id], name: "tasks_created_by_fkey" }),
+        foreignKey({ columns: [table.updatedBy], foreignColumns: [users.id], name: "tasks_updated_by_fkey" }),
+        unique("tasks_process_id_title_key").on(table.title, table.processId),
+    ],
+);
+
+export const courses = pgTable(
+    "courses",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        title: varchar({ length: 255 }).notNull(),
+        description: text(),
+        processId: uuid("process_id").notNull(),
+        thumbnail: text(),
+        status: publishStatusEnum().default("Draft"),
+        createdBy: uuid("created_by"),
+        updatedBy: uuid("updated_by"),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+    },
+    table => [
+        foreignKey({
+            columns: [table.processId],
+            foreignColumns: [processes.id],
+            name: "courses_process_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({ columns: [table.createdBy], foreignColumns: [users.id], name: "courses_created_by_fkey" }),
+        foreignKey({ columns: [table.updatedBy], foreignColumns: [users.id], name: "courses_updated_by_fkey" }),
+        unique("courses_process_id_title_key").on(table.title, table.processId),
+    ],
+);
+
+export const courseModules = pgTable(
+    "course_modules",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        courseId: uuid("course_id").notNull(),
+        sortOrder: integer("sort_order").notNull(),
+        title: varchar({ length: 255 }).notNull(),
+        description: text(),
+    },
+    table => [
+        foreignKey({
+            columns: [table.courseId],
+            foreignColumns: [courses.id],
+            name: "course_modules_course_id_fkey",
+        }).onDelete("cascade"),
+    ],
+);
+
+export const courseItems = pgTable(
+    "course_items",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        moduleId: uuid("module_id").notNull(),
+        sortOrder: integer("sort_order").notNull(),
+        type: assignmentTypeEnum().notNull(),
+        contentId: uuid("content_id"),
+        taskId: uuid("task_id"),
+    },
+    table => [
+        foreignKey({
+            columns: [table.moduleId],
+            foreignColumns: [courseModules.id],
+            name: "course_items_module_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.contentId],
+            foreignColumns: [contents.id],
+            name: "course_items_content_id_fkey",
+        }).onDelete("set null"),
+        foreignKey({ columns: [table.taskId], foreignColumns: [tasks.id], name: "course_items_task_id_fkey" }).onDelete(
+            "set null",
+        ),
+        check(
+            "chk_item_reference",
+            sql`((type = 'Content'::assignment_type_enum) AND (content_id IS NOT NULL) AND (task_id IS NULL)) OR ((type = 'Task'::assignment_type_enum) AND (task_id IS NOT NULL) AND (content_id IS NULL))`,
+        ),
+    ],
+);
+
+export const courseEnrollments = pgTable(
+    "course_enrollments",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        courseId: uuid("course_id").notNull(),
+        traineeId: uuid("trainee_id").notNull(),
+        processId: uuid("process_id").notNull(),
+        assignedBy: uuid("assigned_by").notNull(),
+        status: assignmentStatusEnum().default("Pending"),
+        startedAt: timestamp("started_at", { withTimezone: true, mode: "string" }),
+        completedAt: timestamp("completed_at", { withTimezone: true, mode: "string" }),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+    },
+    table => [
+        foreignKey({
+            columns: [table.courseId],
+            foreignColumns: [courses.id],
+            name: "course_enrollments_course_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.traineeId],
+            foreignColumns: [users.id],
+            name: "course_enrollments_trainee_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.processId],
+            foreignColumns: [processes.id],
+            name: "course_enrollments_process_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.assignedBy],
+            foreignColumns: [users.id],
+            name: "course_enrollments_assigned_by_fkey",
+        }),
+        unique("course_enrollments_course_id_trainee_id_key").on(table.courseId, table.traineeId),
+    ],
+);
+
+export const enrollmentItemProgress = pgTable(
+    "enrollment_item_progress",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        enrollmentId: uuid("enrollment_id").notNull(),
+        moduleId: uuid("module_id").notNull(),
+        itemId: uuid("item_id").notNull(),
+        type: assignmentTypeEnum().notNull(),
+        status: progressStatusEnum().default("Locked"),
+        marks: integer(),
+        percentageScore: numeric("percentage_score", { precision: 4, scale: 2 }),
+        attempt: integer().default(0),
+        qualified: boolean().default(false),
+        startedAt: timestamp("started_at", { withTimezone: true, mode: "string" }),
+        completedAt: timestamp("completed_at", { withTimezone: true, mode: "string" }),
+        submittedAnswers: jsonb("submitted_answers"),
+    },
+    table => [
+        foreignKey({
+            columns: [table.enrollmentId],
+            foreignColumns: [courseEnrollments.id],
+            name: "enrollment_item_progress_enrollment_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.moduleId],
+            foreignColumns: [courseModules.id],
+            name: "enrollment_item_progress_module_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.itemId],
+            foreignColumns: [courseItems.id],
+            name: "enrollment_item_progress_item_id_fkey",
+        }).onDelete("cascade"),
+        unique("enrollment_item_progress_enrollment_id_item_id_key").on(table.enrollmentId, table.itemId),
+    ],
+);
+
+export const assignments = pgTable(
+    "assignments",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        taskId: uuid("task_id"),
+        contentId: uuid("content_id"),
+        title: varchar({ length: 255 }),
+        assigneeId: uuid("assignee_id").notNull(),
+        processId: uuid("process_id").notNull(),
+        type: assignmentTypeEnum().notNull(),
+        status: assignmentStatusEnum().default("Pending"),
+        dueDate: timestamp("due_date", { withTimezone: true, mode: "string" }),
+        maxAttempts: integer("max_attempts").default(3),
+        passingPercentage: integer("passing_percentage"),
+        createdBy: uuid("created_by"),
+        updatedBy: uuid("updated_by"),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+    },
+    table => [
+        foreignKey({
+            columns: [table.assigneeId],
+            foreignColumns: [users.id],
+            name: "assignments_assignee_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({ columns: [table.taskId], foreignColumns: [tasks.id], name: "assignments_task_id_fkey" }).onDelete(
+            "cascade",
+        ),
+        foreignKey({
+            columns: [table.contentId],
+            foreignColumns: [contents.id],
+            name: "assignments_content_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.processId],
+            foreignColumns: [processes.id],
+            name: "assignments_process_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({ columns: [table.createdBy], foreignColumns: [users.id], name: "assignments_created_by_fkey" }),
+        foreignKey({ columns: [table.updatedBy], foreignColumns: [users.id], name: "assignments_updated_by_fkey" }),
+        check(
+            "chk_assignment_reference",
+            sql`((type = 'Content'::assignment_type_enum) AND (content_id IS NOT NULL) AND (task_id IS NULL)) OR ((type = 'Task'::assignment_type_enum) AND (task_id IS NOT NULL) AND (content_id IS NULL))`,
+        ),
+    ],
+);
+
+export const assignmentResponses = pgTable(
+    "assignment_responses",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        assignmentId: uuid("assignment_id"),
+        traineeId: uuid("trainee_id").notNull(),
+        processId: uuid("process_id").notNull(),
+        seen: boolean().default(false),
+        completed: boolean().default(false),
+        completionDate: timestamp("completion_date", { withTimezone: true, mode: "string" }),
+        attempt: integer().default(1),
+        response: jsonb(),
+        marks: integer().notNull(),
+        percentageScore: numeric("percentage_score", { precision: 4, scale: 2 }),
+        passed: boolean().notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+    },
+    table => [
+        foreignKey({
+            columns: [table.assignmentId],
+            foreignColumns: [assignments.id],
+            name: "assignment_responses_assignment_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.traineeId],
+            foreignColumns: [users.id],
+            name: "assignment_responses_trainee_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.processId],
+            foreignColumns: [processes.id],
+            name: "assignment_responses_process_id_fkey",
+        }).onDelete("cascade"),
+    ],
+);
