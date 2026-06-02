@@ -539,7 +539,7 @@ Enums:
 - **Request:**
   ```json
   {
-    "assigneeId": "UUID, required",
+    "assigneeIds": "UUID[], required",
     "processId": "UUID, required",
     "type": "enum ['Content' | 'Task'], required",
     "taskId": "UUID, required if type='Task'",

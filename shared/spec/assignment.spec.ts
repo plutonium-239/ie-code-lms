@@ -24,7 +24,6 @@ export const AssignmentSchema = z
 // # Create Assignment
 
 const createAssignmentReqSchema = AssignmentSchema.pick({
-    assigneeId: true,
     processId: true,
     type: true,
     taskId: true,
@@ -33,12 +32,17 @@ const createAssignmentReqSchema = AssignmentSchema.pick({
     maxAttempts: true,
     passingScore: true,
     dueDate: true,
-}).refine(
-    data =>
-        (data.type === "Content" && data.contentId && !data.taskId) ||
-        (data.type === "Task" && data.taskId && !data.contentId),
-    { message: "Must provide taskId for type='Task' or contentId for type='Content'", path: ["taskId", "contentId"] },
-);
+})
+    .extend({ assigneeIds: z.uuid().array() })
+    .refine(
+        data =>
+            (data.type === "Content" && data.contentId && !data.taskId) ||
+            (data.type === "Task" && data.taskId && !data.contentId),
+        {
+            message: "Must provide taskId for type='Task' or contentId for type='Content'",
+            path: ["taskId", "contentId"],
+        },
+    );
 
 export const createAssignmentSpec = createRoute({
     method: "post",

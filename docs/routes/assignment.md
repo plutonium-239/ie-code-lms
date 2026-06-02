@@ -1,0 +1,325 @@
+# Assignment API Routes
+
+Base prefix: `/v1/assignment`
+
+---
+
+## `POST /v1/assignment/create`
+
+### Purpose
+Create a new assignment linking a user to either a content item or a task within a process.
+
+### What the route does
+1. Validates the request body.
+2. Verifies the process, assignees, and referenced content/task exist.
+3. Inserts new rows into `assignments` for each assignee.
+4. Returns the created assignment.
+
+### How it does it
+
+#### Request body schema
+| Field          | Type                       | Required | Notes                                                                    |
+|:---------------|:---------------------------|:---------|:-------------------------------------------------------------------------|
+| `assigneeIds`  | `UUID[]`                   | Yes      | List of users being assigned.                                            |
+| `processId`    | `UUID`                     | Yes      | The process context.                                                     |
+| `type`         | `enum('Content' / 'Task')` | Yes      | Determines which reference field is required.                            |
+| `taskId`       | `UUID`                     | No       | Required when `type` = `"Task"`. Must be null when `type` = `"Content"`. |
+| `contentId`    | `UUID`                     | No       | Required when `type` = `"Content"`. Must be null when `type` = `"Task"`. |
+| `title`        | `string`                   | No       | Optional assignment title.                                               |
+| `maxAttempts`  | `integer`                  | No       | Maximum allowed attempts.                                                |
+| `passingScore` | `integer`                  | No       | Minimum score to pass.                                                   |
+| `dueDate`      | `ISO datetime`             | No       | Assignment deadline.                                                     |
+
+#### Database objects touched
+
+**`processes` table**
+- Query by `id` = `processId` to confirm the process exists.
+
+**`users` table**
+- Query by `id` = `assigneeId` to confirm the user exists for each assignee.
+
+**`contents` table**
+- If `type` = `"Content"`, query by `id` = `contentId` to confirm the content exists and belongs to the process.
+
+**`tasks` table**
+- If `type` = `"Task"`, query by `id` = `taskId` to confirm the task exists and belongs to the process.
+
+**`assignments` table**
+- For each assignee, insert a single row with:
+  - `assignee_id`, `process_id`, `type`, `task_id`, `content_id`, `title`, `max_attempts`, `passing_score`, `due_date` from request.
+  - `status`: defaults to `"Pending"`.
+  - `created_by`: from the authenticated user context.
+  - `created_at`, `updated_at`: default `CURRENT_TIMESTAMP`.
+
+#### Data transformations
+- The `type` field determines which foreign key column is populated. Exactly one of `task_id` or `content_id` must be non-null, enforced by the `chk_assignment_reference` check constraint.
+
+#### Response contract
+- `201 Created` - Returns the full `AssignmentSchema` object.
+- `422 Unprocessable Entity` - Zod validation failure or the type-reference constraint is violated.
+
+---
+
+## `GET /v1/assignment/user/{process_id}/{user_id}`
+
+### Purpose
+Retrieve paginated assignments for a specific user within a process, with optional status filter and search.
+
+### What the route does
+1. Validates the `process_id`, `user_id` path parameters and optional query parameters.
+2. Verifies the process and user exist.
+3. Queries assignments by `process_id` and `assignee_id`, optionally filtering by status and title search.
+4. Returns the paginated results.
+
+### How it does it
+
+#### Request body schema
+No request body.
+
+| Param / Query | Type                                                                             | Required | Notes                                                              |
+|:--------------|:---------------------------------------------------------------------------------|:---------|:-------------------------------------------------------------------|
+| `process_id`  | `UUID` (path)                                                                    | Yes      | Process context.                                                   |
+| `user_id`     | `UUID` (path)                                                                    | Yes      | User to list assignments for.                                      |
+| `status`      | `enum('Pending' / 'In Progress' / 'Completed' / 'Archived' / 'Deleted')` (query) | No       | Filter by assignment status.                                       |
+| `query`       | `string` (query)                                                                 | No       | Search filter. Matches assignment title containing this substring. |
+| `page`        | `integer` (query)                                                                | No       | Page number for pagination.                                        |
+| `limit`       | `integer` (query)                                                                | No       | Items per page.                                                    |
+
+#### Database objects touched
+
+**`processes` table**
+- Query by `id` = `process_id` to confirm the process exists.
+
+**`users` table**
+- Query by `id` = `user_id` to confirm the user exists.
+
+**`assignments` table**
+- Query by `process_id` = `process_id` AND `assignee_id` = `user_id`.
+- If `status` is provided, filter where `status` = `status`.
+- If `query` is provided, filter where `title` ILIKE `%query%`.
+- Apply `LIMIT` and `OFFSET` based on `page` and `limit`.
+
+#### Data transformations
+- Pagination offset calculated as `(page - 1) * limit`.
+
+#### Response contract
+- `200 OK` - Returns `AssignmentSchema[]`.
+- `404 Not Found` - `{ message: "User or process not found" }` if either the user or process does not exist.
+
+---
+
+## `GET /v1/assignment/process/{process_id}`
+
+### Purpose
+Retrieve all assignments within a specific process.
+
+### What the route does
+1. Validates the `process_id` path parameter.
+2. Verifies the process exists.
+3. Queries assignments by `process_id`.
+4. Returns the results.
+
+### How it does it
+
+#### Request body schema
+No request body.
+
+| Param        | Type          | Required | Notes                            |
+|:-------------|:--------------|:---------|:---------------------------------|
+| `process_id` | `UUID` (path) | Yes      | Process to list assignments for. |
+
+#### Database objects touched
+
+**`processes` table**
+- Query by `id` = `process_id` to confirm the process exists.
+
+**`assignments` table**
+- Query by `process_id` = `process_id`.
+
+#### Data transformations
+- None.
+
+#### Response contract
+- `200 OK` - Returns `AssignmentSchema[]`.
+- `404 Not Found` - `{ message: "Process not found" }` if the process does not exist.
+
+---
+
+## `GET /v1/assignment/{assignment_id}`
+
+### Purpose
+Retrieve a single assignment by its ID.
+
+### What the route does
+1. Validates the `assignment_id` path parameter.
+2. Queries `assignments` by ID.
+3. Returns the assignment.
+
+### How it does it
+
+#### Request body schema
+No request body.
+
+| Param           | Type          | Required | Notes                   |
+|:----------------|:--------------|:---------|:------------------------|
+| `assignment_id` | `UUID` (path) | Yes      | Assignment to retrieve. |
+
+#### Database objects touched
+
+**`assignments` table**
+- Query by `id` = `assignment_id`.
+
+#### Data transformations
+- None.
+
+#### Response contract
+- `200 OK` - Returns the full `AssignmentSchema` object.
+- `404 Not Found` - `{ message: "Assignment not found" }` if no assignment matches `assignment_id`.
+
+---
+
+## `PATCH /v1/assignment/update/{assignment_id}`
+
+### Purpose
+Transition an assignment's status to `"In Progress"` or `"Completed"`.
+
+### What the route does
+1. Validates the `assignment_id` path parameter and request body.
+2. Finds the assignment by ID.
+3. Updates its status based on the action.
+4. Returns the updated assignment.
+
+### How it does it
+
+#### Request body schema
+| Field    | Type                         | Required | Notes                                                                                |
+|:---------|:-----------------------------|:---------|:-------------------------------------------------------------------------------------|
+| `action` | `enum('start' / 'complete')` | Yes      | `"start"` sets status to `"In Progress"`; `"complete"` sets status to `"Completed"`. |
+
+#### Database objects touched
+
+**`assignments` table**
+- Query by `id` = `assignment_id`.
+- If found, update `status`:
+  - `"start"` → `"In Progress"`
+  - `"complete"` → `"Completed"`
+- `updated_by`: set from the authenticated user context.
+
+#### Data transformations
+- `action` string maps to the corresponding `assignment_status_enum` value.
+
+#### Response contract
+- `200 OK` - Returns the full updated `AssignmentSchema` object.
+- `404 Not Found` - `{ message: "Assignment not found" }` if no assignment matches `assignment_id`.
+- `422 Unprocessable Entity` - Zod validation failure.
+
+---
+
+## `PATCH /v1/assignment/submit/{assignment_id}`
+
+### Purpose
+Submit answers for a task-type assignment and record the response.
+
+### What the route does
+1. Validates the `assignment_id` path parameter and request body.
+2. Finds the assignment by ID.
+3. Verifies the assignment is of type `"Task"` and is in `"In Progress"` status.
+4. Validates the submitted answers against the task's questions.
+5. Scores the answers.
+6. Inserts a row into `assignment_responses`.
+7. Updates the assignment status to `"Completed"`.
+8. Returns the updated assignment.
+
+### How it does it
+
+#### Request body schema
+| Field     | Type                                                                      | Required | Notes                                                                                                                           |
+|:----------|:--------------------------------------------------------------------------|:---------|:--------------------------------------------------------------------------------------------------------------------------------|
+| `answers` | `{ questionId: UUID, selectedOptionIds?: UUID[], textAnswer?: string }[]` | No       | Array of answers. For objective questions, `selectedOptionIds` is required. For subjective questions, `textAnswer` is required. |
+
+#### Database objects touched
+
+**`assignments` table**
+- Query by `id` = `assignment_id` to retrieve the assignment and verify type and status.
+
+**`tasks` table**
+- Query by `id` = assignment's `task_id` to get task metadata (passing percentage, max marks).
+
+**`task_questions` join table**
+- Query by `task_id` to get all questions and their correct options.
+
+**`question_options` table**
+- For objective questions, verify the submitted `selectedOptionIds` against `is_correct` flags.
+
+**`assignment_responses` table**
+- Insert a row with:
+  - `assignment_id`, `trainee_id` = assignment's `assignee_id`, `process_id` = assignment's `process_id`.
+  - `attempt`: max(all `attempt`s for this assignment id) + 1
+  - `response`: JSON containing the submitted answers.
+  - `marks`: calculated score.
+  - `percentage_score`: `(marks / max_marks) * 100`.
+  - `passed`: `percentage_score >= passing_percentage`.
+  - `completed`: `true`.
+  - `completion_date`: `CURRENT_TIMESTAMP`.
+
+**`assignments` table**
+- Update `status` to `"Completed"`.
+- `updated_by`: set from the authenticated user context.
+
+#### Data transformations
+- For objective questions: each correct option earns proportional marks. Wrong options or missing answers earn zero.
+- For subjective questions: marks are recorded as zero pending manual review, or auto-graded if guidelines exist.
+- `percentage_score` is calculated from total marks achieved divided by `max_marks`.
+- `passed` is determined by comparing `percentage_score` to the task's `passing_percentage`.
+
+#### Response contract
+- `200 OK` - Returns the full updated `AssignmentSchema` object.
+- `404 Not Found` - `{ message: "Assignment not found" }` if no assignment matches `assignment_id`.
+- `422 Unprocessable Entity` - Zod validation failure or the assignment is not in a submittable state.
+
+---
+
+## `POST /v1/assignment/assign/{assignment_id}`
+
+### Purpose
+Assign additional trainees to an existing assignment.
+
+### What the route does
+1. Validates the `assignment_id` path parameter and request body.
+2. Finds the assignment by ID.
+3. Verifies each trainee ID exists and is linked to the assignment's process.
+4. Creates a new assignment row for each trainee with the same content/task reference.
+5. Returns success.
+
+### How it does it
+
+#### Request body schema
+| Field        | Type     | Required | Notes                    |
+|:-------------|:---------|:---------|:-------------------------|
+| `traineeIds` | `UUID[]` | Yes      | At least one trainee ID. |
+
+#### Database objects touched
+
+**`assignments` table**
+- Query by `id` = `assignment_id` to get the original assignment details.
+
+**`users` table**
+- Query by `id` IN `traineeIds` to confirm all trainees exist.
+
+**`user_processes` join table**
+- Verify each trainee is enrolled in the assignment's process.
+
+**`assignments` table**
+- For each trainee ID, insert a new row copying:
+  - `process_id`, `type`, `task_id`, `content_id`, `title`, `max_attempts`, `passing_score`, `due_date` from the original assignment.
+  - `assignee_id` = the trainee ID.
+  - `status`: defaults to `"Pending"`.
+  - `created_by`: from the authenticated user context.
+
+#### Data transformations
+- Each trainee gets an independent assignment row with identical parameters.
+
+#### Response contract
+- `201 Created` - Empty body. Trainees successfully assigned.
+- `404 Not Found` - `{ message: "Assignment not found" }` if the assignment does not exist.
+- `422 Unprocessable Entity` - Zod validation failure or a trainee ID does not exist / is not in the process.
