@@ -29,7 +29,6 @@ export const tasks = pgTable(
         dueDate: timestamp("due_date", { withTimezone: true, mode: "string" }),
         maxAttempts: integer("max_attempts").default(3),
         duration: integer(),
-        scoreDescription: text("score_description"),
         passingPercentage: integer("passing_percentage"),
         maxMarks: integer("max_marks"),
         status: publishStatusEnum().default("Draft"),

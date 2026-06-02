@@ -1,0 +1,5 @@
+-- Migration to remove the field `score_description` from tasks
+BEGIN;
+ALTER TABLE tasks
+	DROP COLUMN score_description;
+COMMIT;

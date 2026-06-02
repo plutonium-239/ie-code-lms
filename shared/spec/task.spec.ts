@@ -13,7 +13,6 @@ export const TaskSchema = z
         dueDate: z.iso.datetime().optional(),
         maxAttempts: z.number().int(),
         duration: z.number().int().optional(),
-        scoreDescription: z.string().optional(),
         passingPercentage: z.number().int().optional(),
         maxMarks: z.number().int().optional(),
         status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
@@ -32,7 +31,6 @@ const createTaskReqSchema = TaskSchema.pick({
     dueDate: true,
     maxAttempts: true,
     duration: true,
-    scoreDescription: true,
     passingPercentage: true,
     maxMarks: true,
 }).extend({ questions: z.array(z.uuid()) });
@@ -57,7 +55,6 @@ const updateTaskReqSchema = TaskSchema.pick({
     dueDate: true,
     maxAttempts: true,
     duration: true,
-    scoreDescription: true,
     passingPercentage: true,
     maxMarks: true,
     status: true,
