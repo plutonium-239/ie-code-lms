@@ -1,0 +1,4 @@
+BEGIN;
+ALTER TABLE assignment_responses
+	ALTER COLUMN assignment_id SET NOT NULL;
+COMMIT;
