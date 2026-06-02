@@ -65,10 +65,14 @@ Update an existing question and optionally replace its answer options.
 ### What the route does
 1. Validates the `question_id` path parameter and request body.
 2. Finds the question by ID.
-3. If the `status` is not `Draft`, and the request body contains `text`/`type`/`allowMultiple`/`maxMarks`/`options` then reject the request with a 422.
-3. Applies the provided fields as an update on `questions`.
-4. If `options` are provided, deletes all existing options for this question and inserts the new set.
-5. Returns the updated question.
+3. If the `status` is not `Draft` and
+  the request body contains `text`/`type`/`allowMultiple`/`maxMarks`/`options` 
+  OR
+  the `type` of the existing question is `"Subjective"` and `options` are provided
+  then reject the request with a 422.
+4. Applies the provided fields as an update on `questions`.
+5. If `options` are provided, deletes all existing options for this question and inserts the new set.
+6. Returns the updated question.
 
 ### How it does it
 

@@ -348,14 +348,6 @@ Enums:
   - `200 OK` — `{ task: Task }`
   - `404 Not Found`
 
-### `publish`
-- **Endpoint:** `PATCH /v1/task/publish/:task_id`
-- **Params:** `task_id: UUID`
-- **Request:** No body. Transitions `status` from `Draft` → `Published`.
-- **Responses:**
-  - `200 OK` — `{ task: Task }`
-  - `404 Not Found`
-
 ### `checkTitleAvailability`
 - **Endpoint:** `GET /v1/task/check-title/:process_id`
 - **Params:** `process_id: UUID`

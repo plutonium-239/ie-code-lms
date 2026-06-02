@@ -116,19 +116,6 @@ export const getTaskByIdSpec = createRoute({
     description: "Get a specific task by ID",
 });
 
-// # Publish Task
-
-export const publishTaskSpec = createRoute({
-    method: "patch",
-    path: "/publish/{task_id}",
-    request: { params: z.object({ task_id: z.uuid() }) },
-    responses: {
-        200: { content: { "application/json": { schema: TaskSchema } }, description: "Task published successfully" },
-        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Task not found" },
-    },
-    description: "Publish a draft task",
-});
-
 // # Check Title Availability
 
 export const checkTaskTitleSpec = createRoute({
