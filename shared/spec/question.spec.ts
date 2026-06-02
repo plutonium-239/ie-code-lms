@@ -40,7 +40,17 @@ const createQuestionReqSchema = QuestionSchema.pick({
     subjectiveGuideline: true,
     maxMarks: true,
     difficulty: true,
-}).extend({ options: z.array(z.object({ text: z.string(), isCorrect: z.boolean() })).optional() });
+})
+    .extend({ options: z.array(z.object({ text: z.string(), isCorrect: z.boolean() })).optional() })
+    .refine(
+        data =>
+            (data.type === "Objective" && (data.options?.length ?? 0) > 0) ||
+            (data.type === "Subjective" && (data.options?.length ?? 0) === 0),
+        {
+            message: "Options must be provided when type='Objective' and must not be provided when type='Subjective'",
+            path: ["options"],
+        },
+    );
 
 export const createQuestionSpec = createRoute({
     method: "post",
@@ -69,6 +79,7 @@ const updateQuestionReqSchema = QuestionSchema.pick({
     status: true,
 })
     .extend({ options: z.array(z.object({ text: z.string(), isCorrect: z.boolean() })) })
+    // cannot add type-options refinement here because type might not be passed in the update
     .partial();
 
 export const updateQuestionSpec = createRoute({
