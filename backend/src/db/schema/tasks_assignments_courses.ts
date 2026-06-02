@@ -251,7 +251,7 @@ export const assignmentResponses = pgTable(
     "assignment_responses",
     {
         id: uuid().defaultRandom().primaryKey().notNull(),
-        assignmentId: uuid("assignment_id"),
+        assignmentId: uuid("assignment_id").notNull(),
         traineeId: uuid("trainee_id").notNull(),
         processId: uuid("process_id").notNull(),
         seen: boolean().default(false),
