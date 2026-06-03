@@ -150,7 +150,7 @@ export const createBatchInProcessSpec = createRoute({
 
 export const getBatchesByProcessSpec = createRoute({
     method: "get",
-    path: "/users/{process_id}",
+    path: "/batch/{process_id}",
     request: { params: z.object({ process_id: z.uuid() }) },
     responses: {
         201: { content: { "application/json": { schema: BatchSpec.array() } }, description: "All batches fetched" },
@@ -167,7 +167,7 @@ export const addUsersToProcessSpec = createRoute({
     method: "post",
     path: "/users/{batch_id}",
     request: {
-        params: z.object({ process_id: z.uuid() }),
+        params: z.object({ batch_id: z.uuid() }),
         body: { content: { "application/json": { schema: addUsersToBatchReqSchema } } },
     },
     responses: {
