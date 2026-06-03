@@ -184,16 +184,91 @@ No request body.
 
 ---
 
-## `POST /v1/process/users/{process_id}`
+## `POST /v1/process/batch/{process_id}`
 
 ### Purpose
-Assign one or more existing users to a process.
+Create a batch in a process.
 
 ### What the route does
-1. Validates the `process_id` path parameter and request body.
+1. Validates the `process_id` path parameter.
 2. Verifies the process exists.
+3. Inserts a row into `batches`.
+4. Returns success.
+
+### How it does it
+
+#### Request body schema
+| Field       | Type       | Required | Notes                      |
+|:------------|:-----------|:---------|:---------------------------|
+| `name`      | `string`   | Yes      | A name given to the batch. |
+| `startDate` | `ISO date` | No       |                            |
+
+
+#### Database objects touched
+
+**`processes` table**
+- Query by `id` = `process_id` to confirm the process exists.
+
+**`batches` table**
+- Insert a single row:
+  - `id`: `uuid` - auto-generated (`defaultRandom()`).
+  - `process_id` -> `process_id`
+  - `name` -> `name`
+  - `startDate` -> `startDate` if exists
+  - `created_by` - set from the authenticated user context
+
+#### Data transformations
+- None.
+
+#### Response contract
+- `201 Created` - Empty body. Users successfully added.
+- `404 Not Found` - `{ message: "Process or Users not found" }` if the process does not exist or any `userIds` do not resolve to existing users.
+
+---
+
+## `GET /v1/process/batch/{process_id}`
+
+### Purpose
+Get all batches in a process.
+
+### What the route does
+1. Validates the `process_id` path parameter.
+2. Verifies the process exists.
+3. Queries rows from `batches`.
+4. Returns success.
+
+### How it does it
+
+#### Request body schema
+No request body
+
+#### Database objects touched
+
+**`processes` table**
+- Query by `id` = `process_id` to confirm the process exists.
+
+**`batches` table**
+- Query by `process_id` to get all rows.
+
+#### Data transformations
+- None.
+
+#### Response contract
+- `201 Created` - Empty body. Users successfully added.
+- `404 Not Found` - `{ message: "Process or Users not found" }` if the process does not exist or any `userIds` do not resolve to existing users.
+
+---
+
+## `POST /v1/process/users/{batch_id}`
+
+### Purpose
+Assign one or more existing users to a batch.
+
+### What the route does
+1. Validates the `batch_id` path parameter and request body.
+2. Verifies the batch exists (which implicitly means the process exists).
 3. Verifies every UUID in `userIds` exists in `users`.
-4. Inserts rows into `user_processes` for each valid user-process pair.
+4. Inserts rows into `user_processes` for each valid user.
 5. Returns success.
 
 ### How it does it
@@ -205,16 +280,18 @@ Assign one or more existing users to a process.
 
 #### Database objects touched
 
-**`processes` table**
-- Query by `id` = `process_id` to confirm the process exists.
+**`batches` table**
+- Query by `id` = `batch_id` to confirm the process exists.
+- Get `process_id` from the batch.
 
 **`users` table**
 - Query by `id` IN `userIds` to confirm all referenced users exist.
 
 **`user_processes` join table**
 - Insert one row per user ID:
-  - `user_id` → the user UUID
-  - `process_id` → `process_id`
+  - `user_id` -> the user UUID
+  - `process_id` -> `process_id`
+  - `batch_id` -> `batch_id`
 - The composite primary key `(user_id, process_id)` prevents duplicate enrollments.
 
 #### Data transformations
@@ -222,7 +299,7 @@ Assign one or more existing users to a process.
 
 #### Response contract
 - `201 Created` - Empty body. Users successfully added.
-- `404 Not Found` - `{ message: "Process or Users not found" }` if the process does not exist or any `userIds` do not resolve to existing users.
+- `404 Not Found` - `{ message: "Batch or Users not found" }` if the batch does not exist or any `userIds` do not resolve to existing users.
 
 ---
 
@@ -292,8 +369,8 @@ Block or unblock a user from a process.
 **`user_processes` join table**
 - Query by `user_id` = `user_id` AND `process_id` = `process_id` to confirm existence and that the user is enrolled in the process.
 - Update `is_blocked`:
-  - `"block"` → `true`
-  - `"unblock"` → `false`
+  - `"block"` -> `true`
+  - `"unblock"` -> `false`
 
 #### Data transformations
 - `action` string is mapped to boolean `true` / `false` for the `is_blocked` column.

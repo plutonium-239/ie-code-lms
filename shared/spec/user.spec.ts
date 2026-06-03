@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
-import { processStatusValues, userRoleValues } from "../enums";
+import { userRoleValues } from "../enums";
 import { ErrorSchema } from "./common";
 
 // Shared User Schema

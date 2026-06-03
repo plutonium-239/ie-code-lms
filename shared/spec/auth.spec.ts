@@ -13,7 +13,7 @@ const registerReqSchema = UserSchema.pick({
     role: true,
     mobileNumber: true,
     permissions: true,
-}).extend({ processIds: z.array(z.uuid()).optional(), password: z.string().optional() });
+}).extend({ password: z.string().optional() });
 
 export const registerSpec = createRoute({
     method: "post",

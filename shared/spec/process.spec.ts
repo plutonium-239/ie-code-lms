@@ -119,22 +119,62 @@ export const getProcessByIdSpec = createRoute({
     description: "Get a specific process by its ID",
 });
 
-// # Add Users to Process
+// # Create a Batch
 
-const addUsersToProcessReqSchema = z.object({ userIds: z.array(z.uuid()).min(1, "At least one user ID is required") });
+export const BatchSpec = z.object({
+    id: z.uuid(),
+    name: z.string(),
+    process_id: z.uuid(),
+    start_date: z.iso.date().optional(),
+
+    createdAt: z.iso.datetime(),
+});
+
+const createBatchReqSchema = BatchSpec.pick({ name: true, start_date: true });
+
+export const createBatchInProcessSpec = createRoute({
+    method: "post",
+    path: "/batch/{process_id}",
+    request: {
+        params: z.object({ process_id: z.uuid() }),
+        body: { content: { "application/json": { schema: createBatchReqSchema } } },
+    },
+    responses: {
+        201: { description: "Batch created successfully" }, // Empty 201 response
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
+    },
+    description: "Create a batch in a process",
+});
+
+// # Get all Batches
+
+export const getBatchesByProcessSpec = createRoute({
+    method: "get",
+    path: "/users/{process_id}",
+    request: { params: z.object({ process_id: z.uuid() }) },
+    responses: {
+        201: { content: { "application/json": { schema: BatchSpec.array() } }, description: "All batches fetched" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
+    },
+    description: "Get all batches for a process",
+});
+
+// # Add Users to Batch
+
+const addUsersToBatchReqSchema = z.object({ userIds: z.array(z.uuid()).min(1, "At least one user ID is required") });
 
 export const addUsersToProcessSpec = createRoute({
     method: "post",
-    path: "/users/{process_id}",
+    path: "/users/{batch_id}",
     request: {
         params: z.object({ process_id: z.uuid() }),
-        body: { content: { "application/json": { schema: addUsersToProcessReqSchema } } },
+        body: { content: { "application/json": { schema: addUsersToBatchReqSchema } } },
     },
     responses: {
-        201: { description: "Users successfully added to the process" }, // Empty 201 response
-        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process or Users not found" },
+        201: { description: "Users successfully added to the batch" }, // Empty 201 response
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Batch or Users not found" },
     },
-    description: "Assign one or more users to a process",
+    description: "Assign one or more users to a batch",
 });
 
 // # Get Process Asset Counts (Stats)

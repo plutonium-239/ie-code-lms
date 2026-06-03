@@ -16,9 +16,8 @@ Create a new user account and optionally enroll the user into one or more proces
 2. Checks for uniqueness collisions on `email` and `empId`.
 3. Hashes the provided password (or generates and hashes a temporary password if omitted).
 4. Inserts a new row into `users`.
-5. If `processIds` are provided, inserts rows into `user_processes` for each valid process.
-6. Sends an email to the user informing them of account creation which contains their name (and `password`, if generated on the server) and `processIds`.
-7. Returns `201 Created` with no body on success.
+5. Sends an email to the user informing them of account creation which contains their name (and `password`, if generated on the server).
+6. Returns `201 Created` with no body on success.
 
 ### How it does it
 
@@ -31,7 +30,6 @@ Create a new user account and optionally enroll the user into one or more proces
 | `role`         | `enum('Admin' / 'Trainer' / 'Trainee')` | Yes      | Stored via `user_role_enum`.                                                                 |
 | `mobileNumber` | `string`                                | No       | Stored as `mobile_number` varchar(20).                                                       |
 | `permissions`  | `string[]`                              | No       | Allowed values: `"Add Users"`, `"Assign Tasks"`, `"Review Tasks"`, `"Add Content"`, `"All"`. |
-| `processIds`   | `UUID[]`                                | No       | Processes to auto-enroll the user into.                                                      |
 | `password`     | `string`                                | No       | If omitted, a random temporary password must be generated server-side.                       |
 
 #### Database objects touched
@@ -50,14 +48,6 @@ Create a new user account and optionally enroll the user into one or more proces
   - `is_blocked`: `boolean` - default `false`.
   - `online`: `boolean` - default `false`.
   - `is_temp_password_updated`: `boolean` - default `false` if a temp password was generated; `true` if the user supplied their own password.
-
-**`user_processes` join table**
-- For each UUID in `processIds`:
-  - Verify the `processes.id` exists (optional FK pre-check to avoid silent skips).
-  - Insert a row into `user_processes`:
-    - `user_id` → new user’s `id`
-    - `process_id` → the UUID from the array
-  - Primary key is composite `(user_id, process_id)`; duplicates are rejected.
 
 #### Data transformations
 - Password hashing: Use a secure slow hash (e.g., bcrypt or Argon2). The hashed digest is what gets persisted in `users.password`.
