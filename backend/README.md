@@ -10,6 +10,26 @@ The business logic is divided into `modules/`.
 
 On running the build script, the project along with all its (tree-shaken) dependencies will be "compiled" into a single javascript file, which reduces cold start times for AWS Lambda.
 
+## src/db
+`drizzle-kit` can auto-generate ORM schemas by introspecting the postgres database.
+
+I've performed this and organized the schemas as such:
+```
+backend/src/db
+└── schema
+    ├── content_questions.ts
+    ├── enums.ts
+    ├── jointables.ts
+    ├── tasks_assignments_courses.ts
+    └── users_processes.ts
+```
+- `enums.ts` : Contains all enums used throughout the DB.
+- `users_processes.ts` : Defines the user and process tables. Has no other dependencies
+- `content_questions.ts` : Defines the content, question and tags tables. These depend on users and processes.
+- `tasks_assignments_courses.ts` : Defines the tasks, assignments and courses tables. These depend on all previously defined tables.
+- `jointables.ts`: Contains the relationships in between tables through join tables.
+
+
 ### Instructions for Humans and Agents
 1. ONLY use the `SafeOpenAPIHono` and `SafeRouteHandler` classes to implement the pre-defined specs as in the example below.
 
@@ -28,4 +48,9 @@ const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async
 }
 
 authAPI.safeOpenapi(forgotPasswordSpec, forgotPasswordHandler)
+```
+2. Don't depend on `Bun.*` libraries even though we are on the bun runtime - we don't want dependencies that prevent us to change runtimes easily if the need be.
+3. Avoid "barrel" export files and import directly from the resource that defines what you want to access. For example,
+```ts
+import { users } from './db/schemas/users_processes';
 ```
