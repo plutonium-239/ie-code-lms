@@ -2,7 +2,7 @@ import { boolean, foreignKey, integer, pgTable, primaryKey, uuid } from "drizzle
 
 import { contents, questions, tags } from "./content_questions";
 import { courses, tasks } from "./tasks_assignments_courses";
-import { processes, users } from "./users_processes";
+import { batches, processes, users } from "./users_processes";
 
 export const userProcesses = pgTable(
     "user_processes",
@@ -10,6 +10,7 @@ export const userProcesses = pgTable(
         userId: uuid("user_id").notNull(),
         processId: uuid("process_id").notNull(),
         isBlocked: boolean("is_blocked").default(false),
+        batchId: uuid("batch_id"),
     },
     table => [
         foreignKey({
@@ -22,6 +23,11 @@ export const userProcesses = pgTable(
             foreignColumns: [processes.id],
             name: "user_processes_process_id_fkey",
         }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.batchId],
+            foreignColumns: [batches.id],
+            name: "user_processes_batch_id_fkey",
+        }).onDelete("set null"),
         primaryKey({ columns: [table.userId, table.processId], name: "user_processes_pkey" }),
     ],
 );

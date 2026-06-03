@@ -1,0 +1,22 @@
+BEGIN;
+-- # add batches
+CREATE TYPE batch_status_enum AS ENUM ('Active', 'Inactive', 'Cancelled');
+CREATE TABLE batches (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(255) NOT NULL,
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    start_date DATE,
+    status batch_status_enum NOT NULL,
+
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_by UUID
+);
+ALTER TABLE user_processes
+	ADD COLUMN batch_id UUID REFERENCES batches(id) ON DELETE SET NULL;
+
+-- # add due date to course enrollments (and make due dates not null)
+ALTER TABLE course_enrollments
+	ADD COLUMN due_date TIMESTAMP WITH TIME ZONE NOT NULL;
+ALTER TABLE assignments
+	ALTER COLUMN due_date SET NOT NULL;
+COMMIT;

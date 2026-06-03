@@ -1,5 +1,6 @@
 export const assignmentStatusValues = ["Pending", "In Progress", "Completed", "Archived", "Deleted"] as const;
 export const assignmentTypeValues = ["Content", "Task"] as const;
+export const batchStatusValues = ["Active", "Inactive", "Cancelled"] as const;
 export const contentTagStatusValues = ["Pending", "Selected", "Rejected"] as const;
 export const contentTypeValues = [
     "Video",

@@ -1,7 +1,18 @@
 import { sql } from "drizzle-orm";
-import { boolean, foreignKey, integer, pgTable, text, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
+import {
+    boolean,
+    date,
+    foreignKey,
+    integer,
+    pgTable,
+    text,
+    timestamp,
+    unique,
+    uuid,
+    varchar,
+} from "drizzle-orm/pg-core";
 
-import { processStatusEnum, userRoleEnum } from "./enums";
+import { batchStatusEnum, processStatusEnum, userRoleEnum } from "./enums";
 
 export const users = pgTable(
     "users",
@@ -53,4 +64,24 @@ export const processes = pgTable(
         updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
     },
     table => [unique("processes_code_key").on(table.code)],
+);
+
+export const batches = pgTable(
+    "batches",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        name: varchar({ length: 255 }).notNull(),
+        processId: uuid("process_id").notNull(),
+        startDate: date("start_date"),
+        status: batchStatusEnum().notNull(),
+        createdBy: uuid("created_by"),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+    },
+    table => [
+        foreignKey({
+            columns: [table.processId],
+            foreignColumns: [processes.id],
+            name: "batches_process_id_fkey",
+        }).onDelete("cascade"),
+    ],
 );
