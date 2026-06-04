@@ -1,5 +1,4 @@
 import { forgotPasswordSpec, loginSpec, registerSpec, resetPasswordSpec } from "@lms/shared/spec/auth.spec";
-import registrationEmailTemplate from "@lms/shared/registration-email.template.html";
 import bcrypt from "bcryptjs";
 import { eq, and, gt, or, sql } from "drizzle-orm";
 import { SignJWT } from "jose";
@@ -7,7 +6,7 @@ import { SignJWT } from "jose";
 import env from "../config/env.ts";
 import { db } from "../db/client.ts";
 import { users } from "../db/schema/users_processes.ts";
-import { sendMail } from "../utils/email.ts";
+import { sendMail, sendRegistrationMail } from "../utils/email.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET_KEY);
@@ -48,13 +47,7 @@ const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
         })
         .returning();
 
-    // send email
-    try {
-        const html = 
-        await sendMail(newUser.email, "Welcome to LMS", html);
-    } catch (err) {
-        console.error("[EMAIL] Failed to send welcome email:", err);
-    }
+    await sendRegistrationMail(newUser.email);
 
     return c.body(null, 201);
 };
