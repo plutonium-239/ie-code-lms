@@ -54,3 +54,4 @@ authAPI.safeOpenapi(forgotPasswordSpec, forgotPasswordHandler)
 ```ts
 import { users } from './db/schemas/users_processes';
 ```
+4. Use `// # <route>` comments to separate sections. Keep the file organized.

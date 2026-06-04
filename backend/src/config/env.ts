@@ -16,6 +16,8 @@ const envSchema = z.object({
 
     SMTP_EMAIL_USER: z.email(),
     SMTP_EMAIL_PASSWORD: z.string(),
+    SMTP_HOST: z.string().default("smtp.gmail.com"),
+    SMTP_PORT: z.coerce.number().default(587),
 
     AWS_ACCESS_KEY_ID: z.string(),
     AWS_SECRET_ACCESS_KEY: z.string(),

@@ -1,0 +1,255 @@
+import { eq, and, count, inArray } from "drizzle-orm";
+
+import { db } from "../db/client.ts";
+import { processes, batches, users } from "../db/schema/users_processes.ts";
+import { userProcesses } from "../db/schema/jointables.ts";
+import { contents } from "../db/schema/content_questions.ts";
+import { assignments, courses, tasks } from "../db/schema/tasks_assignments_courses.ts";
+import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import {
+    createBatchInProcessSpec,
+    blockUserSpec,
+    createProcessSpec,
+    getAllProcessesSpec,
+    getBatchesByProcessSpec,
+    getProcessByIdSpec,
+    getProcessStatsSpec,
+    getProcessesByUserSpec,
+    updateProcessSpec,
+    addUsersToProcessSpec,
+} from "@lms/shared/spec/process.spec";
+
+export const processAPI = new SafeOpenAPIHono();
+
+// ── Helpers ───────────────────────────────────────────
+
+function generateCode(name: string): string {
+    const slug = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+    const suffix = Math.random().toString(36).substring(2, 6);
+    const code = `${slug}-${suffix}`;
+    return code.length > 50 ? code.slice(0, 50) : code;
+}
+
+const assertProcess = async (id: string) => {
+    const [p] = await db.select().from(processes).where(eq(processes.id, id)).limit(1);
+    if (!p) return null;
+    return p;
+};
+
+// ── Create Process ────────────────────────────────────
+
+const createProcessHandler: SafeRouteHandler<typeof createProcessSpec> = async c => {
+    const body = c.req.valid("json");
+
+    let code: string;
+    for (;;) {
+        code = generateCode(body.name);
+        const existing = await db.select().from(processes).where(eq(processes.code, code)).limit(1);
+        if (existing.length === 0) break;
+    }
+
+    const [process] = await db
+        .insert(processes)
+        .values({
+            name: body.name,
+            description: body.description,
+            metaDescription: body.metaDescription,
+            lineOfBusiness: body.lineOfBusiness,
+            maxTrainees: body.maxTrainees,
+            profilePicture: body.profilePicture,
+            bannerImage: body.bannerImage,
+            code,
+        })
+        .returning();
+
+    return c.json(process, 201);
+};
+
+processAPI.safeOpenapi(createProcessSpec, createProcessHandler);
+
+// ── Update Process ────────────────────────────────────
+
+const updateProcessHandler: SafeRouteHandler<typeof updateProcessSpec> = async c => {
+    const { process_id } = c.req.valid("param");
+    const body = c.req.valid("json");
+
+    const process = await assertProcess(process_id);
+    if (!process) return c.json({ message: "Process not found" }, 404);
+
+    const [updated] = await db
+        .update(processes)
+        .set(body)
+        .where(eq(processes.id, process_id))
+        .returning();
+
+    return c.json(updated, 200);
+};
+
+processAPI.safeOpenapi(updateProcessSpec, updateProcessHandler);
+
+// ── Get All Processes ─────────────────────────────────
+
+const getAllProcessesHandler: SafeRouteHandler<typeof getAllProcessesSpec> = async c => {
+    const all = await db.select().from(processes);
+    return c.json(all, 200);
+};
+
+processAPI.safeOpenapi(getAllProcessesSpec, getAllProcessesHandler);
+
+// ── Get Processes By User ─────────────────────────────
+
+const getProcessesByUserHandler: SafeRouteHandler<typeof getProcessesByUserSpec> = async c => {
+    const { user_id } = c.req.valid("param");
+
+    const [user] = await db.select().from(users).where(eq(users.id, user_id)).limit(1);
+    if (!user) return c.json({ message: "User not found" }, 404);
+
+    const userProcs = await db
+        .select({ processId: userProcesses.processId })
+        .from(userProcesses)
+        .where(eq(userProcesses.userId, user_id));
+
+    if (userProcs.length === 0) return c.json([], 200);
+
+    const procIds = userProcs.map(up => up.processId);
+    const result = await db.select().from(processes).where(inArray(processes.id, procIds));
+
+    return c.json(result, 200);
+};
+
+processAPI.safeOpenapi(getProcessesByUserSpec, getProcessesByUserHandler);
+
+// ── Get Process By ID ─────────────────────────────────
+
+const getProcessByIdHandler: SafeRouteHandler<typeof getProcessByIdSpec> = async c => {
+    const { process_id } = c.req.valid("param");
+
+    const process = await assertProcess(process_id);
+    if (!process) return c.json({ message: "Process not found" }, 404);
+
+    return c.json(process, 200);
+};
+
+processAPI.safeOpenapi(getProcessByIdSpec, getProcessByIdHandler);
+
+// ── Create Batch in Process ───────────────────────────
+
+const createBatchHandler: SafeRouteHandler<typeof createBatchInProcessSpec> = async c => {
+    const { process_id } = c.req.valid("param");
+    const body = c.req.valid("json");
+
+    const process = await assertProcess(process_id);
+    if (!process) return c.json({ message: "Process not found" }, 404);
+
+    await db.insert(batches).values({
+        name: body.name,
+        processId: process_id,
+        startDate: body.startDate,
+        status: "Active",
+    });
+
+    return c.body(null, 201);
+};
+
+processAPI.safeOpenapi(createBatchInProcessSpec, createBatchHandler);
+
+// ── Get Batches By Process ────────────────────────────
+
+const getBatchesHandler: SafeRouteHandler<typeof getBatchesByProcessSpec> = async c => {
+    const { process_id } = c.req.valid("param");
+
+    const process = await assertProcess(process_id);
+    if (!process) return c.json({ message: "Process not found" }, 404);
+
+    const result = await db.select().from(batches).where(eq(batches.processId, process_id));
+
+    return c.json(result, 200);
+};
+
+processAPI.safeOpenapi(getBatchesByProcessSpec, getBatchesHandler);
+
+// ── Add Users to Batch ────────────────────────────────
+
+const addUsersToBatchHandler: SafeRouteHandler<typeof addUsersToProcessSpec> = async c => {
+    const { batch_id } = c.req.valid("param");
+    const body = c.req.valid("json");
+
+    const [batch] = await db.select().from(batches).where(eq(batches.id, batch_id)).limit(1);
+    if (!batch) return c.json({ message: "Batch or Users not found" }, 404);
+
+    const existingUsers = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(inArray(users.id, body.userIds));
+
+    if (existingUsers.length !== body.userIds.length) {
+        return c.json({ message: "Batch or Users not found" }, 404);
+    }
+
+    await db.insert(userProcesses).values(
+        body.userIds.map(uid => ({
+            userId: uid,
+            processId: batch.processId,
+            batchId,
+        })),
+    );
+
+    return c.body(null, 201);
+};
+
+processAPI.safeOpenapi(addUsersToProcessSpec, addUsersToBatchHandler);
+
+// ── Get Process Stats ─────────────────────────────────
+
+const getProcessStatsHandler: SafeRouteHandler<typeof getProcessStatsSpec> = async c => {
+    const { process_id } = c.req.valid("param");
+
+    const process = await assertProcess(process_id);
+    if (!process) return c.json({ message: "Process not found" }, 404);
+
+    const [[contentRow], [taskRow], [courseRow], [assignmentRow]] = await Promise.all([
+        db.select({ count: count() }).from(contents).where(eq(contents.processId, process_id)),
+        db.select({ count: count() }).from(tasks).where(eq(tasks.processId, process_id)),
+        db.select({ count: count() }).from(courses).where(eq(courses.processId, process_id)),
+        db.select({ count: count() }).from(assignments).where(eq(assignments.processId, process_id)),
+    ]);
+
+    return c.json(
+        {
+            contentCount: contentRow.count,
+            taskCount: taskRow.count,
+            courseCount: courseRow.count,
+            assignmentCount: assignmentRow.count,
+        },
+        200,
+    );
+};
+
+processAPI.safeOpenapi(getProcessStatsSpec, getProcessStatsHandler);
+
+// ── Block / Unblock User ──────────────────────────────
+
+const blockUserHandler: SafeRouteHandler<typeof blockUserSpec> = async c => {
+    const { process_id, user_id } = c.req.valid("param");
+    const { action } = c.req.valid("json");
+
+    const [link] = await db
+        .select()
+        .from(userProcesses)
+        .where(and(eq(userProcesses.userId, user_id), eq(userProcesses.processId, process_id)))
+        .limit(1);
+
+    if (!link) return c.json({ message: "Process or User not found" }, 404);
+
+    await db
+        .update(userProcesses)
+        .set({ isBlocked: action === "block" })
+        .where(and(eq(userProcesses.userId, user_id), eq(userProcesses.processId, process_id)));
+
+    return c.body(null, 204);
+};
+
+processAPI.safeOpenapi(blockUserSpec, blockUserHandler);

@@ -124,13 +124,13 @@ export const getProcessByIdSpec = createRoute({
 export const BatchSpec = z.object({
     id: z.uuid(),
     name: z.string(),
-    process_id: z.uuid(),
-    start_date: z.iso.date().optional(),
+    processId: z.uuid(),
+    startDate: z.iso.date().nullable(),
 
     createdAt: z.iso.datetime(),
 });
 
-const createBatchReqSchema = BatchSpec.pick({ name: true, start_date: true });
+const createBatchReqSchema = BatchSpec.pick({ name: true, startDate: true });
 
 export const createBatchInProcessSpec = createRoute({
     method: "post",
@@ -153,7 +153,7 @@ export const getBatchesByProcessSpec = createRoute({
     path: "/batch/{process_id}",
     request: { params: z.object({ process_id: z.uuid() }) },
     responses: {
-        201: { content: { "application/json": { schema: BatchSpec.array() } }, description: "All batches fetched" },
+        200: { content: { "application/json": { schema: BatchSpec.array() } }, description: "All batches fetched" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
     description: "Get all batches for a process",
