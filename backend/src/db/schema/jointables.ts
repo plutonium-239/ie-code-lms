@@ -1,4 +1,5 @@
-import { boolean, foreignKey, integer, pgTable, primaryKey, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, foreignKey, integer, pgTable, primaryKey, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { contents, questions, tags } from "./content_questions";
 import { courses, tasks } from "./tasks_assignments_courses";
@@ -11,6 +12,10 @@ export const userProcesses = pgTable(
         processId: uuid("process_id").notNull(),
         isBlocked: boolean("is_blocked").default(false),
         batchId: uuid("batch_id"),
+        createdBy: uuid("created_by").notNull(),
+        updatedBy: uuid("updated_by"),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
     },
     table => [
         foreignKey({
@@ -28,6 +33,8 @@ export const userProcesses = pgTable(
             foreignColumns: [batches.id],
             name: "user_processes_batch_id_fkey",
         }).onDelete("set null"),
+        foreignKey({ columns: [table.createdBy], foreignColumns: [users.id], name: "user_processes_created_by_fkey" }),
+        foreignKey({ columns: [table.updatedBy], foreignColumns: [users.id], name: "user_processes_updated_by_fkey" }),
         primaryKey({ columns: [table.userId, table.processId], name: "user_processes_pkey" }),
     ],
 );

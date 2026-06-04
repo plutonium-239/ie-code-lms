@@ -32,14 +32,11 @@ export const users = pgTable(
         isTempPasswordUpdated: boolean("is_temp_password_updated").default(false),
         passwordResetToken: text("password_reset_token"),
         passwordResetTokenExpiry: timestamp("password_reset_token_expiry", { withTimezone: true, mode: "string" }),
-        createdBy: uuid("created_by"),
-        updatedBy: uuid("updated_by"),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        createdBy: uuid("created_by").notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
     },
     table => [
         foreignKey({ columns: [table.createdBy], foreignColumns: [table.id], name: "users_created_by_fkey" }),
-        foreignKey({ columns: [table.updatedBy], foreignColumns: [table.id], name: "users_updated_by_fkey" }),
         unique("users_email_key").on(table.email),
         unique("users_emp_id_key").on(table.empId),
     ],
@@ -58,12 +55,16 @@ export const processes = pgTable(
         lineOfBusiness: text("line_of_business").array(),
         status: processStatusEnum().default("Active"),
         maxTrainees: integer("max_trainees"),
-        createdBy: uuid("created_by"),
+        createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by"),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
         updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
     },
-    table => [unique("processes_code_key").on(table.code)],
+    table => [
+        foreignKey({ columns: [table.createdBy], foreignColumns: [users.id], name: "processes_created_by_fkey" }),
+        foreignKey({ columns: [table.updatedBy], foreignColumns: [users.id], name: "processes_updated_by_fkey" }),
+        unique("processes_code_key").on(table.code),
+    ],
 );
 
 export const batches = pgTable(
@@ -74,8 +75,8 @@ export const batches = pgTable(
         processId: uuid("process_id").notNull(),
         startDate: date("start_date"),
         status: batchStatusEnum().notNull(),
-        createdBy: uuid("created_by"),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        createdBy: uuid("created_by").notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
     },
     table => [
         foreignKey({
@@ -83,5 +84,6 @@ export const batches = pgTable(
             foreignColumns: [processes.id],
             name: "batches_process_id_fkey",
         }).onDelete("cascade"),
+        foreignKey({ columns: [table.createdBy], foreignColumns: [users.id], name: "batches_created_by_fkey" }),
     ],
 );

@@ -8,3 +8,16 @@ This incldues:
 - the db definition
 - tbd
 
+## db-defn
+The initial schema that the db was made with is `schema-29-05-26.psql`.
+To track changes, we will be making `migration-<date>_<n>.psql` files which NEED to be a single transaction:
+```sql
+BEGIN
+ALTER TABLE x 
+	ALTER COLUMN y SET NOT NULL;
+...etc.;
+COMMIT
+``` 
+
+After making the migration file, also update the `effective-schema.psql` file to represent what the DB will look like after those changes have been applied.
+Make sure to not mess up here - double check every single line in your migration.

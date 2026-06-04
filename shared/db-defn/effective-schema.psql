@@ -59,9 +59,9 @@ CREATE TABLE processes (
     status process_status_enum DEFAULT 'Active',
     max_trainees INT,
 
-    created_by UUID,
-    updated_by UUID,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_by UUID NOT NULL REFERENCES users(id),
+    updated_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -72,8 +72,8 @@ CREATE TABLE batches (
     start_date DATE,
     status batch_status_enum NOT NULL,
 
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    created_by UUID
+    created_by UUID NOT NULL REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 -- 2. USERS
@@ -108,6 +108,10 @@ CREATE TABLE user_processes (
     process_id UUID REFERENCES processes(id) ON DELETE CASCADE,
     is_blocked BOOLEAN NOT NULL DEFAULT false,
     batch_id UUID REFERENCES batches(id) ON DELETE SET NULL,
+    created_by UUID NOT NULL REFERENCES users(id),
+    updated_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, process_id)
 );
 
@@ -120,9 +124,9 @@ CREATE TABLE tags (
     description VARCHAR(500),
     status tag_status_enum,
 
-    created_by UUID REFERENCES users(id),
+    created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
 
     UNIQUE (process_id, name)
@@ -144,9 +148,9 @@ CREATE TABLE contents (
     status publish_status_enum DEFAULT 'Draft',
     tagging_status tagging_status_enum DEFAULT 'Untagged',
 
-    created_by UUID REFERENCES users(id),
+    created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (process_id, title)
 );
@@ -184,9 +188,9 @@ CREATE TABLE questions (
     status publish_status_enum DEFAULT 'Draft',
     generated_session_id UUID, -- Will reference generated_question_sessions
 
-    created_by UUID REFERENCES users(id),
+    created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -228,9 +232,9 @@ CREATE TABLE tasks (
     max_marks INTEGER,
     status publish_status_enum DEFAULT 'Draft',
 
-    created_by UUID REFERENCES users(id),
+    created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
 
     UNIQUE (process_id, title)
@@ -254,9 +258,9 @@ CREATE TABLE courses (
 
     status publish_status_enum DEFAULT 'Draft',
 
-    created_by UUID REFERENCES users(id),
+    created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
 
     UNIQUE (process_id, title)
@@ -297,12 +301,11 @@ CREATE TABLE course_enrollments (
     course_id UUID NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
     trainee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
-    assigned_by UUID NOT NULL REFERENCES users(id),
+    created_by UUID NOT NULL REFERENCES users(id),
+    updated_by UUID REFERENCES users(id),
     status assignment_status_enum DEFAULT 'Pending',
     due_date TIMESTAMP WITH TIME ZONE NOT NULL,
-    started_at TIMESTAMP WITH TIME ZONE,
-    completed_at TIMESTAMP WITH TIME ZONE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (course_id, trainee_id)
 );
@@ -319,9 +322,8 @@ CREATE TABLE enrollment_item_progress (
     percentage_score NUMERIC(4,2),
     attempt INT DEFAULT 0,
     qualified BOOLEAN DEFAULT false,
-    started_at TIMESTAMP WITH TIME ZONE,
-    completed_at TIMESTAMP WITH TIME ZONE,
     submitted_answers JSONB, -- Best stored as JSONB to preserve exact state/snapshot
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     UNIQUE(enrollment_id, item_id)
 );
 
@@ -339,11 +341,11 @@ CREATE TABLE assignments (
     max_attempts INT DEFAULT 3,
     passing_percentage INTEGER, -- out of 100. disallowed decimals.
        
-    created_by UUID REFERENCES users(id),
+    created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    
+
     -- Polymorphic check
     CONSTRAINT chk_assignment_reference CHECK (
         (type = 'Content' AND content_id IS NOT NULL AND task_id IS NULL) OR
@@ -394,20 +396,17 @@ CREATE TABLE generated_question_sessions (
     content_ids UUID[],
     questions UUID[], 
     
-    created_by UUID REFERENCES users(id),
+    created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
-ALTER TABLE questions ADD CONSTRAINT fk_qb_gen_session FOREIGN KEY (generated_session_id) REFERENCES generated_question_sessions(id) ON DELETE SET NULL;
-
 
 -- ============================================================================
 -- ATTACH TRIGGERS FOR `updated_at`
 -- ============================================================================
 
 CREATE TRIGGER update_processes_updated_at BEFORE UPDATE ON processes FOR EACH ROW EXECUTE FUNCTION update_modified_column();
-CREATE TRIGGER update_users_updated_at BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION update_modified_column();
 CREATE TRIGGER update_tags_updated_at BEFORE UPDATE ON tags FOR EACH ROW EXECUTE FUNCTION update_modified_column();
 CREATE TRIGGER update_contents_updated_at BEFORE UPDATE ON contents FOR EACH ROW EXECUTE FUNCTION update_modified_column();
 CREATE TRIGGER update_generated_content_tags_updated_at BEFORE UPDATE ON generated_content_tags FOR EACH ROW EXECUTE FUNCTION update_modified_column();
