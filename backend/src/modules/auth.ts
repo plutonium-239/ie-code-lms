@@ -8,6 +8,7 @@ import { db } from "../db/client.ts";
 import { users } from "../db/schema/users_processes.ts";
 import { sendMail, sendRegistrationMail } from "../utils/email.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { requireAuth } from "../middlewares/auth.ts";
 
 const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET_KEY);
 
@@ -44,14 +45,18 @@ const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
             permissions: body.permissions,
             password: hashedPassword,
             isTempPasswordUpdated,
+            createdBy: c.get("userId"),
         })
         .returning();
 
-    await sendRegistrationMail(newUser.email);
+    if (newUser) {
+        await sendRegistrationMail(newUser.email, newUser.name, providedPassword);
+    }
 
     return c.body(null, 201);
 };
 
+authAPI.use("/register", requireAuth);
 authAPI.safeOpenapi(registerSpec, registerHandler);
 
 // # ── Login ─────────────────────────────────────────────
@@ -91,16 +96,14 @@ const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async
 
         await db
             .update(users)
-            .set({ passwordResetToken: token, passwordResetTokenExpiry: expiry, updatedBy: user.id })
+            .set({ passwordResetToken: token, passwordResetTokenExpiry: expiry })
             .where(eq(users.id, user.id));
 
-        void (async () => {
-            try {
-                await sendMail(user.email, "Password Reset", `<p>Your password reset token is: <strong>${token}</strong></p>`);
-            } catch (err) {
-                console.error("[EMAIL] Failed to send password reset email:", err);
-            }
-        })();
+        try {
+            await sendMail(user.email, "Password Reset", `<p>Your password reset token is: <strong>${token}</strong></p>`);
+        } catch (err) {
+            console.error("[EMAIL] Failed to send password reset email:", err);
+        }
     }
 
     return c.body(null, 204);
@@ -132,7 +135,6 @@ const resetPasswordHandler: SafeRouteHandler<typeof resetPasswordSpec> = async c
             isTempPasswordUpdated: true,
             passwordResetToken: null,
             passwordResetTokenExpiry: null,
-            updatedBy: user.id,
         })
         .where(eq(users.id, user.id));
 

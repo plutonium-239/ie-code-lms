@@ -62,6 +62,7 @@ const createProcessHandler: SafeRouteHandler<typeof createProcessSpec> = async c
             profilePicture: body.profilePicture,
             bannerImage: body.bannerImage,
             code,
+            createdBy: c.get("userId"),
         })
         .returning();
 
@@ -81,7 +82,7 @@ const updateProcessHandler: SafeRouteHandler<typeof updateProcessSpec> = async c
 
     const [updated] = await db
         .update(processes)
-        .set(body)
+        .set({ ...body, updatedBy: c.get("userId") })
         .where(eq(processes.id, process_id))
         .returning();
 
@@ -147,8 +148,9 @@ const createBatchHandler: SafeRouteHandler<typeof createBatchInProcessSpec> = as
     await db.insert(batches).values({
         name: body.name,
         processId: process_id,
-        startDate: body.startDate,
+        startDate: body.start_date,
         status: "Active",
+        createdBy: c.get("userId"),
     });
 
     return c.body(null, 201);
@@ -166,7 +168,16 @@ const getBatchesHandler: SafeRouteHandler<typeof getBatchesByProcessSpec> = asyn
 
     const result = await db.select().from(batches).where(eq(batches.processId, process_id));
 
-    return c.json(result, 200);
+    return c.json(
+        result.map(b => ({
+            id: b.id,
+            name: b.name,
+            processId: b.processId,
+            startDate: b.startDate,
+            createdAt: b.createdAt,
+        })),
+        200,
+    );
 };
 
 processAPI.safeOpenapi(getBatchesByProcessSpec, getBatchesHandler);
@@ -194,6 +205,7 @@ const addUsersToBatchHandler: SafeRouteHandler<typeof addUsersToProcessSpec> = a
             userId: uid,
             processId: batch.processId,
             batchId,
+            createdBy: c.get("userId"),
         })),
     );
 
@@ -246,7 +258,7 @@ const blockUserHandler: SafeRouteHandler<typeof blockUserSpec> = async c => {
 
     await db
         .update(userProcesses)
-        .set({ isBlocked: action === "block" })
+        .set({ isBlocked: action === "block", updatedBy: c.get("userId") })
         .where(and(eq(userProcesses.userId, user_id), eq(userProcesses.processId, process_id)));
 
     return c.body(null, 204);
