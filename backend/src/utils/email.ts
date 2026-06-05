@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import registrationEmailTemplate from "@lms/shared/registration-email.template.html";
 
 import env from "../config/env.ts";
 
@@ -19,4 +20,17 @@ export async function sendMail(to: string, subject: string, html: string) {
         subject,
         html,
     });
+}
+
+export async function sendRegistrationMail(name: string, to: string, temporaryPassword: string) {
+    try {
+        const html = registrationEmailTemplate
+            .replace('{{name}}', name)
+            .replace('{{email}}', to)
+            .replace('{{temporaryPassword}}', temporaryPassword)
+            .replace('{{loginUrl}}', '/')
+        await sendMail(to, "Welcome to LMS", html);
+    } catch (err) {
+        console.error("[EMAIL] Failed to send welcome email:", err);
+    }
 }
