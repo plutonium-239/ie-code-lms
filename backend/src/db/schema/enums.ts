@@ -20,7 +20,7 @@ import { pgEnum } from "drizzle-orm/pg-core";
 
 export const assignmentStatusEnum = pgEnum("assignment_status_enum", assignmentStatusValues);
 export const assignmentTypeEnum = pgEnum("assignment_type_enum", assignmentTypeValues);
-export const batchStatusEnum = pgEnum("assignment_type_enum", batchStatusValues);
+export const batchStatusEnum = pgEnum("batch_status_enum", batchStatusValues);
 export const contentTagStatusEnum = pgEnum("content_tag_status_enum", contentTagStatusValues);
 export const contentTypeEnum = pgEnum("content_type_enum", contentTypeValues);
 export const difficultyLevelEnum = pgEnum("difficulty_level_enum", difficultyLevelValues);
