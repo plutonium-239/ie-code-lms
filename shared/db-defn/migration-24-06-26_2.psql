@@ -1,0 +1,67 @@
+BEGIN;
+
+-- 1. Add NOT NULL to more columns that have sensible DEFAULT values and are never null in practice. 
+-- the last migration was also this but had missed some columns
+
+ALTER TABLE processes
+	ALTER COLUMN created_at SET NOT NULL,
+	ALTER COLUMN updated_at SET NOT NULL,
+	ALTER COLUMN updated_by SET NOT NULL;
+
+ALTER TABLE users
+	ALTER COLUMN is_verified SET NOT NULL,
+	ALTER COLUMN is_temp_password_updated SET NOT NULL,
+	ALTER COLUMN created_at SET NOT NULL,
+	ALTER COLUMN created_by SET NOT NULL;
+
+ALTER TABLE user_processes
+	ALTER COLUMN is_blocked SET NOT NULL,
+	ALTER COLUMN updated_at SET NOT NULL,
+	ALTER COLUMN updated_by SET NOT NULL;
+
+ALTER TABLE tags
+	ALTER COLUMN updated_by SET NOT NULL;
+
+ALTER TABLE contents
+	ALTER COLUMN tagging_status SET NOT NULL,
+	ALTER COLUMN updated_by SET NOT NULL;
+
+ALTER TABLE questions
+	ALTER COLUMN updated_by SET NOT NULL;
+
+ALTER TABLE tasks
+	ALTER COLUMN status SET NOT NULL,
+	ALTER COLUMN updated_by SET NOT NULL,
+	ALTER COLUMN updated_at SET NOT NULL;
+
+ALTER TABLE courses
+	ALTER COLUMN status SET NOT NULL,
+	ALTER COLUMN updated_by SET NOT NULL,
+	ALTER COLUMN updated_at SET NOT NULL;
+
+ALTER TABLE course_enrollments
+	ALTER COLUMN status SET NOT NULL,
+	ALTER COLUMN updated_by SET NOT NULL,
+	ALTER COLUMN updated_at SET NOT NULL;
+
+ALTER TABLE enrollment_item_progress
+	ALTER COLUMN attempt SET NOT NULL,
+	ALTER COLUMN status SET NOT NULL;
+
+ALTER TABLE assignments
+	ALTER COLUMN status SET NOT NULL,
+	ALTER COLUMN max_attempts SET NOT NULL,
+	ALTER COLUMN updated_by SET NOT NULL,
+	ALTER COLUMN updated_at SET NOT NULL;
+
+ALTER TABLE assignment_responses
+	ALTER COLUMN seen SET NOT NULL,
+	ALTER COLUMN completed SET NOT NULL,
+	ALTER COLUMN attempt SET NOT NULL,
+	ALTER COLUMN created_at SET NOT NULL,
+	ALTER COLUMN updated_at SET NOT NULL;
+
+ALTER TABLE generated_question_sessions
+	ALTER COLUMN updated_by SET NOT NULL;
+
+COMMIT;

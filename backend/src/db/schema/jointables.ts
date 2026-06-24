@@ -10,12 +10,12 @@ export const userProcesses = pgTable(
     {
         userId: uuid("user_id").notNull(),
         processId: uuid("process_id").notNull(),
-        isBlocked: boolean("is_blocked").default(false),
+        isBlocked: boolean("is_blocked").default(false).notNull(),
         batchId: uuid("batch_id"),
         createdBy: uuid("created_by").notNull(),
-        updatedBy: uuid("updated_by"),
+        updatedBy: uuid("updated_by").notNull(),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
     },
     table => [
         foreignKey({

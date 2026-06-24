@@ -63,6 +63,7 @@ const createProcessHandler: SafeRouteHandler<typeof createProcessSpec> = async c
             bannerImage: body.bannerImage,
             code,
             createdBy: c.get("userId"),
+            updatedBy: c.get("userId"),
         })
         .returning();
 
@@ -206,6 +207,7 @@ const addUsersToBatchHandler: SafeRouteHandler<typeof addUsersToProcessSpec> = a
             processId: batch.processId,
             batchId: batch_id,
             createdBy: c.get("userId"),
+            updatedBy: c.get("userId"),
         })),
     );
 

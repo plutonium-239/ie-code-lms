@@ -60,7 +60,7 @@ CREATE TABLE processes (
     max_trainees INT,
 
     created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
@@ -88,16 +88,14 @@ CREATE TABLE users (
     emp_id VARCHAR(100) NOT NULL UNIQUE,
     role user_role_enum NOT NULL,
     permissions TEXT[], -- Array of strings ('Add Users', 'Assign Tasks', etc.)
-    is_verified BOOLEAN DEFAULT false,
+    is_verified BOOLEAN DEFAULT false NOT NULL,
     online BOOLEAN DEFAULT false,
-    is_temp_password_updated BOOLEAN DEFAULT false,
+    is_temp_password_updated BOOLEAN DEFAULT false NOT NULL,
     password_reset_token TEXT,
     password_reset_token_expiry TIMESTAMP WITH TIME ZONE,
 
-    created_by UUID REFERENCES users(id),
-    updated_by UUID REFERENCES users(id),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_by UUID NOT NULL REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 -- Sparse unique index for mobile number
 -- CREATE UNIQUE INDEX idx_users_mobile_number ON users(mobile_number) WHERE mobile_number IS NOT NULL;
@@ -109,9 +107,9 @@ CREATE TABLE user_processes (
     is_blocked BOOLEAN NOT NULL DEFAULT false,
     batch_id UUID REFERENCES batches(id) ON DELETE SET NULL,
     created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     PRIMARY KEY (user_id, process_id)
 );
 
@@ -125,7 +123,7 @@ CREATE TABLE tags (
     status tag_status_enum DEFAULT 'Published' NOT NULL,
 
     created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
 
@@ -146,10 +144,10 @@ CREATE TABLE contents (
     s3_key TEXT,
 
     status publish_status_enum DEFAULT 'Draft' NOT NULL,
-    tagging_status tagging_status_enum DEFAULT 'Untagged',
+    tagging_status tagging_status_enum DEFAULT 'Untagged' NOT NULL,
 
     created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     UNIQUE (process_id, title)
@@ -189,7 +187,7 @@ CREATE TABLE questions (
     generated_session_id UUID, -- Will reference generated_question_sessions
 
     created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
@@ -230,12 +228,12 @@ CREATE TABLE tasks (
     duration INT,
     passing_percentage INTEGER, -- out of 100. disallowed decimals.
     max_marks INTEGER,
-    status publish_status_enum DEFAULT 'Draft',
+    status publish_status_enum DEFAULT 'Draft' NOT NULL,
 
     created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
 
     UNIQUE (process_id, title)
 );
@@ -256,12 +254,12 @@ CREATE TABLE courses (
     process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
     thumbnail TEXT,
 
-    status publish_status_enum DEFAULT 'Draft',
+    status publish_status_enum DEFAULT 'Draft' NOT NULL,
 
     created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
 
     UNIQUE (process_id, title)
 );
@@ -302,11 +300,11 @@ CREATE TABLE course_enrollments (
     trainee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
     created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID REFERENCES users(id),
-    status assignment_status_enum DEFAULT 'Pending',
+    updated_by UUID NOT NULL REFERENCES users(id),
+    status assignment_status_enum DEFAULT 'Pending' NOT NULL,
     due_date TIMESTAMP WITH TIME ZONE NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     UNIQUE (course_id, trainee_id)
 );
 
@@ -317,10 +315,10 @@ CREATE TABLE enrollment_item_progress (
     module_id UUID NOT NULL REFERENCES course_modules(id) ON DELETE CASCADE,
     item_id UUID NOT NULL REFERENCES course_items(id) ON DELETE CASCADE,
     type assignment_type_enum NOT NULL,
-    status progress_status_enum DEFAULT 'Locked',
+    status progress_status_enum DEFAULT 'Locked' NOT NULL,
     marks INTEGER,
     percentage_score NUMERIC(4,2),
-    attempt INT DEFAULT 0,
+    attempt INT DEFAULT 0 NOT NULL,
     qualified BOOLEAN DEFAULT false,
     submitted_answers JSONB, -- Best stored as JSONB to preserve exact state/snapshot
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -336,15 +334,15 @@ CREATE TABLE assignments (
     assignee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
     type assignment_type_enum NOT NULL,
-    status assignment_status_enum DEFAULT 'Pending',
+    status assignment_status_enum DEFAULT 'Pending' NOT NULL,
     due_date TIMESTAMP WITH TIME ZONE NOT NULL,
-    max_attempts INT DEFAULT 3,
+    max_attempts INT DEFAULT 3 NOT NULL,
     passing_percentage INTEGER, -- out of 100. disallowed decimals.
        
     created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
 
     -- Polymorphic check
     CONSTRAINT chk_assignment_reference CHECK (
@@ -368,18 +366,18 @@ CREATE TABLE assignment_responses (
     process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
     
     -- Progress snapshot
-    seen BOOLEAN DEFAULT false,
-    completed BOOLEAN DEFAULT false,
+    seen BOOLEAN DEFAULT false NOT NULL,
+    completed BOOLEAN DEFAULT false NOT NULL,
     completion_date TIMESTAMP WITH TIME ZONE,
     
-    attempt INT DEFAULT 1,
+    attempt INT DEFAULT 1 NOT NULL,
     response JSONB, -- Complex payload (Subjective/Objective mixed)
     marks INTEGER NOT NULL,
     percentage_score NUMERIC(4,2),
     passed BOOLEAN NOT NULL,
     
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 -- 11. GENERATED QUESTION SESSIONS
@@ -397,7 +395,7 @@ CREATE TABLE generated_question_sessions (
     questions UUID[], 
     
     created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );

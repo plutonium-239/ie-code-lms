@@ -46,19 +46,19 @@ A **flat Bun monorepo** for a Learning Management System. Three workspace packag
 
 Run everything from the **repo root** unless noted.
 
-| Command | Purpose |
-|---|---|
-| `bun install` | Install deps (deduplicates across workspaces automatically) |
-| `bun run dev` | Run **both** backend + frontend in parallel |
-| `bun run dev:backend` | Backend hot-reload (`bun --watch --hot`) |
-| `bun run dev:frontend` | Frontend dev server |
-| `bun run build:backend` | bun build+bundle → `backend/dist/index.js` (Lambda-ready) |
-| `bun run build:frontend` | Frontend production build |
-| `bun run lint` | oxlint |
-| `bun run lint:fix` | oxlint with auto-fix |
-| `bun run fmt` | oxfmt (4-space tabs, 120 print width) |
-| `bun run fmt:check` | oxfmt check (CI) |
-| `bun run quality` | lint + fmt check |
+| Command                  | Purpose                                                     |
+|:-------------------------|:------------------------------------------------------------|
+| `bun install`            | Install deps (deduplicates across workspaces automatically) |
+| `bun run dev`            | Run **both** backend + frontend in parallel                 |
+| `bun run dev:backend`    | Backend hot-reload (`bun --watch --hot`)                    |
+| `bun run dev:frontend`   | Frontend dev server                                         |
+| `bun run build:backend`  | bun build+bundle → `backend/dist/index.js` (Lambda-ready)   |
+| `bun run build:frontend` | Frontend production build                                   |
+| `bun run lint`           | oxlint                                                      |
+| `bun run lint:fix`       | oxlint with auto-fix                                        |
+| `bun run fmt`            | oxfmt (4-space tabs, 120 print width)                       |
+| `bun run fmt:check`      | oxfmt check (CI)                                            |
+| `bun run quality`        | lint + fmt check                                            |
 
 **Backend-only (inside `backend/`):**
 - `bun run deploy` — build + zip + update AWS Lambda function (requires AWS creds)
@@ -119,6 +119,7 @@ The `SafeOpenAPIHono` wrapper **intercepts `c.json()` at runtime** and:
   - Immutable references = arrays of UUIDs
   - Mutable references = join tables
   - Add the `update_modified_column()` trigger for `updated_at` auto-update
+- **Never modify Drizzle schema files to satisfy type checks or specs.** The Drizzle schema must always reflect the actual database. If a column constraint or type needs to change, write a migration SQL file in `shared/db-defn/` first, ask the user to run it (do not run yourself), then update the Drizzle schema to match. Never deviate the schema from the database.
 
 ### 4. Environment Variables (`backend/src/config/env.ts`)
 
