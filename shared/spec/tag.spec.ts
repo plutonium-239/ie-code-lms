@@ -9,7 +9,7 @@ export const TagSchema = z
         name: z.string(),
         processId: z.uuid(),
         color: z.string(),
-        description: z.string().optional(),
+        description: z.string().nullish(),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
     })

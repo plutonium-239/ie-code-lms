@@ -148,7 +148,7 @@ const createBatchHandler: SafeRouteHandler<typeof createBatchInProcessSpec> = as
     await db.insert(batches).values({
         name: body.name,
         processId: process_id,
-        startDate: body.start_date,
+        startDate: body.startDate,
         status: "Active",
         createdBy: c.get("userId"),
     });
@@ -204,7 +204,7 @@ const addUsersToBatchHandler: SafeRouteHandler<typeof addUsersToProcessSpec> = a
         body.userIds.map(uid => ({
             userId: uid,
             processId: batch.processId,
-            batchId,
+            batchId: batch_id,
             createdBy: c.get("userId"),
         })),
     );

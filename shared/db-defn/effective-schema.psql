@@ -56,13 +56,13 @@ CREATE TABLE processes (
     banner_image TEXT,
     description TEXT,
     line_of_business TEXT[], -- Array of strings
-    status process_status_enum DEFAULT 'Active',
+    status process_status_enum DEFAULT 'Active' NOT NULL,
     max_trainees INT,
 
     created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 CREATE TABLE batches (
@@ -120,14 +120,14 @@ CREATE TABLE tags (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) NOT NULL,
     process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
-    color VARCHAR(50) DEFAULT '#6366f1',
+    color VARCHAR(50) DEFAULT '#6366f1' NOT NULL,
     description VARCHAR(500),
-    status tag_status_enum,
+    status tag_status_enum DEFAULT 'Published' NOT NULL,
 
     created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
 
     UNIQUE (process_id, name)
 );
@@ -145,13 +145,13 @@ CREATE TABLE contents (
     url TEXT,
     s3_key TEXT,
 
-    status publish_status_enum DEFAULT 'Draft',
+    status publish_status_enum DEFAULT 'Draft' NOT NULL,
     tagging_status tagging_status_enum DEFAULT 'Untagged',
 
     created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     UNIQUE (process_id, title)
 );
 
@@ -168,30 +168,30 @@ CREATE TABLE generated_content_tags (
     content_id UUID NOT NULL REFERENCES contents(id) ON DELETE CASCADE,
     tag_name VARCHAR(255) NOT NULL,
     status content_tag_status_enum DEFAULT 'Pending' NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     UNIQUE (content_id, tag_name)
 );
 
 -- 5. QUESTIONS
 CREATE TABLE questions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    process_id UUID REFERENCES processes(id) ON DELETE CASCADE, -- NULL means isGlobal=true
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
     text TEXT NOT NULL,
     type question_type_enum NOT NULL,
-    allow_multiple BOOLEAN DEFAULT false,
+    allow_multiple BOOLEAN DEFAULT false NOT NULL,
     correct_answer_note TEXT,
     subjective_guideline TEXT,
     max_marks INTEGER,
-    difficulty difficulty_level_enum DEFAULT 'Intermediate', -- Fixed default value!
+    difficulty difficulty_level_enum DEFAULT 'Intermediate' NOT NULL,
     
-    status publish_status_enum DEFAULT 'Draft',
+    status publish_status_enum DEFAULT 'Draft' NOT NULL,
     generated_session_id UUID, -- Will reference generated_question_sessions
 
     created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 -- Normalized Options for Questions (Objective Questions)
@@ -399,7 +399,7 @@ CREATE TABLE generated_question_sessions (
     created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 -- ============================================================================

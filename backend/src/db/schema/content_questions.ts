@@ -18,13 +18,13 @@ export const tags = pgTable(
         id: uuid().defaultRandom().primaryKey().notNull(),
         name: varchar({ length: 255 }).notNull(),
         processId: uuid("process_id").notNull(),
-        color: varchar({ length: 50 }).default("#6366f1"),
+        color: varchar({ length: 50 }).default("#6366f1").notNull(),
         description: varchar({ length: 500 }),
-        status: tagStatusEnum(),
+        status: tagStatusEnum().default("Published").notNull(),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by"),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
     },
     table => [
         foreignKey({
@@ -51,12 +51,12 @@ export const contents = pgTable(
         difficultyLevel: difficultyLevelEnum("difficulty_level").notNull(),
         url: text(),
         s3Key: text("s3_key"),
-        status: publishStatusEnum().default("Draft"),
+        status: publishStatusEnum().default("Draft").notNull(),
         taggingStatus: taggingStatusEnum("tagging_status").default("Untagged"),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by"),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
     },
     table => [
         foreignKey({
@@ -77,8 +77,8 @@ export const generatedContentTags = pgTable(
         contentId: uuid("content_id").notNull(),
         tagName: varchar("tag_name", { length: 255 }).notNull(),
         status: contentTagStatusEnum().default("Pending").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
     },
     table => [
         foreignKey({
@@ -94,20 +94,20 @@ export const questions = pgTable(
     "questions",
     {
         id: uuid().defaultRandom().primaryKey().notNull(),
-        processId: uuid("process_id"),
+        processId: uuid("process_id").notNull(),
         text: text().notNull(),
         type: questionTypeEnum().notNull(),
-        allowMultiple: boolean("allow_multiple").default(false),
+        allowMultiple: boolean("allow_multiple").default(false).notNull(),
         correctAnswerNote: text("correct_answer_note"),
         subjectiveGuideline: text("subjective_guideline"),
         maxMarks: integer("max_marks"),
-        difficulty: difficultyLevelEnum().default("Intermediate"),
-        status: publishStatusEnum().default("Draft"),
+        difficulty: difficultyLevelEnum().default("Intermediate").notNull(),
+        status: publishStatusEnum().default("Draft").notNull(),
         generatedSessionId: uuid("generated_session_id"),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by"),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
     },
     table => [
         foreignKey({
@@ -158,7 +158,7 @@ export const generatedQuestionSessions = pgTable(
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by"),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
     },
     table => [
         foreignKey({

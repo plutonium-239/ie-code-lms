@@ -1,20 +1,21 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { ErrorSchema } from "./common";
+import { contentTypeValues, difficultyLevelValues, publishStatusValues } from "../enums";
 
 // Shared Content Schema
 export const ContentSchema = z
     .object({
         id: z.uuid(),
         title: z.string(),
-        type: z.enum(["Video", "Presentation", "PDF", "Document", "Spreadsheet", "Embedded Link", "Image"]),
-        difficultyLevel: z.enum(["Beginner", "Intermediate", "Advanced"]),
-        duration: z.int().optional(),
-        description: z.string().optional(),
-        url: z.string().optional(),
-        s3Key: z.url().optional(),
+        type: z.enum(contentTypeValues),
+        difficultyLevel: z.enum(difficultyLevelValues),
+        duration: z.int().nullish(),
+        description: z.string().nullish(),
+        url: z.string().nullish(),
+        s3Key: z.string().nullish(),
         processId: z.uuid(),
-        status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
+        status: z.enum(publishStatusValues),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
     })
@@ -88,7 +89,7 @@ export const getContentByProcessSpec = createRoute({
                 page: z.coerce.number().int(),
                 limit: z.coerce.number().int(),
                 query: z.string(),
-                type: z.enum(["Video", "Document", "Audio", "Assessment", "Link"]),
+                type: z.enum(contentTypeValues),
             })
             .partial(),
     },

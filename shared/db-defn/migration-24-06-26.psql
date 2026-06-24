@@ -1,0 +1,36 @@
+BEGIN;
+
+-- 1. Add NOT NULL to columns that have sensible DEFAULT values and are never null in practice.
+--    updated_at always gets CURRENT_TIMESTAMP on INSERT (DEFAULT) and now() on UPDATE (trigger).
+
+ALTER TABLE processes
+	ALTER COLUMN updated_at SET NOT NULL,
+	ALTER COLUMN status SET NOT NULL;
+
+ALTER TABLE contents
+	ALTER COLUMN updated_at SET NOT NULL,
+	ALTER COLUMN status SET NOT NULL;
+
+-- tags.status has no DEFAULT in the schema yet; backfill and set a DEFAULT before NOT NULL.
+UPDATE tags SET status = 'Published' WHERE status IS NULL;
+ALTER TABLE tags
+	ALTER COLUMN status SET DEFAULT 'Published',
+	ALTER COLUMN status SET NOT NULL,
+	ALTER COLUMN color SET NOT NULL,
+	ALTER COLUMN updated_at SET NOT NULL;
+
+ALTER TABLE questions
+	ALTER COLUMN updated_at SET NOT NULL,
+	ALTER COLUMN process_id SET NOT NULL,
+	ALTER COLUMN allow_multiple SET NOT NULL,
+	ALTER COLUMN difficulty SET NOT NULL,
+	ALTER COLUMN status SET NOT NULL;
+
+ALTER TABLE generated_content_tags
+	ALTER COLUMN created_at SET NOT NULL,
+	ALTER COLUMN updated_at SET NOT NULL;
+
+ALTER TABLE generated_question_sessions
+	ALTER COLUMN updated_at SET NOT NULL;
+
+COMMIT;
