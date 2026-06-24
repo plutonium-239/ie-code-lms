@@ -6,9 +6,9 @@ import { SignJWT } from "jose";
 import env from "../config/env.ts";
 import { db } from "../db/client.ts";
 import { users } from "../db/schema/users_processes.ts";
+import { requireAuth } from "../middlewares/auth.ts";
 import { sendMail, sendRegistrationMail } from "../utils/email.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import { requireAuth } from "../middlewares/auth.ts";
 
 const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET_KEY);
 
@@ -100,7 +100,11 @@ const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async
             .where(eq(users.id, user.id));
 
         try {
-            await sendMail(user.email, "Password Reset", `<p>Your password reset token is: <strong>${token}</strong></p>`);
+            await sendMail(
+                user.email,
+                "Password Reset",
+                `<p>Your password reset token is: <strong>${token}</strong></p>`,
+            );
         } catch (err) {
             console.error("[EMAIL] Failed to send password reset email:", err);
         }

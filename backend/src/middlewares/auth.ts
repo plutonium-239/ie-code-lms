@@ -1,5 +1,5 @@
-import { jwtVerify } from "jose";
 import { createMiddleware } from "hono/factory";
+import { jwtVerify } from "jose";
 
 import env from "../config/env.ts";
 

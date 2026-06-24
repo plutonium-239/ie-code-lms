@@ -34,8 +34,12 @@ export const tasks = pgTable(
         status: publishStatusEnum().default("Draft").notNull(),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
     },
     table => [
         foreignKey({
@@ -60,8 +64,12 @@ export const courses = pgTable(
         status: publishStatusEnum().default("Draft").notNull(),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
     },
     table => [
         foreignKey({
@@ -135,8 +143,12 @@ export const courseEnrollments = pgTable(
         updatedBy: uuid("updated_by").notNull(),
         status: assignmentStatusEnum().default("Pending").notNull(),
         dueDate: timestamp("due_date", { withTimezone: true, mode: "string" }).notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
     },
     table => [
         foreignKey({
@@ -182,7 +194,9 @@ export const enrollmentItemProgress = pgTable(
         attempt: integer().default(0).notNull(),
         qualified: boolean().default(false),
         submittedAnswers: jsonb("submitted_answers"),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
     },
     table => [
         foreignKey({
@@ -220,8 +234,12 @@ export const assignments = pgTable(
         passingPercentage: integer("passing_percentage"),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
     },
     table => [
         foreignKey({
@@ -266,8 +284,12 @@ export const assignmentResponses = pgTable(
         marks: integer().notNull(),
         percentageScore: numeric("percentage_score", { precision: 4, scale: 2 }),
         passed: boolean().notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
     },
     table => [
         foreignKey({

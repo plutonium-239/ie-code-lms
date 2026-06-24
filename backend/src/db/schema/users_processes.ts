@@ -33,7 +33,9 @@ export const users = pgTable(
         passwordResetToken: text("password_reset_token"),
         passwordResetTokenExpiry: timestamp("password_reset_token_expiry", { withTimezone: true, mode: "string" }),
         createdBy: uuid("created_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
     },
     table => [
         foreignKey({ columns: [table.createdBy], foreignColumns: [table.id], name: "users_created_by_fkey" }),
@@ -57,8 +59,12 @@ export const processes = pgTable(
         maxTrainees: integer("max_trainees"),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
     },
     table => [
         foreignKey({ columns: [table.createdBy], foreignColumns: [users.id], name: "processes_created_by_fkey" }),
@@ -76,7 +82,9 @@ export const batches = pgTable(
         startDate: date("start_date"),
         status: batchStatusEnum().notNull(),
         createdBy: uuid("created_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
     },
     table => [
         foreignKey({

@@ -1,11 +1,3 @@
-import { eq, and, count, inArray } from "drizzle-orm";
-
-import { db } from "../db/client.ts";
-import { processes, batches, users } from "../db/schema/users_processes.ts";
-import { userProcesses } from "../db/schema/jointables.ts";
-import { contents } from "../db/schema/content_questions.ts";
-import { assignments, courses, tasks } from "../db/schema/tasks_assignments_courses.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 import {
     createBatchInProcessSpec,
     blockUserSpec,
@@ -18,6 +10,14 @@ import {
     updateProcessSpec,
     addUsersToProcessSpec,
 } from "@lms/shared/spec/process.spec";
+import { eq, and, count, inArray } from "drizzle-orm";
+
+import { db } from "../db/client.ts";
+import { contents } from "../db/schema/content_questions.ts";
+import { userProcesses } from "../db/schema/jointables.ts";
+import { assignments, courses, tasks } from "../db/schema/tasks_assignments_courses.ts";
+import { processes, batches, users } from "../db/schema/users_processes.ts";
+import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const processAPI = new SafeOpenAPIHono();
 
@@ -133,13 +133,13 @@ const getProcessByIdHandler: SafeRouteHandler<typeof getProcessByIdSpec> = async
     if (!process) return c.json({ message: "Process not found" }, 404);
 
     // if authed user (from context) is blocked from process
-    const userId = c.get('userId')
+    const userId = c.get("userId");
     if (userId) {
         const userProcess = await db
             .select()
             .from(userProcesses)
-            .where(eq(userProcesses.userId, userId) && eq(userProcesses.processId, process_id))
-        if ((userProcess.length > 0) && (userProcess[0].isBlocked)) return c.json({ message: "Process not found" }, 404);
+            .where(eq(userProcesses.userId, userId) && eq(userProcesses.processId, process_id));
+        if (userProcess.length > 0 && userProcess[0].isBlocked) return c.json({ message: "Process not found" }, 404);
     }
 
     return c.json(process, 200);
@@ -156,13 +156,15 @@ const createBatchHandler: SafeRouteHandler<typeof createBatchInProcessSpec> = as
     const process = await assertProcess(process_id);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
-    await db.insert(batches).values({
-        name: body.name,
-        processId: process_id,
-        startDate: body.startDate,
-        status: "Active",
-        createdBy: c.get("userId"),
-    });
+    await db
+        .insert(batches)
+        .values({
+            name: body.name,
+            processId: process_id,
+            startDate: body.startDate,
+            status: "Active",
+            createdBy: c.get("userId"),
+        });
 
     return c.body(null, 201);
 };
@@ -202,24 +204,23 @@ const addUsersToBatchHandler: SafeRouteHandler<typeof addUsersToProcessSpec> = a
     const [batch] = await db.select().from(batches).where(eq(batches.id, batch_id)).limit(1);
     if (!batch) return c.json({ message: "Batch or Users not found" }, 404);
 
-    const existingUsers = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(inArray(users.id, body.userIds));
+    const existingUsers = await db.select({ id: users.id }).from(users).where(inArray(users.id, body.userIds));
 
     if (existingUsers.length !== body.userIds.length) {
         return c.json({ message: "Batch or Users not found" }, 404);
     }
 
-    await db.insert(userProcesses).values(
-        body.userIds.map(uid => ({
-            userId: uid,
-            processId: batch.processId,
-            batchId: batch_id,
-            createdBy: c.get("userId"),
-            updatedBy: c.get("userId"),
-        })),
-    );
+    await db
+        .insert(userProcesses)
+        .values(
+            body.userIds.map(uid => ({
+                userId: uid,
+                processId: batch.processId,
+                batchId: batch_id,
+                createdBy: c.get("userId"),
+                updatedBy: c.get("userId"),
+            })),
+        );
 
     return c.body(null, 201);
 };
