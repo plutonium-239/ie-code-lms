@@ -1,0 +1,106 @@
+import {
+    checkContentTitleSpec,
+    createContentSpec,
+    getContentByIdSpec,
+    getContentByProcessSpec,
+    updateContentSpec,
+} from "@lms/shared/spec/content.spec";
+import { and, eq, ilike } from "drizzle-orm";
+
+import { db } from "../db/client.ts";
+import { contents } from "../db/schema/content_questions.ts";
+import { processes } from "../db/schema/users_processes.ts";
+import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+
+export const contentAPI = new SafeOpenAPIHono();
+
+// ── Create Content ──────────────────────────────────────
+
+const createContentHandler: SafeRouteHandler<typeof createContentSpec> = async c => {
+    const body = c.req.valid("json");
+
+    const [process] = await db.select().from(processes).where(eq(processes.id, body.processId)).limit(1);
+    if (!process) return c.json({ message: "Process not found" }, 404);
+
+    const [content] = await db
+        .insert(contents)
+        .values({ ...body, createdBy: c.get("userId"), updatedBy: c.get("userId") })
+        .returning();
+
+    return c.json(content, 201);
+};
+
+contentAPI.safeOpenapi(createContentSpec, createContentHandler);
+
+// ── Update Content ──────────────────────────────────────
+
+const updateContentHandler: SafeRouteHandler<typeof updateContentSpec> = async c => {
+    const { content_id } = c.req.valid("param");
+    const body = c.req.valid("json");
+
+    const [existing] = await db.select().from(contents).where(eq(contents.id, content_id)).limit(1);
+    if (!existing) return c.json({ message: "Content not found" }, 404);
+
+    const [updated] = await db
+        .update(contents)
+        .set({ ...body, updatedBy: c.get("userId") })
+        .where(eq(contents.id, content_id))
+        .returning();
+
+    return c.json(updated, 200);
+};
+
+contentAPI.safeOpenapi(updateContentSpec, updateContentHandler);
+
+// ── Get Content By Process ──────────────────────────────
+
+const getContentByProcessHandler: SafeRouteHandler<typeof getContentByProcessSpec> = async c => {
+    const { process_id } = c.req.valid("param");
+    const query = c.req.valid("query");
+
+    const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
+    if (!process) return c.json({ message: "Process not found" }, 404);
+
+    const conditions = and(
+        eq(contents.processId, process_id),
+        query.query ? ilike(contents.title, `%${query.query}%`) : undefined,
+        query.type ? eq(contents.type, query.type) : undefined,
+    );
+
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const offset = (page - 1) * limit;
+
+    const result = await db.select().from(contents).where(conditions).limit(limit).offset(offset);
+    return c.json(result, 200);
+};
+
+contentAPI.safeOpenapi(getContentByProcessSpec, getContentByProcessHandler);
+
+// ── Get Content By ID ───────────────────────────────────
+
+const getContentByIdHandler: SafeRouteHandler<typeof getContentByIdSpec> = async c => {
+    const { content_id } = c.req.valid("param");
+    const [content] = await db.select().from(contents).where(eq(contents.id, content_id)).limit(1);
+    if (!content) return c.json({ message: "Content not found" }, 404);
+    return c.json(content, 200);
+};
+
+contentAPI.safeOpenapi(getContentByIdSpec, getContentByIdHandler);
+
+// ── Check Title Availability ────────────────────────────
+
+const checkContentTitleHandler: SafeRouteHandler<typeof checkContentTitleSpec> = async c => {
+    const { process_id } = c.req.valid("param");
+    const { title } = c.req.valid("query");
+
+    const existing = await db
+        .select()
+        .from(contents)
+        .where(and(eq(contents.processId, process_id), eq(contents.title, title)))
+        .limit(1);
+
+    return c.json({ available: existing.length === 0 }, 200);
+};
+
+contentAPI.safeOpenapi(checkContentTitleSpec, checkContentTitleHandler);
