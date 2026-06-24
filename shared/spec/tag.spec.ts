@@ -21,7 +21,7 @@ const createTagReqSchema = TagSchema.pick({ name: true, processId: true, color: 
 
 export const createTagSpec = createRoute({
     method: "post",
-    path: "/tag/create",
+    path: "/create",
     request: { body: { content: { "application/json": { schema: createTagReqSchema } } } },
     responses: {
         201: { content: { "application/json": { schema: TagSchema } }, description: "Tag created successfully" },
@@ -29,6 +29,7 @@ export const createTagSpec = createRoute({
             content: { "application/json": { schema: ErrorSchema } },
             description: "Tag already exists in this process",
         },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Create a new tag for a process",
@@ -38,7 +39,7 @@ export const createTagSpec = createRoute({
 
 export const getTagsByProcessSpec = createRoute({
     method: "get",
-    path: "/tag/process/{process_id}",
+    path: "/process/{process_id}",
     request: { params: z.object({ process_id: z.uuid() }), query: z.object({ q: z.string().optional() }) },
     responses: {
         200: {
@@ -56,7 +57,7 @@ const updateTagReqSchema = TagSchema.pick({ name: true, color: true, description
 
 export const updateTagSpec = createRoute({
     method: "patch",
-    path: "/tag/update/{id}",
+    path: "/update/{id}",
     request: {
         params: z.object({ id: z.uuid() }),
         body: { content: { "application/json": { schema: updateTagReqSchema } } },
@@ -73,7 +74,7 @@ export const updateTagSpec = createRoute({
 
 export const getContentTagsSpec = createRoute({
     method: "get",
-    path: "/generated_content_tag/{content_id}",
+    path: "/content-generated/{content_id}",
     request: { params: z.object({ content_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: TagSchema.array() } }, description: "List of content tags" },
@@ -90,7 +91,7 @@ const reviewContentTagsReqSchema = z.object({
 
 export const reviewContentTagsSpec = createRoute({
     method: "put",
-    path: "/generated_content_tag/review",
+    path: "/content-generated/review",
     request: { body: { content: { "application/json": { schema: reviewContentTagsReqSchema } } } },
     responses: {
         200: {
@@ -106,7 +107,7 @@ export const reviewContentTagsSpec = createRoute({
 
 export const acceptContentTagsSpec = createRoute({
     method: "patch",
-    path: "/generated_content_tag/accept/{content_id}",
+    path: "/content-generated/accept/{content_id}",
     request: { params: z.object({ content_id: z.uuid() }) },
     responses: {
         200: {

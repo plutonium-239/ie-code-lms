@@ -45,7 +45,6 @@ Create a new user account and optionally enroll the user into one or more proces
   - `permissions`: `text[]` - from request, or `NULL`.
   - `password`: `text` - **hashed** value. Never store plaintext.
   - `is_verified`: `boolean` - default `false`.
-  - `is_blocked`: `boolean` - default `false`.
   - `online`: `boolean` - default `false`.
   - `is_temp_password_updated`: `boolean` - default `false` if a temp password was generated; `true` if the user supplied their own password.
 
@@ -92,7 +91,6 @@ Authenticate an existing user and issue a short-lived signed JWT for subsequent 
   - `id`
   - `password` (stored hash)
   - `role`
-  - `is_blocked`
   - `is_verified`
   - `name`
 
@@ -112,7 +110,6 @@ Authenticate an existing user and issue a short-lived signed JWT for subsequent 
 - `401 Unauthorized` - `{ message: "Invalid email or password" }`
   - If no user exists with the given email
   - If the user exists but the password hash does not verify
-  - If `is_blocked` is `true` (do not reveal blocking status; treat as invalid credentials?).
   - Do **not** fail login solely because `is_verified` is `false`; verification gates are handled elsewhere.
 - `422 Unprocessable Entity` - Zod validation failure.
 

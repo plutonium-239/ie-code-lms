@@ -42,6 +42,7 @@ export const generateSessionSpec = createRoute({
             content: { "application/json": { schema: GeneratedSessionSchema } },
             description: "Session generated successfully",
         },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Generate a new AI question session",
@@ -65,7 +66,7 @@ export const getAllSessionsSpec = createRoute({
 
 // # Bulk Change Session Status
 
-const bulkChangeSessionStatusReqSchema = z.object({ newStatus: z.enum(["Pending", "Approved", "Rejected"]) });
+const bulkChangeSessionStatusReqSchema = z.object({ newStatus: z.enum(["Draft", "Published", "Archived"]) });
 
 export const bulkChangeSessionStatusSpec = createRoute({
     method: "patch",

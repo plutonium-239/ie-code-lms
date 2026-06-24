@@ -122,7 +122,7 @@ No request body.
 ## `GET /v1/process/user-processes/{user_id}`
 
 ### Purpose
-Retrieve all processes that a specific user is enrolled in.
+Retrieve all processes that a specific user is enrolled in and not blocked from.
 
 ### What the route does
 1. Validates the `user_id` path parameter.
@@ -141,7 +141,7 @@ No request body.
 - Query by `id` = `user_id` to confirm the user exists.
 
 **`user_processes` join table**
-- Query by `user_id` = `user_id` to retrieve all `process_id` values.
+- Query by `user_id` = `user_id` and `is_blocked` = `false` to retrieve all `process_id` values.
 
 **`processes` table**
 - Query by `id` IN (the retrieved `process_id` values).
@@ -163,7 +163,8 @@ Retrieve a single process by its ID.
 ### What the route does
 1. Validates the `process_id` path parameter.
 2. Queries `processes` by ID.
-3. Returns the process object.
+3. If the user is authed, check if the user is blocked from the process and return 404.
+4. Returns the process object.
 
 ### How it does it
 
@@ -175,8 +176,11 @@ No request body.
 **`processes` table**
 - Query by `id` = `process_id`.
 
+**`user_processes` join table**
+- Query by `user_id` = `c.get('user_id')` and `process_id` = `process_id`.
+
 #### Data transformations
-- None.
+- Checks if the matching `user_process` has `is_blocked` set and if so return 404.
 
 #### Response contract
 - `200 OK` - Returns the full `ProcessSchema` object.
@@ -254,8 +258,8 @@ No request body
 - None.
 
 #### Response contract
-- `201 Created` - Empty body. Users successfully added.
-- `404 Not Found` - `{ message: "Process or Users not found" }` if the process does not exist or any `userIds` do not resolve to existing users.
+- `200 OK` - Returns the list of batches.
+- `404 Not Found` - `{ message: "Process or Users not found" }` if the process does not exist.
 
 ---
 

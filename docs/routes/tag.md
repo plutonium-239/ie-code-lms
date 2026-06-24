@@ -1,7 +1,7 @@
 # Tag API Routes
 
 Tag base prefix: `/v1/tag`
-Content tag base prefix: `/v1/generated_content_tag`
+Content tag base prefix: `/v1/tag/content-generated`
 
 ---
 
@@ -124,7 +124,7 @@ All fields are optional. Partial updates are supported.
 
 ---
 
-## `GET /v1/generated_content_tag/{content_id}`
+## `GET /v1/tag/content-generated/{content_id}`
 
 ### Purpose
 Retrieve AI-generated staging tags for a specific content item.
@@ -161,7 +161,7 @@ No request body.
 
 ---
 
-## `PUT /v1/generated_content_tag/review`
+## `PUT /v1/tag/content-generated/review`
 
 ### Purpose
 Approve or reject a batch of AI-generated staging tags.
@@ -184,7 +184,6 @@ Approve or reject a batch of AI-generated staging tags.
 **`generated_content_tags` table**
 - Update rows where `id` is in `tagIds`.
 	- For each `id`, set `status` to `"Selected"` if action is `"approve"`, or `"Rejected"` if action is `"reject"`.
-- `updated_by`: set from the authenticated user context.
 
 #### Data transformations
 - `action` string maps to `content_tag_status_enum` values: `"approve"` → `"Selected"`, `"reject"` → `"Rejected"`.
@@ -195,7 +194,7 @@ Approve or reject a batch of AI-generated staging tags.
 
 ---
 
-## `PATCH /v1/generated_content_tag/accept/{content_id}`
+## `PATCH /v1/tag/content-generated/accept/{content_id}`
 
 ### Purpose
 Move all approved staging tags for a content item into standard tags and link them to the content.

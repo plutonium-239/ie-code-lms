@@ -115,7 +115,7 @@ No request body.
 | `page`        | `integer` (query)                                                      | No       | Page number for pagination.                              |
 | `limit`       | `integer` (query)                                                      | No       | Items per page.                                          |
 | `query`       | `string` (query)                                                       | No       | Search filter. Matches titles containing this substring. |
-| `type`        | `enum('Video' / 'Document' / 'Audio' / 'Assessment' / 'Link')` (query) | No       | Filter by content type.                                  |
+| `type`        | `enum('Video' / 'Presentation' / 'PDF' / 'Document' / 'Spreadsheet' / 'Embedded Link' / 'Image')` (query) | No       | Filter by content type.                                  |
 
 #### Database objects touched
 

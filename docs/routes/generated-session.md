@@ -109,9 +109,9 @@ Bulk update the workflow status of all questions in a generated session.
 ### How it does it
 
 #### Request body schema
-| Field       | Type              | Required     | Notes        |     |                                                      |
-|:------------|:------------------|:-------------|:-------------|:----|:-----------------------------------------------------|
-| `newStatus` | `enum('Pending' \ | 'Approved' \ | 'Rejected')` | Yes | New status to apply to all questions in the session. |
+| Field       | Type            | Required      | Notes        |     |                                                      |
+|:------------|:----------------|:--------------|:-------------|:----|:-----------------------------------------------------|
+| `newStatus` | `enum('Draft' \ | 'Published' \ | 'Archived')` | Yes | New status to apply to all questions in the session. |
 
 #### Database objects touched
 
@@ -124,7 +124,7 @@ Bulk update the workflow status of all questions in a generated session.
 - `updated_by`: set from the authenticated user context.
 
 #### Data transformations
-- `newStatus` maps to the question status field: `"Pending"` maps to `"Draft"`, `"Approved"` maps to `"Published"`, `"Rejected"` maps to `"Deleted"`.
+- `newStatus` maps to the question status field.
 
 #### Response contract
 - `200 OK` - Returns the full `GeneratedSessionSchema` object.

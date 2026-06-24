@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { ErrorSchema } from "./common";
-import { contentTypeValues, difficultyLevelValues, publishStatusValues } from "../enums";
+import { contentTypeValues, difficultyLevelValues, publishStatusValues, taggingStatusValues } from "../enums";
 
 // Shared Content Schema
 export const ContentSchema = z
@@ -9,7 +9,9 @@ export const ContentSchema = z
         id: z.uuid(),
         title: z.string(),
         type: z.enum(contentTypeValues),
+        videoLength: z.int().nullish(),
         difficultyLevel: z.enum(difficultyLevelValues),
+        taggingStatus: z.enum(taggingStatusValues),
         duration: z.int().nullish(),
         description: z.string().nullish(),
         url: z.string().nullish(),
@@ -43,6 +45,7 @@ export const createContentSpec = createRoute({
             content: { "application/json": { schema: ContentSchema } },
             description: "Content created successfully",
         },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Create a new content item",

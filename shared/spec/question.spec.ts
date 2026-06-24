@@ -2,6 +2,14 @@ import { createRoute, z } from "@hono/zod-openapi";
 
 import { ErrorSchema } from "./common";
 
+// Question Option Schema
+export const QuestionOptionSchema = z.object({
+    id: z.uuid(),
+    text: z.string(),
+    isCorrect: z.boolean(),
+    sortOrder: z.number().int(),
+});
+
 // Shared Question Schema
 export const QuestionSchema = z
     .object({
@@ -16,18 +24,11 @@ export const QuestionSchema = z
         difficulty: z.enum(["Beginner", "Intermediate", "Advanced"]),
         status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
         generatedSessionId: z.uuid().nullish(),
+        options: z.array(QuestionOptionSchema),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
     })
     .openapi("question");
-
-// Question Option Schema
-export const QuestionOptionSchema = z.object({
-    id: z.uuid(),
-    text: z.string(),
-    isCorrect: z.boolean(),
-    sortOrder: z.number().int(),
-});
 
 // # Create Question
 
@@ -61,6 +62,7 @@ export const createQuestionSpec = createRoute({
             content: { "application/json": { schema: QuestionSchema } },
             description: "Question created successfully",
         },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Create a new question",
