@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { boolean, foreignKey, integer, pgTable, primaryKey, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { contents, questions, tags } from "./content_questions";
+import { userRoleEnum } from "./enums";
 import { courses, tasks } from "./tasks_assignments_courses";
 import { batches, processes, users } from "./users_processes";
 
@@ -11,6 +12,7 @@ export const userProcesses = pgTable(
         userId: uuid("user_id").notNull(),
         processId: uuid("process_id").notNull(),
         isBlocked: boolean("is_blocked").default(false).notNull(),
+        role: userRoleEnum().default("Trainee").notNull(),
         batchId: uuid("batch_id"),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),

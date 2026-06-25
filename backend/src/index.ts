@@ -10,13 +10,7 @@ import { generatedSessionAPI } from "./modules/generated-session";
 import { processAPI } from "./modules/process";
 import { questionAPI } from "./modules/question";
 import { tagAPI } from "./modules/tag";
-
-declare module "hono" {
-    interface ContextVariableMap {
-        userId: string;
-        role: string;
-    }
-}
+import { userAPI } from "./modules/user";
 
 // using SafeOpenAPIHono doesn't matter here because this is just chaining routers together
 const app = new OpenAPIHono();
@@ -33,6 +27,8 @@ app.use("/generated-session/*", requireAuth);
 app.route("/generated-session", generatedSessionAPI);
 app.use("/tag/*", requireAuth);
 app.route("/tag", tagAPI);
+app.use("/user/*", requireAuth);
+app.route("/user", userAPI);
 
 export const handler = handle(app);
 export default app;

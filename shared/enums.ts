@@ -22,3 +22,4 @@ export const tagStatusValues = ["Published", "Deleted"] as const;
 export const taggingStatusValues = ["Untagged", "Waiting for Approval", "Approved"] as const;
 export const taskTypeValues = ["Quiz", "Simulation"] as const;
 export const userRoleValues = ["Admin", "Trainer", "Trainee"] as const;
+export const userPermissionValues = ["Add Users", "Assign Tasks", "Review Tasks", "Add Content", "All"] as const;

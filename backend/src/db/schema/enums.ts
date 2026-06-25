@@ -14,6 +14,7 @@ import {
     tagStatusValues,
     taggingStatusValues,
     taskTypeValues,
+    userPermissionValues,
     userRoleValues,
 } from "@lms/shared/enums";
 import { pgEnum } from "drizzle-orm/pg-core";
@@ -34,3 +35,4 @@ export const tagStatusEnum = pgEnum("tag_status_enum", tagStatusValues);
 export const taggingStatusEnum = pgEnum("tagging_status_enum", taggingStatusValues);
 export const taskTypeEnum = pgEnum("task_type_enum", taskTypeValues);
 export const userRoleEnum = pgEnum("user_role_enum", userRoleValues);
+export const userPermissionEnum = pgEnum("user_permission_enum", userPermissionValues);

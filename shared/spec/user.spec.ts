@@ -1,23 +1,24 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
-import { userRoleValues } from "../enums";
+import { userPermissionValues, userRoleValues } from "../enums";
 import { ErrorSchema } from "./common";
 
-// Shared User Schema
+// Shared User Schema (no role — role is per-process, read from JWT)
 export const UserSchema = z
     .object({
         id: z.uuid(),
         name: z.string(),
         email: z.email(),
         empId: z.string(),
-        role: z.enum(userRoleValues),
         mobileNumber: z.string().optional(),
-        permissions: z.array(z.enum(["Add Users", "Assign Tasks", "Review Tasks", "Add Content", "All"])).optional(),
+        permissions: z.array(z.enum(userPermissionValues)).optional(),
         profilePicture: z.string().optional(),
         createdAt: z.iso.datetime(),
-        updatedAt: z.iso.datetime(),
     })
     .openapi("user");
+
+// User schema with role (for process-scoped responses)
+const UserWithRoleSchema = UserSchema.extend({ role: z.enum(userRoleValues) }).openapi("userWithRole");
 
 // # Get Users By Process
 
@@ -35,7 +36,7 @@ export const getUsersByProcessSpec = createRoute({
     },
     responses: {
         200: {
-            content: { "application/json": { schema: UserSchema.array() } },
+            content: { "application/json": { schema: UserWithRoleSchema.array() } },
             description: "List of users for the process",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
@@ -47,13 +48,12 @@ export const getUsersByProcessSpec = createRoute({
 
 export const getMeSpec = createRoute({
     method: "get",
-    path: "/me/{process_id}/{user_id}",
-    request: { params: z.object({ process_id: z.uuid(), user_id: z.uuid() }) },
+    path: "/me",
     responses: {
         200: { content: { "application/json": { schema: UserSchema } }, description: "Current user details" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "User not found" },
     },
-    description: "Get current user details within a process",
+    description: "Get the authenticated user's own profile",
 });
 
 // # Update User
@@ -75,22 +75,6 @@ export const updateUserSpec = createRoute({
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Update user profile",
-});
-
-// # Get User Role
-
-export const getUserRoleSpec = createRoute({
-    method: "get",
-    path: "/role/{process_id}/{user_id}",
-    request: { params: z.object({ process_id: z.uuid(), user_id: z.uuid() }) },
-    responses: {
-        200: {
-            content: { "application/json": { schema: z.object({ role: z.enum(["Admin", "Trainer", "Trainee"]) }) } },
-            description: "User role in process",
-        },
-        404: { content: { "application/json": { schema: ErrorSchema } }, description: "User or process not found" },
-    },
-    description: "Get the role of a user within a specific process",
 });
 
 // # Email Availability

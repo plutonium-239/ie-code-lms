@@ -5,6 +5,7 @@ import { SignJWT } from "jose";
 
 import env from "../config/env.ts";
 import { db } from "../db/client.ts";
+import { userProcesses } from "../db/schema/jointables.ts";
 import { users } from "../db/schema/users_processes.ts";
 import { requireAuth } from "../middlewares/auth.ts";
 import { sendMail, sendRegistrationMail } from "../utils/email.ts";
@@ -40,7 +41,6 @@ const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
             name: body.name,
             email: normalizedEmail,
             empId: body.empId,
-            role: body.role,
             mobileNumber: body.mobileNumber,
             permissions: body.permissions,
             password: hashedPassword,
@@ -71,7 +71,17 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
         return c.json({ message: "Invalid email or password" }, 401);
     }
 
-    const token = await new SignJWT({ sub: user.id, role: user.role })
+    const enrollments = await db
+        .select({ processId: userProcesses.processId, role: userProcesses.role })
+        .from(userProcesses)
+        .where(eq(userProcesses.userId, user.id));
+
+    const roles: Record<string, string> = {};
+    for (const e of enrollments) {
+        roles[e.processId] = e.role;
+    }
+
+    const token = await new SignJWT({ sub: user.id, roles })
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt()
         .setExpirationTime(env.JWT_EXPIRY)

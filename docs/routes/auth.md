@@ -9,7 +9,7 @@ All routes accept `application/json`.
 ## `POST /v1/auth/register`
 
 ### Purpose
-Create a new user account and optionally enroll the user into one or more processes and assign a temporary password.
+Create a new user account and assign a temporary password.
 
 ### What the route does
 1. Validates the request body against the register schema.
@@ -40,7 +40,6 @@ Create a new user account and optionally enroll the user into one or more proces
   - `name`: `varchar(255)` - from request.
   - `email`: `varchar(255)` - from request, lower-cased or normalized before comparison.
   - `emp_id`: `varchar(100)` - from request.
-  - `role`: `user_role_enum` - from request.
   - `mobile_number`: `varchar(20)` - from request, or `NULL`.
   - `permissions`: `text[]` - from request, or `NULL`.
   - `password`: `text` - **hashed** value. Never store plaintext.
@@ -59,7 +58,7 @@ Create a new user account and optionally enroll the user into one or more proces
 - `409 Conflict` - `{ message: "User with this email or Employee ID already exists" }`
   - Must be returned when either `email` or `empId` already exists in `users`.
   - Perform a single query with `OR` condition to avoid side-channel timing attacks.
-- `422 Unprocessable Entity` - Zod validation failure (malformed email, missing required field, invalid role, etc.). Sent automatically, no manual response/check required.
+- `422 Unprocessable Entity` - Zod validation failure (malformed email, missing required field, etc.). Sent automatically, no manual response/check required.
 
 ---
 
@@ -90,20 +89,23 @@ Authenticate an existing user and issue a short-lived signed JWT for subsequent 
 - Retrieve the full row, specifically:
   - `id`
   - `password` (stored hash)
-  - `role`
   - `is_verified`
   - `name`
+
+**`user_processes` table**
+- Query by `user_id` = `users.id` to retrieve all process-role pairs for the JWT payload.
+  - Select `process_id` and `role` for each row.
 
 #### Data transformations
 - Password verification: Use the same hashing library as registration. Compare the submitted plaintext password against the stored hash digest. Must be constant-time to prevent timing attacks.
 - JWT construction (using the `jose` library):
   - Sign with `JWT_SECRET_KEY` (from env).
   - Expiry: `JWT_EXPIRY` (default `"7d"`).
-  - Payload claims (suggested minimum):
+  - Payload claims:
     - `sub`: user `id` (UUID)
-    - `role`: user `role`
+    - `roles`: object mapping process IDs to role strings, e.g. `{ "<processUuid>": "Admin", "<processUuid>": "Trainee" }`. Uses string keys (JSON object keys are always strings) with `user_role_enum` values.
     - `iat`, `exp`: standard JWT timestamps
-  - Algorithm: HS256 (or as configured by the project’s JWT library).
+  - Algorithm: HS256.
 
 #### Response contract
 - `200 OK` - `{ token: "<JWT string>" }`

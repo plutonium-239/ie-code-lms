@@ -12,7 +12,8 @@ import {
     varchar,
 } from "drizzle-orm/pg-core";
 
-import { batchStatusEnum, processStatusEnum, userRoleEnum } from "./enums";
+import { batchStatusEnum, processStatusEnum } from "./enums";
+import { userPermissionEnum } from "./enums";
 
 export const users = pgTable(
     "users",
@@ -25,8 +26,7 @@ export const users = pgTable(
         professionalBio: text("professional_bio"),
         password: text().notNull(),
         empId: varchar("emp_id", { length: 100 }).notNull(),
-        role: userRoleEnum().notNull(),
-        permissions: text().array(),
+        permissions: userPermissionEnum().array(),
         isVerified: boolean("is_verified").default(false).notNull(),
         online: boolean().default(false),
         isTempPasswordUpdated: boolean("is_temp_password_updated").default(false).notNull(),

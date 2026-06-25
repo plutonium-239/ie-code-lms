@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
-import { processStatusValues } from "../enums";
+import { processStatusValues, userRoleValues } from "../enums";
 import { ErrorSchema } from "./common";
 
 // Reusable Base Process Output Schema
@@ -161,7 +161,8 @@ export const getBatchesByProcessSpec = createRoute({
 
 // # Add Users to Batch
 
-const addUsersToBatchReqSchema = z.object({ userIds: z.array(z.uuid()).min(1, "At least one user ID is required") });
+const enrollmentSchema = z.object({ userId: z.uuid(), role: z.enum(userRoleValues) });
+const addUsersToBatchReqSchema = z.object({ enrollments: enrollmentSchema.array().min(1, "At least one enrollment is required") });
 
 export const addUsersToProcessSpec = createRoute({
     method: "post",
@@ -174,7 +175,25 @@ export const addUsersToProcessSpec = createRoute({
         201: { description: "Users successfully added to the batch" }, // Empty 201 response
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Batch or Users not found" },
     },
-    description: "Assign one or more users to a batch",
+    description: "Assign one or more users to a batch with a role",
+});
+
+// # Enroll Users Directly into Process
+
+const directEnrollReqSchema = z.object({ enrollments: enrollmentSchema.array().min(1, "At least one enrollment is required") });
+
+export const directEnrollSpec = createRoute({
+    method: "post",
+    path: "/enroll/{process_id}",
+    request: {
+        params: z.object({ process_id: z.uuid() }),
+        body: { content: { "application/json": { schema: directEnrollReqSchema } } },
+    },
+    responses: {
+        201: { description: "Users successfully enrolled" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process or Users not found" },
+    },
+    description: "Enroll one or more users directly into a process (without a batch)",
 });
 
 // # Get Process Asset Counts (Stats)

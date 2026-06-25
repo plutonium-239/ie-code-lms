@@ -10,7 +10,6 @@ const registerReqSchema = UserSchema.pick({
     name: true,
     email: true,
     empId: true,
-    role: true,
     mobileNumber: true,
     permissions: true,
 }).extend({ password: z.string().optional() });

@@ -1,0 +1,25 @@
+BEGIN;
+
+-- Add a dedicated enum for user permissions
+CREATE TYPE user_permission_enum AS ENUM ('Add Users', 'Assign Tasks', 'Review Tasks', 'Add Content', 'All');
+
+-- Move role from users (global) to user_processes (per-process)
+ALTER TABLE user_processes
+	ADD COLUMN role user_role_enum NOT NULL DEFAULT 'Trainee';
+
+-- Backfill existing user_processes rows with the user's current role
+UPDATE user_processes up
+	SET role = u.role
+	FROM users u
+	WHERE up.user_id = u.id;
+
+-- Drop role from users — it is no longer a global property
+ALTER TABLE users
+	DROP COLUMN role;
+
+-- Change permissions from text[] to user_permission_enum[]
+ALTER TABLE users
+	ALTER COLUMN permissions TYPE user_permission_enum[]
+	USING permissions::user_permission_enum[];
+
+COMMIT;

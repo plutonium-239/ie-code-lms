@@ -2,6 +2,7 @@ import {
     createBatchInProcessSpec,
     blockUserSpec,
     createProcessSpec,
+    directEnrollSpec,
     getAllProcessesSpec,
     getBatchesByProcessSpec,
     getProcessByIdSpec,
@@ -204,19 +205,21 @@ const addUsersToBatchHandler: SafeRouteHandler<typeof addUsersToProcessSpec> = a
     const [batch] = await db.select().from(batches).where(eq(batches.id, batch_id)).limit(1);
     if (!batch) return c.json({ message: "Batch or Users not found" }, 404);
 
-    const existingUsers = await db.select({ id: users.id }).from(users).where(inArray(users.id, body.userIds));
+    const userIds = body.enrollments.map(e => e.userId);
+    const existingUsers = await db.select({ id: users.id }).from(users).where(inArray(users.id, userIds));
 
-    if (existingUsers.length !== body.userIds.length) {
+    if (existingUsers.length !== userIds.length) {
         return c.json({ message: "Batch or Users not found" }, 404);
     }
 
     await db
         .insert(userProcesses)
         .values(
-            body.userIds.map(uid => ({
-                userId: uid,
+            body.enrollments.map(e => ({
+                userId: e.userId,
                 processId: batch.processId,
                 batchId: batch_id,
+                role: e.role,
                 createdBy: c.get("userId"),
                 updatedBy: c.get("userId"),
             })),
@@ -226,6 +229,39 @@ const addUsersToBatchHandler: SafeRouteHandler<typeof addUsersToProcessSpec> = a
 };
 
 processAPI.safeOpenapi(addUsersToProcessSpec, addUsersToBatchHandler);
+
+// ── Enroll Users Directly into Process ────────────────
+
+const directEnrollHandler: SafeRouteHandler<typeof directEnrollSpec> = async c => {
+    const { process_id } = c.req.valid("param");
+    const body = c.req.valid("json");
+
+    const process = await assertProcess(process_id);
+    if (!process) return c.json({ message: "Process or Users not found" }, 404);
+
+    const userIds = body.enrollments.map(e => e.userId);
+    const existingUsers = await db.select({ id: users.id }).from(users).where(inArray(users.id, userIds));
+
+    if (existingUsers.length !== userIds.length) {
+        return c.json({ message: "Process or Users not found" }, 404);
+    }
+
+    await db
+        .insert(userProcesses)
+        .values(
+            body.enrollments.map(e => ({
+                userId: e.userId,
+                processId: process_id,
+                role: e.role,
+                createdBy: c.get("userId"),
+                updatedBy: c.get("userId"),
+            })),
+        );
+
+    return c.body(null, 201);
+};
+
+processAPI.safeOpenapi(directEnrollSpec, directEnrollHandler);
 
 // ── Get Process Stats ─────────────────────────────────
 

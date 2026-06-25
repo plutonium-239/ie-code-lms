@@ -266,36 +266,39 @@ No request body
 ## `POST /v1/process/users/{batch_id}`
 
 ### Purpose
-Assign one or more existing users to a batch.
+Assign one or more existing users to a batch with a role.
 
 ### What the route does
 1. Validates the `batch_id` path parameter and request body.
 2. Verifies the batch exists (which implicitly means the process exists).
-3. Verifies every UUID in `userIds` exists in `users`.
+3. Verifies every user in the enrollments list exists in `users`.
 4. Inserts rows into `user_processes` for each valid user.
 5. Returns success.
 
 ### How it does it
 
 #### Request body schema
-| Field     | Type     | Required | Notes                           |
-|:----------|:---------|:---------|:--------------------------------|
-| `userIds` | `UUID[]` | Yes      | Must contain at least one UUID. |
+| Field         | Type                             | Required | Notes                            |
+|:--------------|:---------------------------------|:---------|:---------------------------------|
+| `enrollments` | `{ userId: UUID, role: enum }[]` | Yes      | Must contain at least one entry. |
+
+The `role` enum values are `"Admin"`, `"Trainer"`, `"Trainee"`.
 
 #### Database objects touched
 
 **`batches` table**
-- Query by `id` = `batch_id` to confirm the process exists.
+- Query by `id` = `batch_id` to confirm the batch exists.
 - Get `process_id` from the batch.
 
 **`users` table**
-- Query by `id` IN `userIds` to confirm all referenced users exist.
+- Query by `id` IN `enrollments[].userId` to confirm all referenced users exist.
 
 **`user_processes` join table**
-- Insert one row per user ID:
+- Insert one row per enrollment:
   - `user_id` -> the user UUID
-  - `process_id` -> `process_id`
+  - `process_id` -> `process_id` (from the batch)
   - `batch_id` -> `batch_id`
+  - `role` -> the role from the enrollment
 - The composite primary key `(user_id, process_id)` prevents duplicate enrollments.
 
 #### Data transformations
@@ -303,7 +306,53 @@ Assign one or more existing users to a batch.
 
 #### Response contract
 - `201 Created` - Empty body. Users successfully added.
-- `404 Not Found` - `{ message: "Batch or Users not found" }` if the batch does not exist or any `userIds` do not resolve to existing users.
+- `404 Not Found` - `{ message: "Batch or Users not found" }` if the batch does not exist or any user IDs do not resolve to existing users.
+
+---
+
+## `POST /v1/process/enroll/{process_id}`
+
+### Purpose
+Enroll one or more existing users directly into a process (without a batch) with a role.
+
+### What the route does
+1. Validates the `process_id` path parameter and request body.
+2. Verifies the process exists.
+3. Verifies every user in the enrollments list exists in `users`.
+4. Inserts rows into `user_processes` for each valid user.
+5. Returns success.
+
+### How it does it
+
+#### Request body schema
+| Field         | Type                             | Required | Notes                            |
+|:--------------|:---------------------------------|:---------|:---------------------------------|
+| `enrollments` | `{ userId: UUID, role: enum }[]` | Yes      | Must contain at least one entry. |
+
+The `role` enum values can only be `"Admin"`, `"Trainer"` (not `"Trainee"`).
+
+#### Database objects touched
+
+**`processes` table**
+- Query by `id` = `process_id` to confirm the process exists.
+
+**`users` table**
+- Query by `id` IN `enrollments[].userId` to confirm all referenced users exist.
+
+**`user_processes` join table**
+- Insert one row per enrollment:
+  - `user_id` -> the user UUID
+  - `process_id` -> `process_id`
+  - `batch_id` -> `NULL` (direct enrollment, no batch)
+  - `role` -> the role from the enrollment
+- The composite primary key `(user_id, process_id)` prevents duplicate enrollments.
+
+#### Data transformations
+- None.
+
+#### Response contract
+- `201 Created` - Empty body. Users successfully enrolled.
+- `404 Not Found` - `{ message: "Process or Users not found" }` if the process does not exist or any user IDs do not resolve to existing users.
 
 ---
 
