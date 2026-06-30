@@ -1,3 +1,10 @@
+import {
+    checkTaskTitleSpec,
+    createTaskSpec,
+    getTaskByIdSpec,
+    getTasksByProcessSpec,
+    updateTaskSpec,
+} from "@lms/shared/spec/task.spec";
 import { and, eq, inArray, sum } from "drizzle-orm";
 
 import { db } from "../db/client.ts";
@@ -6,13 +13,6 @@ import { taskQuestions } from "../db/schema/jointables.ts";
 import { tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import {
-    checkTaskTitleSpec,
-    createTaskSpec,
-    getTaskByIdSpec,
-    getTasksByProcessSpec,
-    updateTaskSpec,
-} from "@lms/shared/spec/task.spec";
 
 export const taskAPI = new SafeOpenAPIHono();
 
@@ -104,13 +104,7 @@ const createTaskHandler: SafeRouteHandler<typeof createTaskSpec> = async c => {
 
     await db
         .insert(taskQuestions)
-        .values(
-            body.questions.map((questionId, i) => ({
-                taskId: task.id,
-                questionId,
-                sortOrder: i,
-            })),
-        );
+        .values(body.questions.map((questionId, i) => ({ taskId: task.id, questionId, sortOrder: i })));
 
     return c.json(mapTask(task, body.questions), 201);
 };
@@ -170,13 +164,7 @@ const updateTaskHandler: SafeRouteHandler<typeof updateTaskSpec> = async c => {
         await db.delete(taskQuestions).where(eq(taskQuestions.taskId, task_id));
         await db
             .insert(taskQuestions)
-            .values(
-                body.questions.map((questionId, i) => ({
-                    taskId: task_id,
-                    questionId,
-                    sortOrder: i,
-                })),
-            );
+            .values(body.questions.map((questionId, i) => ({ taskId: task_id, questionId, sortOrder: i })));
     }
 
     const questionIds = await getTaskQuestionIds(task_id);

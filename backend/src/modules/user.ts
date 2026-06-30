@@ -1,9 +1,3 @@
-import { and, eq, ilike, inArray, or } from "drizzle-orm";
-
-import { db } from "../db/client.ts";
-import { userProcesses } from "../db/schema/jointables.ts";
-import { processes, users } from "../db/schema/users_processes.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 import {
     emailAvailabilitySpec,
     empIdAvailabilitySpec,
@@ -11,6 +5,12 @@ import {
     getUsersByProcessSpec,
     updateUserSpec,
 } from "@lms/shared/spec/user.spec";
+import { and, eq, ilike, inArray, or } from "drizzle-orm";
+
+import { db } from "../db/client.ts";
+import { userProcesses } from "../db/schema/jointables.ts";
+import { processes, users } from "../db/schema/users_processes.ts";
+import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const userAPI = new SafeOpenAPIHono();
 
@@ -100,11 +100,7 @@ const updateUserHandler: SafeRouteHandler<typeof updateUserSpec> = async c => {
     const [existing] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     if (!existing) return c.json({ message: "User not found" }, 404);
 
-    const [updated] = await db
-        .update(users)
-        .set(body)
-        .where(eq(users.id, userId))
-        .returning();
+    const [updated] = await db.update(users).set(body).where(eq(users.id, userId)).returning();
 
     return c.json(
         {
@@ -128,11 +124,7 @@ userAPI.safeOpenapi(updateUserSpec, updateUserHandler);
 const emailAvailabilityHandler: SafeRouteHandler<typeof emailAvailabilitySpec> = async c => {
     const { email } = c.req.valid("query");
 
-    const existing = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.email, email.toLowerCase()))
-        .limit(1);
+    const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, email.toLowerCase())).limit(1);
 
     return c.json({ available: existing.length === 0 }, 200);
 };

@@ -14,7 +14,7 @@
     "build:frontend": "bun run --filter @lms/frontend build",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "fmt": "oxfmt --list-different && oxfmt",
+    "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "quality": "bun run lint && bun run fmt:check"
   },

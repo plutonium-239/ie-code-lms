@@ -1,11 +1,3 @@
-import { and, eq, ilike, inArray, sql } from "drizzle-orm";
-
-import { db } from "../db/client.ts";
-import { contents, questionOptions, questions } from "../db/schema/content_questions.ts";
-import { taskQuestions, userProcesses } from "../db/schema/jointables.ts";
-import { assignmentResponses, assignments, tasks } from "../db/schema/tasks_assignments_courses.ts";
-import { processes, users } from "../db/schema/users_processes.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 import {
     assignTraineesSpec,
     createAssignmentSpec,
@@ -15,6 +7,14 @@ import {
     submitAssignmentSpec,
     updateAssignmentSpec,
 } from "@lms/shared/spec/assignment.spec";
+import { and, eq, ilike, inArray, sql } from "drizzle-orm";
+
+import { db } from "../db/client.ts";
+import { contents, questionOptions, questions } from "../db/schema/content_questions.ts";
+import { taskQuestions, userProcesses } from "../db/schema/jointables.ts";
+import { assignmentResponses, assignments, tasks } from "../db/schema/tasks_assignments_courses.ts";
+import { processes, users } from "../db/schema/users_processes.ts";
+import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const assignmentAPI = new SafeOpenAPIHono();
 
@@ -46,10 +46,7 @@ const createAssignmentHandler: SafeRouteHandler<typeof createAssignmentSpec> = a
     const [process] = await db.select().from(processes).where(eq(processes.id, body.processId)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
-    const assigneeRows = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(inArray(users.id, body.assigneeIds));
+    const assigneeRows = await db.select({ id: users.id }).from(users).where(inArray(users.id, body.assigneeIds));
     if (assigneeRows.length !== body.assigneeIds.length) {
         return c.json({ message: "One or more assignees not found" }, 404);
     }
@@ -194,19 +191,13 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
     }
 
     const taskQuestionRows = await db
-        .select({
-            questionId: taskQuestions.questionId,
-            sortOrder: taskQuestions.sortOrder,
-        })
+        .select({ questionId: taskQuestions.questionId, sortOrder: taskQuestions.sortOrder })
         .from(taskQuestions)
         .where(eq(taskQuestions.taskId, task.id))
         .orderBy(taskQuestions.sortOrder);
 
     const questionIds = taskQuestionRows.map(r => r.questionId);
-    const questionRows = await db
-        .select()
-        .from(questions)
-        .where(inArray(questions.id, questionIds));
+    const questionRows = await db.select().from(questions).where(inArray(questions.id, questionIds));
     const questionMap = new Map(questionRows.map(q => [q.id, q]));
 
     const optionRows = await db
@@ -253,18 +244,20 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
         .where(eq(assignmentResponses.assignmentId, assignment_id));
     const nextAttempt = (maxAttemptRow?.maxAttempt ?? 0) + 1;
 
-    await db.insert(assignmentResponses).values({
-        assignmentId: assignment_id,
-        traineeId: assignment.assigneeId,
-        processId: assignment.processId,
-        attempt: nextAttempt,
-        response: body.answers,
-        marks,
-        percentageScore: String(percentageScore.toFixed(2)),
-        passed,
-        completed: true,
-        completionDate: new Date().toISOString(),
-    });
+    await db
+        .insert(assignmentResponses)
+        .values({
+            assignmentId: assignment_id,
+            traineeId: assignment.assigneeId,
+            processId: assignment.processId,
+            attempt: nextAttempt,
+            response: body.answers,
+            marks,
+            percentageScore: String(percentageScore.toFixed(2)),
+            passed,
+            completed: true,
+            completionDate: new Date().toISOString(),
+        });
 
     const [updated] = await db
         .update(assignments)
@@ -298,21 +291,23 @@ const assignTraineesHandler: SafeRouteHandler<typeof assignTraineesSpec> = async
         }
     }
 
-    await db.insert(assignments).values(
-        body.traineeIds.map(traineeId => ({
-            assigneeId: traineeId,
-            processId: original.processId,
-            type: original.type,
-            taskId: original.taskId,
-            contentId: original.contentId,
-            title: original.title,
-            maxAttempts: original.maxAttempts,
-            passingPercentage: original.passingPercentage,
-            dueDate: original.dueDate,
-            createdBy: c.get("userId"),
-            updatedBy: c.get("userId"),
-        })),
-    );
+    await db
+        .insert(assignments)
+        .values(
+            body.traineeIds.map(traineeId => ({
+                assigneeId: traineeId,
+                processId: original.processId,
+                type: original.type,
+                taskId: original.taskId,
+                contentId: original.contentId,
+                title: original.title,
+                maxAttempts: original.maxAttempts,
+                passingPercentage: original.passingPercentage,
+                dueDate: original.dueDate,
+                createdBy: c.get("userId"),
+                updatedBy: c.get("userId"),
+            })),
+        );
 
     return c.body(null, 201);
 };

@@ -1,3 +1,14 @@
+import {
+    assignCourseSpec,
+    checkCourseTitleSpec,
+    createCourseSpec,
+    getAllCoursesSpec,
+    getAssigneeListSpec,
+    getCourseByIdSpec,
+    getEnrollmentByIdSpec,
+    getMyEnrollmentsSpec,
+    updateCourseSpec,
+} from "@lms/shared/spec/course.spec";
 import { and, eq, inArray, sum } from "drizzle-orm";
 
 import { db } from "../db/client.ts";
@@ -12,17 +23,6 @@ import {
 } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import {
-    assignCourseSpec,
-    checkCourseTitleSpec,
-    createCourseSpec,
-    getAllCoursesSpec,
-    getAssigneeListSpec,
-    getCourseByIdSpec,
-    getEnrollmentByIdSpec,
-    getMyEnrollmentsSpec,
-    updateCourseSpec,
-} from "@lms/shared/spec/course.spec";
 
 export const courseAPI = new SafeOpenAPIHono();
 
@@ -89,10 +89,7 @@ async function getCourseStructure(courseId: string) {
     return { modules: mappedModules, estimatedDuration };
 }
 
-function mapCourse(
-    row: typeof courses.$inferSelect,
-    structure: Awaited<ReturnType<typeof getCourseStructure>>,
-) {
+function mapCourse(row: typeof courses.$inferSelect, structure: Awaited<ReturnType<typeof getCourseStructure>>) {
     return {
         id: row.id,
         title: row.title,
@@ -218,10 +215,7 @@ const updateCourseHandler: SafeRouteHandler<typeof updateCourseSpec> = async c =
     const { modules: _modules, ...courseFields } = body;
     const [updated] = await db
         .update(courses)
-        .set({
-            ...courseFields,
-            updatedBy: c.get("userId"),
-        })
+        .set({ ...courseFields, updatedBy: c.get("userId") })
         .where(eq(courses.id, course_id))
         .returning();
 
@@ -231,14 +225,12 @@ const updateCourseHandler: SafeRouteHandler<typeof updateCourseSpec> = async c =
             .from(courseModules)
             .where(eq(courseModules.courseId, course_id));
         if (existingModules.length > 0) {
-            await db
-                .delete(courseItems)
-                .where(
-                    inArray(
-                        courseItems.moduleId,
-                        existingModules.map(m => m.id),
-                    ),
-                );
+            await db.delete(courseItems).where(
+                inArray(
+                    courseItems.moduleId,
+                    existingModules.map(m => m.id),
+                ),
+            );
         }
         await db.delete(courseModules).where(eq(courseModules.courseId, course_id));
 
@@ -283,10 +275,7 @@ const getAssigneeListHandler: SafeRouteHandler<typeof getAssigneeListSpec> = asy
     const [course] = await db.select().from(courses).where(eq(courses.id, course_id)).limit(1);
     if (!course) return c.json({ message: "Course not found" }, 404);
 
-    const enrollments = await db
-        .select()
-        .from(courseEnrollments)
-        .where(eq(courseEnrollments.courseId, course_id));
+    const enrollments = await db.select().from(courseEnrollments).where(eq(courseEnrollments.courseId, course_id));
 
     return c.json(enrollments.map(mapEnrollment), 200);
 };
@@ -314,16 +303,18 @@ const assignCourseHandler: SafeRouteHandler<typeof assignCourseSpec> = async c =
         }
     }
 
-    await db.insert(courseEnrollments).values(
-        body.assigneeIds.map(traineeId => ({
-            courseId: course_id,
-            traineeId,
-            processId: course.processId,
-            createdBy: c.get("userId"),
-            updatedBy: c.get("userId"),
-            dueDate: body.dueDate,
-        })),
-    );
+    await db
+        .insert(courseEnrollments)
+        .values(
+            body.assigneeIds.map(traineeId => ({
+                courseId: course_id,
+                traineeId,
+                processId: course.processId,
+                createdBy: c.get("userId"),
+                updatedBy: c.get("userId"),
+                dueDate: body.dueDate,
+            })),
+        );
 
     return c.body(null, 201);
 };

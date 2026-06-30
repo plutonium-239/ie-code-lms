@@ -14,10 +14,7 @@ type AutoTagRequest = {
     extracted_text?: string | null;
 };
 
-type QuestionOption = {
-    option: string;
-    is_correct: boolean;
-};
+type QuestionOption = { option: string; is_correct: boolean };
 
 type GeneratedQuestion = {
     question_type: string;
@@ -37,9 +34,7 @@ type GenerateQuestionsRequest = {
     num_hard?: number;
 };
 
-type GenerateQuestionsResponse = {
-    questions: GeneratedQuestion[];
-};
+type GenerateQuestionsResponse = { questions: GeneratedQuestion[] };
 
 export async function autoTagContent(payload: AutoTagRequest): Promise<void> {
     const res = await fetch(`${AI_BASE}/auto-tag`, {
