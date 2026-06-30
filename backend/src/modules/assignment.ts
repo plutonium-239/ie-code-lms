@@ -7,7 +7,7 @@ import {
     submitAssignmentSpec,
     updateAssignmentSpec,
 } from "@lms/shared/spec/assignment.spec";
-import { and, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, eq, ilike, inArray, max } from "drizzle-orm";
 
 import { db } from "../db/client.ts";
 import { contents, questionOptions, questions } from "../db/schema/content_questions.ts";
@@ -239,7 +239,7 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
     const passed = percentageScore >= passingPercentage;
 
     const [maxAttemptRow] = await db
-        .select({ maxAttempt: sql<number>`max(${assignmentResponses.attempt})` })
+        .select({ maxAttempt: max(assignmentResponses.attempt) })
         .from(assignmentResponses)
         .where(eq(assignmentResponses.assignmentId, assignment_id));
     const nextAttempt = (maxAttemptRow?.maxAttempt ?? 0) + 1;
