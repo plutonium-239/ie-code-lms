@@ -118,12 +118,7 @@ export const getCourseByIdSpec = createRoute({
 
 // # Update Course
 
-const updateCourseReqSchema = CourseSchema.pick({
-    title: true,
-    description: true,
-    thumbnail: true,
-    status: true,
-})
+const updateCourseReqSchema = CourseSchema.pick({ title: true, description: true, thumbnail: true, status: true })
     .extend({ modules: z.array(createModuleReqSchema) })
     .partial();
 
@@ -174,7 +169,10 @@ export const assignCourseSpec = createRoute({
     },
     responses: {
         201: { description: "Users assigned to course successfully" },
-        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Course not found or user not in process" },
+        404: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Course not found or user not in process",
+        },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Assign users to a course",
@@ -185,10 +183,7 @@ export const assignCourseSpec = createRoute({
 export const checkCourseTitleSpec = createRoute({
     method: "get",
     path: "/check-title/{process_id}",
-    request: {
-        params: z.object({ process_id: z.uuid() }),
-        query: z.object({ query: z.string() }),
-    },
+    request: { params: z.object({ process_id: z.uuid() }), query: z.object({ query: z.string() }) },
     responses: {
         200: {
             content: { "application/json": { schema: z.object({ available: z.boolean() }) } },

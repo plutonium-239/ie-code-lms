@@ -17,7 +17,10 @@ export const TagSchema = z
 
 // # Create Tag
 
-const createTagReqSchema = TagSchema.pick({ name: true, processId: true, color: true, description: true }).partial({ color: true, description: true });
+const createTagReqSchema = TagSchema.pick({ name: true, processId: true, color: true, description: true }).partial({
+    color: true,
+    description: true,
+});
 
 export const createTagSpec = createRoute({
     method: "post",

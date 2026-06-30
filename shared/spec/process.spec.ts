@@ -162,7 +162,9 @@ export const getBatchesByProcessSpec = createRoute({
 // # Add Users to Batch
 
 const enrollmentSchema = z.object({ userId: z.uuid(), role: z.enum(userRoleValues) });
-const addUsersToBatchReqSchema = z.object({ enrollments: enrollmentSchema.array().min(1, "At least one enrollment is required") });
+const addUsersToBatchReqSchema = z.object({
+    enrollments: enrollmentSchema.array().min(1, "At least one enrollment is required"),
+});
 
 export const addUsersToProcessSpec = createRoute({
     method: "post",
@@ -180,7 +182,12 @@ export const addUsersToProcessSpec = createRoute({
 
 // # Enroll Users Directly into Process
 
-const directEnrollReqSchema = z.object({ enrollments: z.object({ userId: z.uuid(), role: z.enum(["Admin", "Trainer"]) }).array().min(1, "At least one enrollment is required") });
+const directEnrollReqSchema = z.object({
+    enrollments: z
+        .object({ userId: z.uuid(), role: z.enum(["Admin", "Trainer"]) })
+        .array()
+        .min(1, "At least one enrollment is required"),
+});
 
 export const directEnrollSpec = createRoute({
     method: "post",

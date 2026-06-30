@@ -55,7 +55,10 @@ export const createAssignmentSpec = createRoute({
             content: { "application/json": { schema: AssignmentSchema.array() } },
             description: "Assignments created successfully",
         },
-        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process, assignee, or referenced content/task not found" },
+        404: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Process, assignee, or referenced content/task not found",
+        },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Create a new assignment",
@@ -139,14 +142,7 @@ export const updateAssignmentSpec = createRoute({
 // # Submit Assignment
 
 const submitAssignmentReqSchema = z.object({
-    answers: z
-        .array(
-            z.object({
-                questionId: z.uuid(),
-                selectedOptionIds: z.array(z.uuid()),
-            }),
-        )
-        .min(1),
+    answers: z.array(z.object({ questionId: z.uuid(), selectedOptionIds: z.array(z.uuid()) })).min(1),
 });
 
 export const submitAssignmentSpec = createRoute({
@@ -182,7 +178,10 @@ export const assignTraineesSpec = createRoute({
     },
     responses: {
         201: { description: "Trainees assigned successfully" },
-        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found or trainee not in process" },
+        404: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Assignment not found or trainee not in process",
+        },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Assign trainees to an existing assignment",

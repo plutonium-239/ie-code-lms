@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
-import { ErrorSchema } from "./common";
 import { contentTypeValues, difficultyLevelValues, publishStatusValues, taggingStatusValues } from "../enums";
+import { ErrorSchema } from "./common";
 
 // Shared Content Schema
 export const ContentSchema = z
