@@ -126,8 +126,8 @@ Initiate a password reset flow by generating a cryptographically secure token an
 1. Validates the request body (email only).
 2. Looks up the user by email.
 3. If the user exists, generates a random UUID token, sets an expiry timestamp, and stores both on the user row.
-4. Send an email containing the raw token (or a frontend URL embedding it). This should be done asynchronously to not block the HTTP response.
-4. Returns `204 No Content` regardless of whether the email exists.
+4. Sends an email containing the raw token (or a frontend URL embedding it).
+5. Returns `204 No Content` regardless of whether the email exists.
 
 ### How it does it
 
@@ -143,7 +143,6 @@ Initiate a password reset flow by generating a cryptographically secure token an
 - If a row is found, update it:
   - `password_reset_token`: set to a newly generated UUID v4.
   - `password_reset_token_expiry`: set to a future timestamp (recommended: 1 hour from now, e.g., `NOW() + INTERVAL '1 hour'`).
-  - `updated_by`: set from the authenticated user context.
 - If no row is found, perform a no-op (do not leak absence).
 
 #### Data transformations
@@ -190,7 +189,6 @@ Complete the password reset flow by consuming a valid reset token and setting a 
   - `is_temp_password_updated`: set to `true` (the user has now explicitly set a password).
   - `password_reset_token`: set to `NULL`.
   - `password_reset_token_expiry`: set to `NULL`.
-  - `updated_by`: set from the authenticated user context.
 
 #### Data transformations
 - Password hashing: Same algorithm and parameters as `register`.

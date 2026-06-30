@@ -25,7 +25,6 @@ Create a new course within a process, optionally with modules and items.
 | `description`       | `string`         | No       | Course description.                       |
 | `processId`         | `UUID`           | Yes      | The process this course belongs to.       |
 | `thumbnail`         | `string`         | No       | Thumbnail image URL.                      |
-| `estimatedDuration` | `integer`        | No       | Estimated completion time in minutes.     |
 | `modules`           | `ModuleSchema[]` | No       | Array of modules, each containing items.  |
 
 `ModuleSchema` shape:
@@ -171,7 +170,6 @@ All fields are optional. Partial updates are supported.
 | `title`             | `string`                                               | No       | Course title.                                |
 | `description`       | `string`                                               | No       | Course description.                          |
 | `thumbnail`         | `string`                                               | No       | Thumbnail image URL.                         |
-| `estimatedDuration` | `integer`                                              | No       | Estimated completion time in minutes.        |
 | `status`            | `enum('Draft' / 'Published' / 'Archived' / 'Deleted')` | No       | Publication status.                          |
 | `modules`           | `ModuleSchema[]`                                       | No       | If provided, replaces all modules and items. |
 
@@ -254,9 +252,10 @@ Enroll one or more users into a course.
 ### How it does it
 
 #### Request body schema
-| Field         | Type     | Required | Notes                           |
-|:--------------|:---------|:---------|:--------------------------------|
-| `assigneeIds` | `UUID[]` | Yes      | At least one user ID to enroll. |
+| Field         | Type          | Required | Notes                           |
+|:--------------|:--------------|:---------|:--------------------------------|
+| `assigneeIds` | `UUID[]`      | Yes      | At least one user ID to enroll. |
+| `dueDate`     | `ISO datetime`| Yes      | Enrollment deadline.            |
 
 #### Database objects touched
 
@@ -282,19 +281,19 @@ Enroll one or more users into a course.
 
 #### Response contract
 - `201 Created` - Empty body. Users successfully enrolled.
-- `404 Not Found` - `{ message: "Course not found" }` if the course does not exist.
-- `422 Unprocessable Entity` - Zod validation failure or a user ID does not exist / is not in the process.
+- `404 Not Found` - `{ message: "Course not found" }` if the course does not exist, or `{ message: "User <id> is not enrolled in this process" }` if a user ID is not in the process.
+- `422 Unprocessable Entity` - Zod validation failure.
 
 ---
 
-## `GET /v1/course/check-title`
+## `GET /v1/course/check-title/{process_id}`
 
 ### Purpose
-Check whether a course title is available globally.
+Check whether a course title is available within a process.
 
 ### What the route does
-1. Validates the `query` query string.
-2. Queries `courses` for a row with matching `title`.
+1. Validates the `process_id` path parameter and `query` query string.
+2. Queries `courses` for a row with matching `process_id` and `title`.
 3. Returns whether the title is available.
 
 ### How it does it
@@ -302,14 +301,15 @@ Check whether a course title is available globally.
 #### Request body schema
 No request body.
 
-| Query   | Type             | Required | Notes                            |
-|:--------|:-----------------|:---------|:---------------------------------|
-| `query` | `string` (query) | Yes      | Title to check for availability. |
+| Param / Query | Type             | Required | Notes                            |
+|:--------------|:-----------------|:---------|:---------------------------------|
+| `process_id`  | `UUID` (path)    | Yes      | Process to check within.         |
+| `query`       | `string` (query) | Yes      | Title to check for availability. |
 
 #### Database objects touched
 
 **`courses` table**
-- Query by `title` = `query` (case-insensitive comparison recommended).
+- Query by `process_id` = `process_id` AND `title` = `query` (case-insensitive comparison recommended).
 
 #### Data transformations
 - None.

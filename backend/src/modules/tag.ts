@@ -16,6 +16,17 @@ import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const tagAPI = new SafeOpenAPIHono();
 
+// ── Helpers ─────────────────────────────────────────────
+
+function generateColorFromName(name: string): string {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const h = Math.abs(hash) % 360;
+    return `hsl(${h}, 65%, 50%)`;
+}
+
 // ── Create Tag ──────────────────────────────────────────
 
 const createTagHandler: SafeRouteHandler<typeof createTagSpec> = async c => {
@@ -34,9 +45,18 @@ const createTagHandler: SafeRouteHandler<typeof createTagSpec> = async c => {
         return c.json({ message: "Tag already exists in this process" }, 409);
     }
 
+    const color = body.color ?? generateColorFromName(body.name);
+
     const [tag] = await db
         .insert(tags)
-        .values({ ...body, createdBy: c.get("userId"), updatedBy: c.get("userId") })
+        .values({
+            name: body.name,
+            processId: body.processId,
+            color,
+            description: body.description,
+            createdBy: c.get("userId"),
+            updatedBy: c.get("userId"),
+        })
         .returning();
 
     return c.json(tag, 201);

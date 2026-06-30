@@ -8,8 +8,9 @@ import {
 import { and, eq, ilike } from "drizzle-orm";
 
 import { db } from "../db/client.ts";
-import { contents } from "../db/schema/content_questions.ts";
+import { contents, tags } from "../db/schema/content_questions.ts";
 import { processes } from "../db/schema/users_processes.ts";
+import { autoTagContentAsync } from "../utils/ai.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const contentAPI = new SafeOpenAPIHono();
@@ -26,6 +27,18 @@ const createContentHandler: SafeRouteHandler<typeof createContentSpec> = async c
         .insert(contents)
         .values({ ...body, createdBy: c.get("userId"), updatedBy: c.get("userId") })
         .returning();
+
+    if (content.s3Key) {
+        const processTags = await db.select({ name: tags.name }).from(tags).where(eq(tags.processId, body.processId));
+        autoTagContentAsync({
+            id: content.id,
+            title: content.title,
+            content_type: content.type,
+            s3_key: content.s3Key,
+            available_tags: processTags.map(t => t.name),
+            description: content.description,
+        });
+    }
 
     return c.json(content, 201);
 };

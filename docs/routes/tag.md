@@ -41,6 +41,7 @@ Create a new tag scoped to a process.
 
 #### Response contract
 - `201 Created` - Returns the full `TagSchema` object.
+- `404 Not Found` - `{ message: "Process not found" }` if the process does not exist.
 - `409 Conflict` - `{ message: "Tag already exists in this process" }` if the name-process combination already exists.
 - `422 Unprocessable Entity` - Zod validation failure.
 

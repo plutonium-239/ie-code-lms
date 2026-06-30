@@ -26,24 +26,26 @@ Create a new task within a process and optionally link it to existing questions.
 | `processId`         | `UUID`                        | Yes      | The process this task belongs to.          |
 | `description`       | `string`                      | No       | Task description.                          |
 | `dueDate`           | `ISO datetime`                | No       | Deadline for the task.                     |
-| `maxAttempts`       | `integer`                     | Yes      | Maximum allowed attempts. Defaults to `3`. |
+| `maxAttempts`       | `integer`                     | No       | Maximum allowed attempts. Defaults to `3`. |
 | `duration`          | `integer`                     | No       | Time limit in minutes.                     |
-| `scoreDescription`  | `string`                      | No       | Description of scoring criteria.           |
 | `passingPercentage` | `integer`                     | No       | Minimum percentage to pass (0–100).        |
-| `maxMarks`          | `integer`                     | No       | Maximum possible marks.                    |
-| `questions`         | `UUID[]`                      | No       | Question IDs to include in the task.       |
+| `questions`         | `UUID[]`                      | Yes      | Question IDs to include in the task. Must contain at least one UUID. |
 
 #### Database objects touched
 
 **`processes` table**
 - Query by `id` = `processId` to confirm the process exists.
 
+**`questions` table**
+- Aggregate the sum of all questions with ids from `questions`.
+
 **`tasks` table**
 - Insert a single row with:
-  - `title`, `type`, `process_id`, `description`, `due_date`, `max_attempts`, `duration`, `score_description`, `passing_percentage`, `max_marks` from request.
+  - `title`, `type`, `process_id`, `description`, `due_date`, `max_attempts`, `duration`, `passing_percentage` from request.
   - `status`: defaults to `"Draft"`.
   - `created_by`: from the authenticated user context.
   - `created_at`, `updated_at`: default `CURRENT_TIMESTAMP`.
+  - `maxMarks`: the sum of all questions's `max_marks`
 
 **`task_questions` join table**
 - For each UUID in `questions`:
@@ -68,7 +70,7 @@ Update an existing task and optionally replace its linked questions.
 ### What the route does
 1. Validates the `task_id` path parameter and request body.
 2. Finds the task by ID.
-3. If the `status` is not `Draft`, and the request body contains `type`/`questions`/`maxMarks`/`passingPercentage` then reject the request with a 422.
+3. If the `status` is not `Draft`, and the request body contains `type`/`questions`/`passingPercentage` then reject the request with a 422.
 4. Applies the provided fields as an update on `tasks`.
 5. If `questions` are provided, deletes all existing `task_questions` for this task and inserts the new set.
 6. Returns the updated task.
@@ -78,25 +80,30 @@ Update an existing task and optionally replace its linked questions.
 #### Request body schema
 All fields are optional. Partial updates are supported.
 
-| Field               | Type                                                   | Required | Notes                                       |
-|:--------------------|:-------------------------------------------------------|:---------|:--------------------------------------------|
-| `title`             | `string`                                               | No       | Task title.                                 |
-| `type`              | `enum('Quiz' / 'Simulation')`                          | No       | Task type.                                  |
-| `description`       | `string`                                               | No       | Task description.                           |
-| `dueDate`           | `ISO datetime`                                         | No       | Deadline.                                   |
-| `maxAttempts`       | `integer`                                              | No       | Maximum allowed attempts.                   |
-| `duration`          | `integer`                                              | No       | Time limit in minutes.                      |
-| `passingPercentage` | `integer`                                              | No       | Minimum percentage to pass.                 |
-| `maxMarks`          | `integer`                                              | No       | Maximum possible marks.                     |
-| `status`            | `enum('Draft' / 'Published' / 'Archived' / 'Deleted')` | No       | Publication status.                         |
-| `questions`         | `UUID[]`                                               | No       | If provided, replaces all linked questions. |
+| Field               | Type                                                   | Required | Notes                                                                       |
+|:--------------------|:-------------------------------------------------------|:---------|:----------------------------------------------------------------------------|
+| `title`             | `string`                                               | No       | Task title.                                                                 |
+| `type`              | `enum('Quiz' / 'Simulation')`                          | No       | Task type.                                                                  |
+| `description`       | `string`                                               | No       | Task description.                                                           |
+| `dueDate`           | `ISO datetime`                                         | No       | Deadline.                                                                   |
+| `maxAttempts`       | `integer`                                              | No       | Maximum allowed attempts.                                                   |
+| `duration`          | `integer`                                              | No       | Time limit in minutes.                                                      |
+| `passingPercentage` | `integer`                                              | No       | Minimum percentage to pass.                                                 |
+| `status`            | `enum('Draft' / 'Published' / 'Archived' / 'Deleted')` | No       | Publication status.                                                         |
+| `questions`         | `UUID[]`                                               | No       | If provided, replaces all linked questions. Must contain at least one UUID. |
 
 #### Database objects touched
+
+**`questions` table**
+- If `questions` is present in the request body:
+  - Aggregate the sum of all questions with ids from `questions`.
 
 **`tasks` table**
 - Query by `id` = `task_id`.
 - If found, update only the fields present in the request body.
 - `updated_by`: set from the authenticated user context.
+- If `questions` is present in the request body:
+  - `maxMarks`: the sum of all questions's `max_marks`
 
 **`task_questions` join table**
 - If `questions` is present in the request body:

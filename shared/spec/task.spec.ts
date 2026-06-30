@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
+import { publishStatusValues, taskTypeValues } from "../enums";
 import { ErrorSchema } from "./common";
 
 // Shared Task Schema
@@ -7,15 +8,16 @@ export const TaskSchema = z
     .object({
         id: z.uuid(),
         title: z.string(),
-        type: z.enum(["Quiz", "Simulation"]),
+        type: z.enum(taskTypeValues),
         processId: z.uuid(),
         description: z.string().optional(),
         dueDate: z.iso.datetime().optional(),
-        maxAttempts: z.number().int(),
+        maxAttempts: z.number().int().optional(),
         duration: z.number().int().optional(),
         passingPercentage: z.number().int().optional(),
         maxMarks: z.number().int().optional(),
-        status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
+        status: z.enum(publishStatusValues),
+        questions: z.array(z.uuid()),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
     })
@@ -32,8 +34,9 @@ const createTaskReqSchema = TaskSchema.pick({
     maxAttempts: true,
     duration: true,
     passingPercentage: true,
-    maxMarks: true,
-}).extend({ questions: z.array(z.uuid()) });
+})
+    .extend({ questions: z.array(z.uuid()).min(1) })
+    .partial({ maxAttempts: true, description: true, dueDate: true, duration: true, passingPercentage: true });
 
 export const createTaskSpec = createRoute({
     method: "post",
@@ -41,6 +44,7 @@ export const createTaskSpec = createRoute({
     request: { body: { content: { "application/json": { schema: createTaskReqSchema } } } },
     responses: {
         201: { content: { "application/json": { schema: TaskSchema } }, description: "Task created successfully" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Create a new task",
@@ -56,10 +60,9 @@ const updateTaskReqSchema = TaskSchema.pick({
     maxAttempts: true,
     duration: true,
     passingPercentage: true,
-    maxMarks: true,
     status: true,
 })
-    .extend({ questions: z.array(z.uuid()) })
+    .extend({ questions: z.array(z.uuid()).min(1) })
     .partial();
 
 export const updateTaskSpec = createRoute({
@@ -88,8 +91,8 @@ export const getTasksByProcessSpec = createRoute({
             .object({
                 page: z.coerce.number().int(),
                 limit: z.coerce.number().int(),
-                type: z.enum(["Quiz", "Simulation"]),
-                status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
+                type: z.enum(taskTypeValues),
+                status: z.enum(publishStatusValues),
             })
             .partial(),
     },

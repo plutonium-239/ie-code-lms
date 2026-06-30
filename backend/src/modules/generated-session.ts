@@ -6,11 +6,28 @@ import {
 import { eq } from "drizzle-orm";
 
 import { db } from "../db/client.ts";
-import { generatedQuestionSessions, questions } from "../db/schema/content_questions.ts";
+import { generatedQuestionSessions, questionOptions, questions } from "../db/schema/content_questions.ts";
 import { processes } from "../db/schema/users_processes.ts";
+import { generateQuestions } from "../utils/ai.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const generatedSessionAPI = new SafeOpenAPIHono();
+
+const DIFFICULTY_MAP: Record<string, "Beginner" | "Intermediate" | "Advanced"> = {
+    easy: "Beginner",
+    medium: "Intermediate",
+    hard: "Advanced",
+};
+
+function mapSession(row: typeof generatedQuestionSessions.$inferSelect) {
+    return {
+        ...row,
+        title: row.title ?? null,
+        tags: row.tags ?? [],
+        contentIds: row.contentIds ?? [],
+        questions: row.questions ?? [],
+    };
+}
 
 // ── Generate Session ────────────────────────────────────
 
@@ -37,16 +54,62 @@ const generateSessionHandler: SafeRouteHandler<typeof generateSessionSpec> = asy
         })
         .returning();
 
-    return c.json(
-        {
-            ...session,
-            title: session.title ?? null,
-            tags: session.tags ?? [],
-            contentIds: session.contentIds ?? [],
-            questions: session.questions ?? [],
-        },
-        201,
-    );
+    try {
+        const aiResponse = await generateQuestions({
+            process_id,
+            tags: body.tags,
+            content_ids: body.contentIds,
+            num_easy: body.numEasy,
+            num_medium: body.numMedium,
+            num_hard: body.numHard,
+        });
+
+        const createdQuestionIds: string[] = [];
+        for (const q of aiResponse.questions) {
+            const difficulty = DIFFICULTY_MAP[q.difficulty.toLowerCase()] ?? "Intermediate";
+            const questionType = q.question_type === "Subjective" ? "Subjective" : "Objective";
+
+            const [questionRow] = await db
+                .insert(questions)
+                .values({
+                    text: q.question,
+                    type: questionType,
+                    processId: process_id,
+                    difficulty,
+                    generatedSessionId: session.id,
+                    status: "Draft",
+                    createdBy: c.get("userId"),
+                    updatedBy: c.get("userId"),
+                })
+                .returning();
+
+            if (q.options && q.options.length > 0) {
+                await db
+                    .insert(questionOptions)
+                    .values(
+                        q.options.map((opt, i) => ({
+                            questionId: questionRow.id,
+                            text: opt.option,
+                            isCorrect: opt.is_correct,
+                            sortOrder: i,
+                        })),
+                    );
+            }
+
+            createdQuestionIds.push(questionRow.id);
+        }
+
+        const [updated] = await db
+            .update(generatedQuestionSessions)
+            .set({ questions: createdQuestionIds })
+            .where(eq(generatedQuestionSessions.id, session.id))
+            .returning();
+
+        return c.json(mapSession(updated), 201);
+    } catch (err) {
+        console.error("[AI] question generation failed:", err);
+        return c.json(mapSession(session), 201);
+    }
 };
 
 generatedSessionAPI.safeOpenapi(generateSessionSpec, generateSessionHandler);
@@ -64,16 +127,7 @@ const getAllSessionsHandler: SafeRouteHandler<typeof getAllSessionsSpec> = async
         .from(generatedQuestionSessions)
         .where(eq(generatedQuestionSessions.processId, process_id));
 
-    return c.json(
-        sessions.map(s => ({
-            ...s,
-            title: s.title ?? null,
-            tags: s.tags ?? [],
-            contentIds: s.contentIds ?? [],
-            questions: s.questions ?? [],
-        })),
-        200,
-    );
+    return c.json(sessions.map(mapSession), 200);
 };
 
 generatedSessionAPI.safeOpenapi(getAllSessionsSpec, getAllSessionsHandler);
@@ -96,16 +150,7 @@ const bulkChangeSessionStatusHandler: SafeRouteHandler<typeof bulkChangeSessionS
         .set({ status: newStatus, updatedBy: c.get("userId") })
         .where(eq(questions.generatedSessionId, session_id));
 
-    return c.json(
-        {
-            ...session,
-            title: session.title ?? null,
-            tags: session.tags ?? [],
-            contentIds: session.contentIds ?? [],
-            questions: session.questions ?? [],
-        },
-        200,
-    );
+    return c.json(mapSession(session), 200);
 };
 
 generatedSessionAPI.safeOpenapi(bulkChangeSessionStatusSpec, bulkChangeSessionStatusHandler);

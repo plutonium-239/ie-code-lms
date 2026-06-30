@@ -18,17 +18,17 @@ Create a new assignment linking a user to either a content item or a task within
 ### How it does it
 
 #### Request body schema
-| Field          | Type                       | Required | Notes                                                                    |
-|:---------------|:---------------------------|:---------|:-------------------------------------------------------------------------|
-| `assigneeIds`  | `UUID[]`                   | Yes      | List of users being assigned.                                            |
-| `processId`    | `UUID`                     | Yes      | The process context.                                                     |
-| `type`         | `enum('Content' / 'Task')` | Yes      | Determines which reference field is required.                            |
-| `taskId`       | `UUID`                     | No       | Required when `type` = `"Task"`. Must be null when `type` = `"Content"`. |
-| `contentId`    | `UUID`                     | No       | Required when `type` = `"Content"`. Must be null when `type` = `"Task"`. |
-| `title`        | `string`                   | No       | Optional assignment title.                                               |
-| `maxAttempts`  | `integer`                  | No       | Maximum allowed attempts.                                                |
-| `passingScore` | `integer`                  | No       | Minimum score to pass.                                                   |
-| `dueDate`      | `ISO datetime`             | No       | Assignment deadline.                                                     |
+| Field               | Type                       | Required | Notes                                                                    |
+|:--------------------|:---------------------------|:---------|:-------------------------------------------------------------------------|
+| `assigneeIds`       | `UUID[]`                   | Yes      | List of users being assigned.                                            |
+| `processId`         | `UUID`                     | Yes      | The process context.                                                     |
+| `type`              | `enum('Content' / 'Task')` | Yes      | Determines which reference field is required.                            |
+| `taskId`            | `UUID`                     | No       | Required when `type` = `"Task"`. Must be null when `type` = `"Content"`. |
+| `contentId`         | `UUID`                     | No       | Required when `type` = `"Content"`. Must be null when `type` = `"Task"`. |
+| `title`             | `string`                   | No       | Optional assignment title.                                               |
+| `maxAttempts`       | `integer`                  | No       | Maximum allowed attempts.                                                |
+| `passingPercentage` | `integer`                  | No       | Minimum score to pass.                                                   |
+| `dueDate`           | `ISO datetime`             | No       | Assignment deadline.                                                     |
 
 #### Database objects touched
 
@@ -55,7 +55,7 @@ Create a new assignment linking a user to either a content item or a task within
 - The `type` field determines which foreign key column is populated. Exactly one of `task_id` or `content_id` must be non-null, enforced by the `chk_assignment_reference` check constraint.
 
 #### Response contract
-- `201 Created` - Returns the full `AssignmentSchema` object.
+- `201 Created` - Returns `AssignmentSchema[]` (one per assignee).
 - `422 Unprocessable Entity` - Zod validation failure or the type-reference constraint is violated.
 
 ---
@@ -233,9 +233,9 @@ Submit answers for a task-type assignment and record the response.
 ### How it does it
 
 #### Request body schema
-| Field     | Type                                                                      | Required | Notes                                                                                                                           |
-|:----------|:--------------------------------------------------------------------------|:---------|:--------------------------------------------------------------------------------------------------------------------------------|
-| `answers` | `{ questionId: UUID, selectedOptionIds?: UUID[], textAnswer?: string }[]` | No       | Array of answers. For objective questions, `selectedOptionIds` is required. For subjective questions, `textAnswer` is required. |
+| Field     | Type                                                 | Required | Notes                                                                                                                                                     |
+|:----------|:-----------------------------------------------------|:---------|:----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `answers` | `{ questionId: UUID, selectedOptionIds: UUID[] }[]` | Yes      | Array of answers. `selectedOptionIds` are the UUIDs of the options the learner selected. Must contain at least one answer. |
 
 #### Database objects touched
 
@@ -268,7 +268,7 @@ Submit answers for a task-type assignment and record the response.
 
 #### Data transformations
 - For objective questions: each correct option earns proportional marks. Wrong options or missing answers earn zero.
-- For subjective questions: marks are recorded as zero pending manual review, or auto-graded if guidelines exist.
+- Subjective questions are not yet implemented — leave as is for now.
 - `percentage_score` is calculated from total marks achieved divided by `max_marks`.
 - `passed` is determined by comparing `percentage_score` to the task's `passing_percentage`.
 
@@ -321,5 +321,5 @@ Assign additional trainees to an existing assignment.
 
 #### Response contract
 - `201 Created` - Empty body. Trainees successfully assigned.
-- `404 Not Found` - `{ message: "Assignment not found" }` if the assignment does not exist.
-- `422 Unprocessable Entity` - Zod validation failure or a trainee ID does not exist / is not in the process.
+- `404 Not Found` - `{ message: "Assignment not found" }` if the assignment does not exist, or `{ message: "Trainee <id> is not enrolled in this process" }` if a trainee is not in the process.
+- `422 Unprocessable Entity` - Zod validation failure.

@@ -113,7 +113,7 @@ const getProcessesByUserHandler: SafeRouteHandler<typeof getProcessesByUserSpec>
     const userProcs = await db
         .select({ processId: userProcesses.processId })
         .from(userProcesses)
-        .where(eq(userProcesses.userId, user_id) && eq(userProcesses.isBlocked, false));
+        .where(and(eq(userProcesses.userId, user_id), eq(userProcesses.isBlocked, false)));
 
     if (userProcs.length === 0) return c.json([], 200);
 
@@ -139,7 +139,7 @@ const getProcessByIdHandler: SafeRouteHandler<typeof getProcessByIdSpec> = async
         const userProcess = await db
             .select()
             .from(userProcesses)
-            .where(eq(userProcesses.userId, userId) && eq(userProcesses.processId, process_id));
+            .where(and(eq(userProcesses.userId, userId), eq(userProcesses.processId, process_id)));
         if (userProcess.length > 0 && userProcess[0].isBlocked) return c.json({ message: "Process not found" }, 404);
     }
 

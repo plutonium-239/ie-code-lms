@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
+import { assignmentStatusValues, assignmentTypeValues } from "../enums";
 import { ErrorSchema } from "./common";
 
 // Shared Assignment Schema
@@ -7,15 +8,15 @@ export const AssignmentSchema = z
     .object({
         id: z.uuid(),
         processId: z.uuid(),
-        type: z.enum(["Content", "Task"]),
+        type: z.enum(assignmentTypeValues),
         taskId: z.uuid().optional(),
         contentId: z.uuid().optional(),
         assigneeId: z.uuid(),
         title: z.string().optional(),
-        status: z.enum(["Pending", "In Progress", "Completed", "Archived", "Deleted"]),
+        status: z.enum(assignmentStatusValues),
         maxAttempts: z.number().int().optional(),
-        passingScore: z.number().int().optional(),
-        dueDate: z.iso.datetime().optional(),
+        passingPercentage: z.number().int().optional(),
+        dueDate: z.iso.datetime(),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
     })
@@ -30,10 +31,11 @@ const createAssignmentReqSchema = AssignmentSchema.pick({
     contentId: true,
     title: true,
     maxAttempts: true,
-    passingScore: true,
+    passingPercentage: true,
     dueDate: true,
 })
-    .extend({ assigneeIds: z.uuid().array() })
+    .extend({ assigneeIds: z.uuid().array().min(1) })
+    .partial({ title: true, maxAttempts: true, passingPercentage: true })
     .refine(
         data =>
             (data.type === "Content" && data.contentId && !data.taskId) ||
@@ -50,9 +52,10 @@ export const createAssignmentSpec = createRoute({
     request: { body: { content: { "application/json": { schema: createAssignmentReqSchema } } } },
     responses: {
         201: {
-            content: { "application/json": { schema: AssignmentSchema } },
-            description: "Assignment created successfully",
+            content: { "application/json": { schema: AssignmentSchema.array() } },
+            description: "Assignments created successfully",
         },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process, assignee, or referenced content/task not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Create a new assignment",
@@ -66,7 +69,7 @@ export const getAssignmentsByUserSpec = createRoute({
     request: {
         params: z.object({ process_id: z.uuid(), user_id: z.uuid() }),
         query: z.object({
-            status: z.enum(["Pending", "In Progress", "Completed", "Archived", "Deleted"]).optional(),
+            status: z.enum(assignmentStatusValues).optional(),
             query: z.string().optional(),
             page: z.coerce.number().int().optional(),
             limit: z.coerce.number().int().optional(),
@@ -140,11 +143,10 @@ const submitAssignmentReqSchema = z.object({
         .array(
             z.object({
                 questionId: z.uuid(),
-                selectedOptionIds: z.array(z.uuid()).optional(),
-                textAnswer: z.string().optional(),
+                selectedOptionIds: z.array(z.uuid()),
             }),
         )
-        .optional(),
+        .min(1),
 });
 
 export const submitAssignmentSpec = createRoute({
@@ -180,7 +182,7 @@ export const assignTraineesSpec = createRoute({
     },
     responses: {
         201: { description: "Trainees assigned successfully" },
-        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found or trainee not in process" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Assign trainees to an existing assignment",

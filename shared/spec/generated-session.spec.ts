@@ -28,7 +28,7 @@ const generateSessionReqSchema = GeneratedSessionSchema.pick({
     numHard: true,
     tags: true,
     contentIds: true,
-});
+}).partial({ title: true, tags: true, contentIds: true });
 
 export const generateSessionSpec = createRoute({
     method: "post",

@@ -5,17 +5,17 @@ import { ErrorSchema } from "./common";
 
 export const ItemSchema = z.object({
     id: z.uuid(),
-    module_id: z.uuid(),
-    sort_order: z.int(),
+    moduleId: z.uuid(),
+    sortOrder: z.int(),
     type: z.enum(assignmentTypeValues),
-    content_id: z.uuid().optional(),
-    task_id: z.uuid().optional(),
+    contentId: z.uuid().optional(),
+    taskId: z.uuid().optional(),
 });
 
 export const ModuleSchema = z.object({
     id: z.uuid(),
-    course_id: z.uuid(),
-    sort_order: z.int(),
+    courseId: z.uuid(),
+    sortOrder: z.int(),
     title: z.string(),
     description: z.string().optional(),
     items: z.array(ItemSchema),
@@ -44,10 +44,9 @@ export const EnrollmentSchema = z
         courseId: z.uuid(),
         traineeId: z.uuid(),
         processId: z.uuid(),
-        assignedBy: z.uuid(),
+        createdBy: z.uuid(),
         status: z.enum(assignmentStatusValues),
-        startedAt: z.iso.datetime().optional(),
-        completedAt: z.iso.datetime().optional(),
+        dueDate: z.iso.datetime(),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
     })
@@ -55,14 +54,26 @@ export const EnrollmentSchema = z
 
 // # Create Course
 
+const createModuleReqSchema = z.object({
+    title: z.string(),
+    description: z.string().optional(),
+    sortOrder: z.int(),
+    items: z.array(
+        z.object({
+            sortOrder: z.int(),
+            type: z.enum(assignmentTypeValues),
+            contentId: z.uuid().optional(),
+            taskId: z.uuid().optional(),
+        }),
+    ),
+});
+
 const createCourseReqSchema = CourseSchema.pick({
     title: true,
     description: true,
     processId: true,
     thumbnail: true,
-    estimatedDuration: true,
-    modules: true,
-});
+}).extend({ modules: z.array(createModuleReqSchema).optional() });
 
 export const createCourseSpec = createRoute({
     method: "post",
@@ -70,6 +81,7 @@ export const createCourseSpec = createRoute({
     request: { body: { content: { "application/json": { schema: createCourseReqSchema } } } },
     responses: {
         201: { content: { "application/json": { schema: CourseSchema } }, description: "Course created successfully" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Create a new course",
@@ -110,10 +122,10 @@ const updateCourseReqSchema = CourseSchema.pick({
     title: true,
     description: true,
     thumbnail: true,
-    estimatedDuration: true,
     status: true,
-    modules: true,
-}).partial();
+})
+    .extend({ modules: z.array(createModuleReqSchema) })
+    .partial();
 
 export const updateCourseSpec = createRoute({
     method: "patch",
@@ -150,6 +162,7 @@ export const getAssigneeListSpec = createRoute({
 
 const assignCourseReqSchema = z.object({
     assigneeIds: z.array(z.uuid()).min(1, "At least one assignee ID is required"),
+    dueDate: z.iso.datetime(),
 });
 
 export const assignCourseSpec = createRoute({
@@ -161,7 +174,7 @@ export const assignCourseSpec = createRoute({
     },
     responses: {
         201: { description: "Users assigned to course successfully" },
-        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Course not found" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Course not found or user not in process" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Assign users to a course",
@@ -171,8 +184,11 @@ export const assignCourseSpec = createRoute({
 
 export const checkCourseTitleSpec = createRoute({
     method: "get",
-    path: "/check-title",
-    request: { query: z.object({ query: z.string() }) },
+    path: "/check-title/{process_id}",
+    request: {
+        params: z.object({ process_id: z.uuid() }),
+        query: z.object({ query: z.string() }),
+    },
     responses: {
         200: {
             content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
