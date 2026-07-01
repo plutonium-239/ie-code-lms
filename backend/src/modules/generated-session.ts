@@ -80,6 +80,7 @@ const generateSessionHandler: SafeRouteHandler<typeof generateSessionSpec> = asy
                     status: "Draft",
                     createdBy: c.get("userId"),
                     updatedBy: c.get("userId"),
+                    correctAnswerNote: q.correct_answer_note,
                 })
                 .returning();
 

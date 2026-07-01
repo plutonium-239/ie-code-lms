@@ -23,6 +23,7 @@ type GeneratedQuestion = {
     difficulty: string;
     tags?: string[];
     content_reference?: string[];
+    correct_answer_note: string;
 };
 
 type GenerateQuestionsRequest = {
