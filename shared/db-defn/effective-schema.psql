@@ -24,7 +24,7 @@ CREATE TYPE tag_status_enum AS ENUM ('Published', 'Deleted');
 CREATE TYPE tagging_status_enum AS ENUM ('Untagged', 'Waiting for Approval', 'Approved');
 CREATE TYPE content_tag_status_enum AS ENUM ('Pending', 'Selected', 'Rejected');
 CREATE TYPE question_type_enum AS ENUM ('Objective', 'Subjective');
-CREATE TYPE task_type_enum AS ENUM ('Quiz', 'Simulation');
+CREATE TYPE task_type_enum AS ENUM ('Quiz', 'Simulation', 'Randomized Quiz');
 CREATE TYPE priority_enum AS ENUM ('Low', 'Medium', 'High');
 CREATE TYPE assignment_type_enum AS ENUM ('Content', 'Task');
 CREATE TYPE assignment_status_enum AS ENUM ('Pending', 'In Progress', 'Completed', 'Failed', 'Archived');
@@ -229,6 +229,9 @@ CREATE TABLE tasks (
     duration INT,
     passing_percentage INTEGER, -- out of 100. disallowed decimals.
     max_marks INTEGER,
+    num_easy INTEGER,
+    num_medium INTEGER,
+    num_hard INTEGER,
     status publish_status_enum DEFAULT 'Draft' NOT NULL,
 
     created_by UUID NOT NULL REFERENCES users(id),
@@ -322,6 +325,7 @@ CREATE TABLE enrollment_item_progress (
     attempt INT DEFAULT 0 NOT NULL,
     qualified BOOLEAN DEFAULT false,
     submitted_answers JSONB, -- Best stored as JSONB to preserve exact state/snapshot
+    rand_questions UUID[], -- Selected questions for randomized quiz attempts
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     UNIQUE(enrollment_id, item_id)
 );
@@ -373,6 +377,7 @@ CREATE TABLE assignment_responses (
     
     attempt INT DEFAULT 1 NOT NULL,
     response JSONB, -- Complex payload (Subjective/Objective mixed)
+    rand_questions UUID[], -- Selected questions for randomized quiz attempts
     marks INTEGER NOT NULL,
     percentage_score NUMERIC(4,2),
     passed BOOLEAN NOT NULL,

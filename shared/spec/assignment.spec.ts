@@ -117,26 +117,24 @@ export const getAssignmentByIdSpec = createRoute({
     description: "Get a specific assignment by ID",
 });
 
-// # Update Assignment
+// # Start Assignment
 
-const updateAssignmentReqSchema = z.object({ action: z.enum(["start", "complete"]) });
-
-export const updateAssignmentSpec = createRoute({
+export const startAssignmentSpec = createRoute({
     method: "patch",
-    path: "/update/{assignment_id}",
-    request: {
-        params: z.object({ assignment_id: z.uuid() }),
-        body: { content: { "application/json": { schema: updateAssignmentReqSchema } } },
-    },
+    path: "/start/{assignment_id}",
+    request: { params: z.object({ assignment_id: z.uuid() }) },
     responses: {
         200: {
             content: { "application/json": { schema: AssignmentSchema } },
-            description: "Assignment updated successfully",
+            description: "Assignment started successfully",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
-        422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+        422: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Assignment is already in progress",
+        },
     },
-    description: "Start or complete an assignment",
+    description: "Start an assignment attempt",
 });
 
 // # Submit Assignment

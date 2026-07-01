@@ -5,7 +5,7 @@ import {
     getTasksByProcessSpec,
     updateTaskSpec,
 } from "@lms/shared/spec/task.spec";
-import { and, eq, inArray, sum } from "drizzle-orm";
+import { and, count, eq, inArray, sum } from "drizzle-orm";
 
 import { db } from "../db/client.ts";
 import { questions } from "../db/schema/content_questions.ts";
@@ -55,6 +55,9 @@ function mapTask(row: typeof tasks.$inferSelect, questionIds: string[]) {
         duration: row.duration ?? undefined,
         passingPercentage: row.passingPercentage ?? undefined,
         maxMarks: row.maxMarks ?? undefined,
+        numEasy: row.numEasy ?? undefined,
+        numMedium: row.numMedium ?? undefined,
+        numHard: row.numHard ?? undefined,
         status: row.status,
         questions: questionIds,
         createdAt: row.createdAt,
@@ -85,6 +88,34 @@ const createTaskHandler: SafeRouteHandler<typeof createTaskSpec> = async c => {
         .where(inArray(questions.id, body.questions));
     const maxMarks = maxMarksRow?.total ? Number(maxMarksRow.total) : null;
 
+    if (body.type === "Randomized Quiz") {
+        const numEasy = body.numEasy ?? 0;
+        const numMedium = body.numMedium ?? 0;
+        const numHard = body.numHard ?? 0;
+        const maxAttempts = body.maxAttempts ?? 3;
+
+        if (numEasy + numMedium + numHard === 0) {
+            return c.json({ message: "Randomized quizzes require at least one of numEasy, numMedium, or numHard" }, 422);
+        }
+
+        const difficultyCounts = await db
+            .select({ difficulty: questions.difficulty, count: count() })
+            .from(questions)
+            .where(and(eq(questions.processId, body.processId), inArray(questions.id, body.questions)))
+            .groupBy(questions.difficulty);
+
+        const counts = new Map(difficultyCounts.map(r => [r.difficulty, r.count]));
+        if ((counts.get("Beginner") ?? 0) < numEasy * maxAttempts) {
+            return c.json({ message: `Not enough easy questions. Need ${numEasy * maxAttempts}, have ${counts.get("Beginner") ?? 0}` }, 422);
+        }
+        if ((counts.get("Intermediate") ?? 0) < numMedium * maxAttempts) {
+            return c.json({ message: `Not enough medium questions. Need ${numMedium * maxAttempts}, have ${counts.get("Intermediate") ?? 0}` }, 422);
+        }
+        if ((counts.get("Advanced") ?? 0) < numHard * maxAttempts) {
+            return c.json({ message: `Not enough hard questions. Need ${numHard * maxAttempts}, have ${counts.get("Advanced") ?? 0}` }, 422);
+        }
+    }
+
     const [task] = await db
         .insert(tasks)
         .values({
@@ -96,7 +127,10 @@ const createTaskHandler: SafeRouteHandler<typeof createTaskSpec> = async c => {
             maxAttempts: body.maxAttempts,
             duration: body.duration,
             passingPercentage: body.passingPercentage,
-            maxMarks,
+            maxMarks: body.type === "Randomized Quiz" ? null : maxMarks,
+            numEasy: body.numEasy,
+            numMedium: body.numMedium,
+            numHard: body.numHard,
             createdBy: c.get("userId"),
             updatedBy: c.get("userId"),
         })
@@ -147,6 +181,38 @@ const updateTaskHandler: SafeRouteHandler<typeof updateTaskSpec> = async c => {
             .from(questions)
             .where(inArray(questions.id, body.questions));
         computedMaxMarks = maxMarksRow?.total ? Number(maxMarksRow.total) : null;
+    }
+
+    const effectiveType = body.type ?? existing.type;
+    if (effectiveType === "Randomized Quiz") {
+        const numEasy = body.numEasy ?? existing.numEasy ?? 0;
+        const numMedium = body.numMedium ?? existing.numMedium ?? 0;
+        const numHard = body.numHard ?? existing.numHard ?? 0;
+        const maxAttempts = body.maxAttempts ?? existing.maxAttempts ?? 3;
+
+        if (numEasy + numMedium + numHard === 0) {
+            return c.json({ message: "Randomized quizzes require at least one of numEasy, numMedium, or numHard" }, 422);
+        }
+
+        const questionIds = body.questions ?? (await getTaskQuestionIds(task_id));
+        const difficultyCounts = await db
+            .select({ difficulty: questions.difficulty, count: count() })
+            .from(questions)
+            .where(and(eq(questions.processId, existing.processId), inArray(questions.id, questionIds)))
+            .groupBy(questions.difficulty);
+
+        const counts = new Map(difficultyCounts.map(r => [r.difficulty, r.count]));
+        if ((counts.get("Beginner") ?? 0) < numEasy * maxAttempts) {
+            return c.json({ message: `Not enough easy questions. Need ${numEasy * maxAttempts}, have ${counts.get("Beginner") ?? 0}` }, 422);
+        }
+        if ((counts.get("Intermediate") ?? 0) < numMedium * maxAttempts) {
+            return c.json({ message: `Not enough medium questions. Need ${numMedium * maxAttempts}, have ${counts.get("Intermediate") ?? 0}` }, 422);
+        }
+        if ((counts.get("Advanced") ?? 0) < numHard * maxAttempts) {
+            return c.json({ message: `Not enough hard questions. Need ${numHard * maxAttempts}, have ${counts.get("Advanced") ?? 0}` }, 422);
+        }
+
+        computedMaxMarks = null;
     }
 
     const { questions: _questions, ...taskFields } = body;

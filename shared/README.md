@@ -9,7 +9,7 @@ This incldues:
 - tbd
 
 ## db-defn
-The initial schema that the db was made with is `schema-29-05-26.psql`.
+The initial schema that the db was made with is `schema-2026-05-29.psql`.
 To track changes, we will be making `migration-<date>_<n>.psql` files which NEED to be a single transaction:
 ```sql
 BEGIN

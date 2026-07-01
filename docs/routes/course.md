@@ -390,3 +390,158 @@ No request body.
 #### Response contract
 - `200 OK` - Returns the full `EnrollmentSchema` object.
 - `404 Not Found` - `{ message: "Enrollment not found" }` if no enrollment matches `enrollment_id`.
+
+---
+
+## `GET /v1/course/progress/{enrollment_id}`
+
+### Purpose
+Retrieve the full progress tree for an enrollment - all modules and items with their current progress states.
+
+### What the route does
+1. Validates the `enrollment_id` path parameter.
+2. Verifies the enrollment exists.
+3. Loads the course structure (modules + items) ordered by `sort_order`.
+4. Joins with `enrollment_item_progress` for each item.
+5. Computes the locked/unlocked state for each item (sequential unlocking - an item is unlocked only when the previous item in the same module is `Completed`, and the previous module's last item is `Completed`).
+6. Returns the full progress tree.
+
+### How it does it
+
+#### Request body schema
+No request body.
+
+| Param           | Type          | Required | Notes                           |
+|:----------------|:--------------|:---------|:--------------------------------|
+| `enrollment_id` | `UUID` (path) | Yes      | Enrollment to get progress for. |
+
+#### Database objects touched
+
+**`course_enrollments` table**
+- Query by `id` = `enrollment_id` to confirm the enrollment exists and get `course_id`.
+
+**`course_modules` table**
+- Query by `course_id`, ordered by `sort_order`.
+
+**`course_items` table**
+- Query by `module_id` IN (the retrieved module IDs), ordered by `sort_order`.
+
+**`enrollment_item_progress` table**
+- Query by `enrollment_id` = `enrollment_id` to get all existing progress rows.
+
+#### Data transformations
+- Items without a progress row are `Locked` by default.
+- The first item in the first module is `Pending` (unlocked) if no progress exists yet.
+- An item is `Pending` (unlocked) only when the previous item (by `sort_order`, across module boundaries) is `Completed`.
+- Items with existing progress rows use their stored `status`.
+
+#### Response contract
+- `200 OK` - Returns `{ enrollment: EnrollmentSchema, modules: [{ ...ModuleSchema, items: [{ ...ItemSchema, progress: EnrollmentItemProgressSchema | null }] }] }`.
+- `404 Not Found` - `{ message: "Enrollment not found" }` if the enrollment does not exist.
+
+---
+
+## `PATCH /v1/course/progress/{enrollment_id}/start/{item_id}`
+
+### Purpose
+Start a course item attempt. Transitions the item to `"In Progress"` and creates a progress record.
+
+### What the route does
+1. Validates the `enrollment_id` and `item_id` path parameters.
+2. Verifies the enrollment exists.
+3. Verifies the item exists and belongs to the enrollment's course.
+4. Verifies the item is unlocked (the previous item is `Completed`, or it is the first item).
+5. Upserts the `enrollment_item_progress` row: sets status to `"In Progress"`, increments attempt.
+6. Unlocks the next item (sets its status from `Locked` to `Pending` if it has no progress row, or creates a progress row with `Pending`).
+7. Returns the updated item progress.
+
+### How it does it
+
+#### Request body schema
+No request body.
+
+#### Database objects touched
+
+**`course_enrollments` table**
+- Query by `id` = `enrollment_id` to confirm enrollment and get `course_id`.
+
+**`course_items` table**
+- Query by `id` = `item_id` to confirm the item exists and belongs to the course.
+
+**`course_modules` table + `course_items` table**
+- Determine the previous and next items by `sort_order` across module boundaries to check unlock state and unlock the next item.
+
+**`enrollment_item_progress` table**
+- Upsert the row for `(enrollment_id, item_id)`:
+  - If no row exists: insert with `status = "In Progress"`, `attempt = 1`.
+  - If a row exists (re-attempt): update `status = "In Progress"`, `attempt = attempt + 1`.
+- For `Randomized Quiz` task items: randomly select `num_easy`/`num_medium`/`num_hard` questions from the task's pool (split by difficulty) and store in `rand_questions`.
+- For the next item: if no progress row exists, insert with `status = "Pending"`.
+
+#### Data transformations
+- The attempt counter increments per start, enabling re-attempts.
+- Unlocking is sequential: only the immediately next item is unlocked.
+- For `Randomized Quiz` items, questions are randomly selected at start time and stored in `rand_questions` on the progress row.
+
+#### Response contract
+- `200 OK` - Returns the updated `EnrollmentItemProgressSchema` object.
+- `404 Not Found` - `{ message: "Enrollment or item not found" }` if either does not exist.
+- `422 Unprocessable Entity` - If the item is `Locked` (previous item not completed) or already `In Progress`.
+
+---
+
+## `PATCH /v1/course/progress/{enrollment_id}/submit/{item_id}`
+
+### Purpose
+Submit answers for a task-type (quiz) course item, or mark a content-type item as completed.
+
+### What the route does
+1. Validates the `enrollment_id` and `item_id` path parameters and request body.
+2. Verifies the enrollment exists.
+3. Verifies the item exists and belongs to the enrollment's course.
+4. Verifies the item's progress status is `"In Progress"`.
+5. For task-type items: determines the question set (uses `rand_questions` from the progress row for randomized quizzes, otherwise uses the task's `task_questions`). Scores the submitted answers using the quiz scoring flow.
+6. For content-type items: marks the item as `"Completed"` (no answers needed).
+7. Updates the `enrollment_item_progress` row with results.
+8. Returns the updated item progress.
+
+### How it does it
+
+#### Request body schema
+For content-type items, no body is required (or an empty body).
+
+| Field     | Type                                                | Required | Notes                                                                                                                                |
+|:----------|:----------------------------------------------------|:---------|:-------------------------------------------------------------------------------------------------------------------------------------|
+| `answers` | `{ questionId: UUID, selectedOptionIds: UUID[] }[]` | No       | Required for task-type items. `selectedOptionIds` are the UUIDs of the options the learner selected. Ignored for content-type items. |
+
+#### Database objects touched
+
+**`course_enrollments` table**
+- Query by `id` = `enrollment_id` to confirm enrollment and get `course_id`.
+
+**`course_items` table**
+- Query by `id` = `item_id` to confirm the item and determine its `type`.
+
+**`enrollment_item_progress` table**
+- Query for the progress row by `(enrollment_id, item_id)`.
+- Update with:
+  - `status`: `"Completed"` if passed or content-type, `"Failed"` if task-type and not passed.
+  - `submitted_answers`: JSON containing the submitted answers (for task-type).
+  - `marks`: calculated score (for task-type), `null` for content-type.
+  - `percentage_score`: `(marks / max_marks) * 100` (for task-type), `null` for content-type.
+  - `qualified`: `true` if passed or content-type, `false` if failed.
+
+**`tasks` table**
+- If task-type, query by `id` = item's `task_id` to get task metadata (passing percentage, max marks).
+
+**`task_questions` + `question_options` tables**
+- If task-type, query to get all questions and their correct options for scoring.
+
+#### Data transformations
+- Scoring follows the `docs/flows/quiz-scoring.md` flow for objective quiz questions.
+- Content-type items are marked completed with no scoring.
+
+#### Response contract
+- `200 OK` - Returns the updated `EnrollmentItemProgressSchema` object.
+- `404 Not Found` - `{ message: "Enrollment or item not found" }` if either does not exist.
+- `422 Unprocessable Entity` - If the item is not in `"In Progress"` status, or task-type answers are missing/invalid.

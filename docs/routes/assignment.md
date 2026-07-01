@@ -211,9 +211,11 @@ No request body.
   - `completed`: `false`.
   - `seen`: `true`.
   - `marks`: `0` (placeholder, scored on submit).
+  - `rand_questions`: for `Randomized Quiz` tasks, an array of question UUIDs randomly selected from the task's question pool, split by difficulty (`num_easy` easy, `num_medium` medium, `num_hard` hard). Selection is uniform within each difficulty bucket.
 
 #### Data transformations
 - The attempt counter increments per start, enabling re-attempts after a previous submission.
+- For `Randomized Quiz` tasks, questions are randomly selected from the task's `task_questions` pool at start time and stored in `rand_questions` on the response row. This ensures the same question set is used for scoring on submit.
 
 #### Response contract
 - `200 OK` - Returns the full updated `AssignmentSchema` object.
@@ -232,11 +234,13 @@ Submit answers for a task-type assignment and record the response.
 2. Finds the assignment by ID.
 3. Verifies the assignment is of type `"Task"` and is in `"In Progress"` status.
 4. Finds the latest (incomplete) `assignment_responses` row for this assignment.
-5. Validates the submitted answers against the task's questions.
-6. Scores the answers.
-7. Updates the `assignment_responses` row with marks, percentage, passed, and submitted answers.
-8. Updates the assignment status to `"Completed"`.
-9. Returns the updated assignment.
+5. Determines the question set: if the response has `rand_questions` (randomized quiz), uses that; otherwise uses the task's `task_questions`.
+6. Validates the submitted answers against the determined question set.
+7. Scores the answers.
+8. For randomized quizzes, `max_marks` is computed from the sum of the selected questions' `max_marks` (since it varies per attempt).
+9. Updates the `assignment_responses` row with marks, percentage, passed, and submitted answers.
+10. Updates the assignment status to `"Completed"`.
+11. Returns the updated assignment.
 
 ### How it does it
 

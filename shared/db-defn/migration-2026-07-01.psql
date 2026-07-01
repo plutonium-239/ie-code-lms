@@ -1,0 +1,20 @@
+BEGIN;
+
+-- Add 'Randomized Quiz' to task_type_enum
+ALTER TYPE task_type_enum ADD VALUE 'Randomized Quiz';
+
+-- Add randomized quiz criteria to tasks
+ALTER TABLE tasks
+	ADD COLUMN num_easy INTEGER,
+	ADD COLUMN num_medium INTEGER,
+	ADD COLUMN num_hard INTEGER;
+
+-- Add rand_questions to assignment_responses (populated on /start for randomized quizzes)
+ALTER TABLE assignment_responses
+	ADD COLUMN rand_questions UUID[];
+
+-- Add rand_questions to enrollment_item_progress (populated on /start for randomized quizzes)
+ALTER TABLE enrollment_item_progress
+	ADD COLUMN rand_questions UUID[];
+
+COMMIT;

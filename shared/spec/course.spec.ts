@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
-import { assignmentStatusValues, assignmentTypeValues, publishStatusValues } from "../enums";
+import { assignmentStatusValues, assignmentTypeValues, progressStatusValues, publishStatusValues } from "../enums";
 import { ErrorSchema } from "./common";
 
 export const ItemSchema = z.object({
@@ -217,4 +217,94 @@ export const getEnrollmentByIdSpec = createRoute({
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment not found" },
     },
     description: "Get a specific enrollment by ID",
+});
+
+// # Enrollment Item Progress Schema
+
+export const EnrollmentItemProgressSchema = z
+    .object({
+        id: z.uuid(),
+        enrollmentId: z.uuid(),
+        moduleId: z.uuid(),
+        itemId: z.uuid(),
+        type: z.enum(assignmentTypeValues),
+        status: z.enum(progressStatusValues),
+        marks: z.number().int().optional(),
+        percentageScore: z.number().optional(),
+        attempt: z.int(),
+        qualified: z.boolean(),
+        createdAt: z.iso.datetime(),
+    })
+    .openapi("enrollmentItemProgress");
+
+// # Get Enrollment Progress
+
+const enrollmentProgressItemSchema = ItemSchema.extend({ progress: EnrollmentItemProgressSchema.nullable() });
+
+const enrollmentProgressModuleSchema = ModuleSchema.extend({ items: z.array(enrollmentProgressItemSchema) });
+
+const enrollmentProgressResponseSchema = z.object({
+    enrollment: EnrollmentSchema,
+    modules: z.array(enrollmentProgressModuleSchema),
+});
+
+export const getEnrollmentProgressSpec = createRoute({
+    method: "get",
+    path: "/progress/{enrollment_id}",
+    request: { params: z.object({ enrollment_id: z.uuid() }) },
+    responses: {
+        200: {
+            content: { "application/json": { schema: enrollmentProgressResponseSchema } },
+            description: "Full progress tree for the enrollment",
+        },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment not found" },
+    },
+    description: "Get the full progress tree for an enrollment",
+});
+
+// # Start Course Item
+
+export const startCourseItemSpec = createRoute({
+    method: "patch",
+    path: "/progress/{enrollment_id}/start/{item_id}",
+    request: { params: z.object({ enrollment_id: z.uuid(), item_id: z.uuid() }) },
+    responses: {
+        200: {
+            content: { "application/json": { schema: EnrollmentItemProgressSchema } },
+            description: "Item started successfully",
+        },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment or item not found" },
+        422: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Item is locked or already in progress",
+        },
+    },
+    description: "Start a course item attempt",
+});
+
+// # Submit Course Item
+
+const submitCourseItemReqSchema = z.object({
+    answers: z.array(z.object({ questionId: z.uuid(), selectedOptionIds: z.array(z.uuid()) })).optional(),
+});
+
+export const submitCourseItemSpec = createRoute({
+    method: "patch",
+    path: "/progress/{enrollment_id}/submit/{item_id}",
+    request: {
+        params: z.object({ enrollment_id: z.uuid(), item_id: z.uuid() }),
+        body: { content: { "application/json": { schema: submitCourseItemReqSchema } } },
+    },
+    responses: {
+        200: {
+            content: { "application/json": { schema: EnrollmentItemProgressSchema } },
+            description: "Item submitted successfully",
+        },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment or item not found" },
+        422: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Item is not in progress or answers are invalid",
+        },
+    },
+    description: "Submit answers for a course item or mark content as completed",
 });

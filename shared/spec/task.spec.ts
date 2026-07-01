@@ -16,6 +16,9 @@ export const TaskSchema = z
         duration: z.number().int().optional(),
         passingPercentage: z.number().int().optional(),
         maxMarks: z.number().int().optional(),
+        numEasy: z.number().int().optional(),
+        numMedium: z.number().int().optional(),
+        numHard: z.number().int().optional(),
         status: z.enum(publishStatusValues),
         questions: z.array(z.uuid()),
         createdAt: z.iso.datetime(),
@@ -34,9 +37,12 @@ const createTaskReqSchema = TaskSchema.pick({
     maxAttempts: true,
     duration: true,
     passingPercentage: true,
+    numEasy: true,
+    numMedium: true,
+    numHard: true,
 })
     .extend({ questions: z.array(z.uuid()).min(1) })
-    .partial({ maxAttempts: true, description: true, dueDate: true, duration: true, passingPercentage: true });
+    .partial({ maxAttempts: true, description: true, dueDate: true, duration: true, passingPercentage: true, numEasy: true, numMedium: true, numHard: true });
 
 export const createTaskSpec = createRoute({
     method: "post",
@@ -60,6 +66,9 @@ const updateTaskReqSchema = TaskSchema.pick({
     maxAttempts: true,
     duration: true,
     passingPercentage: true,
+    numEasy: true,
+    numMedium: true,
+    numHard: true,
     status: true,
 })
     .extend({ questions: z.array(z.uuid()).min(1) })

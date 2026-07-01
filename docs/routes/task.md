@@ -19,17 +19,20 @@ Create a new task within a process and optionally link it to existing questions.
 ### How it does it
 
 #### Request body schema
-| Field               | Type                          | Required | Notes                                      |
-|:--------------------|:------------------------------|:---------|:-------------------------------------------|
-| `title`             | `string`                      | Yes      | Task title. Must be unique per process.    |
-| `type`              | `enum('Quiz' / 'Simulation')` | Yes      | Task type.                                 |
-| `processId`         | `UUID`                        | Yes      | The process this task belongs to.          |
-| `description`       | `string`                      | No       | Task description.                          |
-| `dueDate`           | `ISO datetime`                | No       | Deadline for the task.                     |
-| `maxAttempts`       | `integer`                     | No       | Maximum allowed attempts. Defaults to `3`. |
-| `duration`          | `integer`                     | No       | Time limit in minutes.                     |
-| `passingPercentage` | `integer`                     | No       | Minimum percentage to pass (0–100).        |
-| `questions`         | `UUID[]`                      | Yes      | Question IDs to include in the task. Must contain at least one UUID. |
+| Field               | Type                                              | Required | Notes                                                                                              |
+|:--------------------|:--------------------------------------------------|:---------|:---------------------------------------------------------------------------------------------------|
+| `title`             | `string`                                          | Yes      | Task title. Must be unique per process.                                                            |
+| `type`              | `enum('Quiz' / 'Simulation' / 'Randomized Quiz')` | Yes      | Task type.                                                                                         |
+| `processId`         | `UUID`                                            | Yes      | The process this task belongs to.                                                                  |
+| `description`       | `string`                                          | No       | Task description.                                                                                  |
+| `dueDate`           | `ISO datetime`                                    | No       | Deadline for the task.                                                                             |
+| `maxAttempts`       | `integer`                                         | No       | Maximum allowed attempts. Defaults to `3`.                                                         |
+| `duration`          | `integer`                                         | No       | Time limit in minutes.                                                                             |
+| `passingPercentage` | `integer`                                         | No       | Minimum percentage to pass (0–100).                                                                |
+| `numEasy`           | `integer`                                         | No       | Number of easy questions per attempt. Required for `Randomized Quiz`.                              |
+| `numMedium`         | `integer`                                         | No       | Number of medium questions per attempt. Required for `Randomized Quiz`.                            |
+| `numHard`           | `integer`                                         | No       | Number of hard questions per attempt. Required for `Randomized Quiz`.                              |
+| `questions`         | `UUID[]`                                          | Yes      | Question IDs to include in the task (pool for randomized quizzes). Must contain at least one UUID. |
 
 #### Database objects touched
 
@@ -55,6 +58,8 @@ Create a new task within a process and optionally link it to existing questions.
 #### Data transformations
 - `title` uniqueness is enforced per process by the `tasks_process_id_title_key` unique constraint.
 - `sort_order` in `task_questions` is derived from the array index of each question ID.
+- `maxMarks` is computed from the sum of linked questions' `max_marks`. For `Randomized Quiz` tasks, `maxMarks` is `null` (it varies per attempt).
+- For `Randomized Quiz` tasks, the handler validates that the question pool contains at least `numEasy * maxAttempts` easy questions, `numMedium * maxAttempts` medium questions, and `numHard * maxAttempts` hard questions. Returns 422 if the pool is insufficient.
 
 #### Response contract
 - `201 Created` - Returns the full `TaskSchema` object.
