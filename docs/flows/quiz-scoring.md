@@ -41,8 +41,8 @@ The response is expected to be in `sort_order` (matching the order of questions 
 Maintain a variable `marks`.
 Iterate over all questions and perform this:
 1. Check if `question_id` == `question.id` (to confirm sort ordering)
-2. Collect the set of `option.id` values where `option.isCorrect == true` — call this `correct_ids`.
-3. Collect the set of `selected_option_ids` from the answer — call this `selected_ids`.
+2. Collect the set of `option.id` values where `option.isCorrect == true` - call this `correct_ids`.
+3. Collect the set of `selected_option_ids` from the answer - call this `selected_ids`.
 4. The answer is correct if `selected_ids == correct_ids` (same set, no partial credit).
 5. If the answer is correct, add `question.max_marks` to `marks`
 

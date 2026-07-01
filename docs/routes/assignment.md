@@ -178,40 +178,47 @@ No request body.
 
 ---
 
-## `PATCH /v1/assignment/update/{assignment_id}`
+## `PATCH /v1/assignment/start/{assignment_id}`
 
 ### Purpose
-Transition an assignment's status to `"In Progress"` or `"Completed"`.
+Start an assignment attempt. Transitions the assignment to `"In Progress"` and creates a response record.
 
 ### What the route does
-1. Validates the `assignment_id` path parameter and request body.
+1. Validates the `assignment_id` path parameter.
 2. Finds the assignment by ID.
-3. Updates its status based on the action.
-4. Returns the updated assignment.
+3. Verifies the assignment is in `"Pending"` status (or a previous attempt was completed - re-attempts).
+4. Updates the assignment status to `"In Progress"`.
+5. Creates a new row in `assignment_responses` with `completed: false` and an incremented attempt number.
+6. Returns the updated assignment.
 
 ### How it does it
 
 #### Request body schema
-| Field    | Type                         | Required | Notes                                                                                |
-|:---------|:-----------------------------|:---------|:-------------------------------------------------------------------------------------|
-| `action` | `enum('start' / 'complete')` | Yes      | `"start"` sets status to `"In Progress"`; `"complete"` sets status to `"Completed"`. |
+No request body.
 
 #### Database objects touched
 
 **`assignments` table**
 - Query by `id` = `assignment_id`.
-- If found, update `status`:
-  - `"start"` → `"In Progress"`
-  - `"complete"` → `"Completed"`
+- Update `status` to `"In Progress"`.
 - `updated_by`: set from the authenticated user context.
 
+**`assignment_responses` table**
+- Query `MAX(attempt)` for this `assignment_id` to determine the next attempt number.
+- Insert a row with:
+  - `assignment_id`, `trainee_id` = assignment's `assignee_id`, `process_id` = assignment's `process_id`.
+  - `attempt`: max existing attempt + 1 (or 1 if no prior attempts).
+  - `completed`: `false`.
+  - `seen`: `true`.
+  - `marks`: `0` (placeholder, scored on submit).
+
 #### Data transformations
-- `action` string maps to the corresponding `assignment_status_enum` value.
+- The attempt counter increments per start, enabling re-attempts after a previous submission.
 
 #### Response contract
 - `200 OK` - Returns the full updated `AssignmentSchema` object.
 - `404 Not Found` - `{ message: "Assignment not found" }` if no assignment matches `assignment_id`.
-- `422 Unprocessable Entity` - Zod validation failure.
+- `422 Unprocessable Entity` - If the assignment is already in `"In Progress"` status.
 
 ---
 
@@ -224,23 +231,34 @@ Submit answers for a task-type assignment and record the response.
 1. Validates the `assignment_id` path parameter and request body.
 2. Finds the assignment by ID.
 3. Verifies the assignment is of type `"Task"` and is in `"In Progress"` status.
-4. Validates the submitted answers against the task's questions.
-5. Scores the answers.
-6. Inserts a row into `assignment_responses`.
-7. Updates the assignment status to `"Completed"`.
-8. Returns the updated assignment.
+4. Finds the latest (incomplete) `assignment_responses` row for this assignment.
+5. Validates the submitted answers against the task's questions.
+6. Scores the answers.
+7. Updates the `assignment_responses` row with marks, percentage, passed, and submitted answers.
+8. Updates the assignment status to `"Completed"`.
+9. Returns the updated assignment.
 
 ### How it does it
 
 #### Request body schema
-| Field     | Type                                                 | Required | Notes                                                                                                                                                     |
-|:----------|:-----------------------------------------------------|:---------|:----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Field     | Type                                                | Required | Notes                                                                                                                      |
+|:----------|:----------------------------------------------------|:---------|:---------------------------------------------------------------------------------------------------------------------------|
 | `answers` | `{ questionId: UUID, selectedOptionIds: UUID[] }[]` | Yes      | Array of answers. `selectedOptionIds` are the UUIDs of the options the learner selected. Must contain at least one answer. |
 
 #### Database objects touched
 
 **`assignments` table**
 - Query by `id` = `assignment_id` to retrieve the assignment and verify type and status.
+
+**`assignment_responses` table**
+- Query for the latest incomplete response row (`completed = false`) for this `assignment_id`.
+- Update that row with:
+  - `response`: JSON containing the submitted answers.
+  - `marks`: calculated score.
+  - `percentage_score`: `(marks / max_marks) * 100`.
+  - `passed`: `percentage_score >= passing_percentage`.
+  - `completed`: `true`.
+  - `completion_date`: `CURRENT_TIMESTAMP`.
 
 **`tasks` table**
 - Query by `id` = assignment's `task_id` to get task metadata (passing percentage, max marks).
@@ -251,24 +269,13 @@ Submit answers for a task-type assignment and record the response.
 **`question_options` table**
 - For objective questions, verify the submitted `selectedOptionIds` against `is_correct` flags.
 
-**`assignment_responses` table**
-- Insert a row with:
-  - `assignment_id`, `trainee_id` = assignment's `assignee_id`, `process_id` = assignment's `process_id`.
-  - `attempt`: max(all `attempt`s for this assignment id) + 1
-  - `response`: JSON containing the submitted answers.
-  - `marks`: calculated score.
-  - `percentage_score`: `(marks / max_marks) * 100`.
-  - `passed`: `percentage_score >= passing_percentage`.
-  - `completed`: `true`.
-  - `completion_date`: `CURRENT_TIMESTAMP`.
-
 **`assignments` table**
 - Update `status` to `"Completed"`.
 - `updated_by`: set from the authenticated user context.
 
 #### Data transformations
 - For objective questions: each correct option earns proportional marks. Wrong options or missing answers earn zero.
-- Subjective questions are not yet implemented — leave as is for now.
+- Subjective questions are not yet implemented - leave as is for now.
 - `percentage_score` is calculated from total marks achieved divided by `max_marks`.
 - `passed` is determined by comparing `percentage_score` to the task's `passing_percentage`.
 

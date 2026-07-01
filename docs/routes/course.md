@@ -19,13 +19,13 @@ Create a new course within a process, optionally with modules and items.
 ### How it does it
 
 #### Request body schema
-| Field               | Type             | Required | Notes                                     |
-|:--------------------|:-----------------|:---------|:------------------------------------------|
-| `title`             | `string`         | Yes      | Course title. Must be unique per process. |
-| `description`       | `string`         | No       | Course description.                       |
-| `processId`         | `UUID`           | Yes      | The process this course belongs to.       |
-| `thumbnail`         | `string`         | No       | Thumbnail image URL.                      |
-| `modules`           | `ModuleSchema[]` | No       | Array of modules, each containing items.  |
+| Field         | Type             | Required | Notes                                     |
+|:--------------|:-----------------|:---------|:------------------------------------------|
+| `title`       | `string`         | Yes      | Course title. Must be unique per process. |
+| `description` | `string`         | No       | Course description.                       |
+| `processId`   | `UUID`           | Yes      | The process this course belongs to.       |
+| `thumbnail`   | `string`         | No       | Thumbnail image URL.                      |
+| `modules`     | `ModuleSchema[]` | No       | Array of modules, each containing items.  |
 
 `ModuleSchema` shape:
 | Field         | Type           | Required | Notes                            |
@@ -165,13 +165,13 @@ Update an existing course, including optionally replacing all modules and items.
 #### Request body schema
 All fields are optional. Partial updates are supported.
 
-| Field               | Type                                                   | Required | Notes                                        |
-|:--------------------|:-------------------------------------------------------|:---------|:---------------------------------------------|
-| `title`             | `string`                                               | No       | Course title.                                |
-| `description`       | `string`                                               | No       | Course description.                          |
-| `thumbnail`         | `string`                                               | No       | Thumbnail image URL.                         |
-| `status`            | `enum('Draft' / 'Published' / 'Archived' / 'Deleted')` | No       | Publication status.                          |
-| `modules`           | `ModuleSchema[]`                                       | No       | If provided, replaces all modules and items. |
+| Field         | Type                                                   | Required | Notes                                        |
+|:--------------|:-------------------------------------------------------|:---------|:---------------------------------------------|
+| `title`       | `string`                                               | No       | Course title.                                |
+| `description` | `string`                                               | No       | Course description.                          |
+| `thumbnail`   | `string`                                               | No       | Thumbnail image URL.                         |
+| `status`      | `enum('Draft' / 'Published' / 'Archived' / 'Deleted')` | No       | Publication status.                          |
+| `modules`     | `ModuleSchema[]`                                       | No       | If provided, replaces all modules and items. |
 
 #### Database objects touched
 
@@ -252,10 +252,10 @@ Enroll one or more users into a course.
 ### How it does it
 
 #### Request body schema
-| Field         | Type          | Required | Notes                           |
-|:--------------|:--------------|:---------|:--------------------------------|
-| `assigneeIds` | `UUID[]`      | Yes      | At least one user ID to enroll. |
-| `dueDate`     | `ISO datetime`| Yes      | Enrollment deadline.            |
+| Field         | Type           | Required | Notes                           |
+|:--------------|:---------------|:---------|:--------------------------------|
+| `assigneeIds` | `UUID[]`       | Yes      | At least one user ID to enroll. |
+| `dueDate`     | `ISO datetime` | Yes      | Enrollment deadline.            |
 
 #### Database objects touched
 

@@ -74,7 +74,7 @@ No request body.
 - Query by `id` = `userId` (from JWT context).
 
 #### Data transformations
-- None. Role/process information is not included — the frontend reads that from the JWT `roles` claim directly.
+- None. Role/process information is not included - the frontend reads that from the JWT `roles` claim directly.
 
 #### Response contract
 - `200 OK` - Returns the `UserSchema` object (without `role`).
