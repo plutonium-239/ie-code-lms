@@ -4,8 +4,8 @@ import {
     getAssignmentByIdSpec,
     getAssignmentsByProcessSpec,
     getAssignmentsByUserSpec,
+    startAssignmentSpec,
     submitAssignmentSpec,
-    updateAssignmentSpec,
 } from "@lms/shared/spec/assignment.spec";
 import { and, eq, ilike, inArray, max } from "drizzle-orm";
 
@@ -147,27 +147,80 @@ const getAssignmentByIdHandler: SafeRouteHandler<typeof getAssignmentByIdSpec> =
 
 assignmentAPI.safeOpenapi(getAssignmentByIdSpec, getAssignmentByIdHandler);
 
-// ── Update Assignment (start/complete) ──────────────────
+// ── Start Assignment ────────────────────────────────────
 
-const updateAssignmentHandler: SafeRouteHandler<typeof updateAssignmentSpec> = async c => {
+const startAssignmentHandler: SafeRouteHandler<typeof startAssignmentSpec> = async c => {
     const { assignment_id } = c.req.valid("param");
-    const { action } = c.req.valid("json");
 
     const [existing] = await db.select().from(assignments).where(eq(assignments.id, assignment_id)).limit(1);
     if (!existing) return c.json({ message: "Assignment not found" }, 404);
 
-    const newStatus = action === "start" ? "In Progress" : "Completed";
+    if (existing.status === "In Progress") {
+        return c.json({ message: "Assignment is already in progress" }, 422);
+    }
+
+    const [maxAttemptRow] = await db
+        .select({ maxAttempt: max(assignmentResponses.attempt) })
+        .from(assignmentResponses)
+        .where(eq(assignmentResponses.assignmentId, assignment_id));
+    const nextAttempt = (maxAttemptRow?.maxAttempt ?? 0) + 1;
+
+    let randQuestions: string[] | undefined;
+
+    if (existing.taskId) {
+        const [task] = await db.select().from(tasks).where(eq(tasks.id, existing.taskId)).limit(1);
+        if (task?.type === "Randomized Quiz") {
+            const pool = await db
+                .select({ questionId: taskQuestions.questionId, difficulty: questions.difficulty })
+                .from(taskQuestions)
+                .innerJoin(questions, eq(taskQuestions.questionId, questions.id))
+                .where(eq(taskQuestions.taskId, task.id));
+
+            const byDifficulty = new Map<string, string[]>();
+            for (const q of pool) {
+                const list = byDifficulty.get(q.difficulty) ?? [];
+                list.push(q.questionId);
+                byDifficulty.set(q.difficulty, list);
+            }
+
+            const pick = (difficulty: string, count: number) => {
+                const pool = byDifficulty.get(difficulty) ?? [];
+                const shuffled = [...pool].sort(() => Math.random() - 0.5);
+                return shuffled.slice(0, count);
+            };
+
+            randQuestions = [
+                ...pick("Beginner", task.numEasy ?? 0),
+                ...pick("Intermediate", task.numMedium ?? 0),
+                ...pick("Advanced", task.numHard ?? 0),
+            ];
+        }
+    }
+
+    await db
+        .insert(assignmentResponses)
+        .values({
+            assignmentId: assignment_id,
+            traineeId: existing.assigneeId,
+            processId: existing.processId,
+            attempt: nextAttempt,
+            seen: true,
+            completed: false,
+            marks: 0,
+            passed: false,
+            ...(randQuestions ? { randQuestions } : {}),
+        });
 
     const [updated] = await db
         .update(assignments)
-        .set({ status: newStatus, updatedBy: c.get("userId") })
+        .set({ status: "In Progress", updatedBy: c.get("userId") })
         .where(eq(assignments.id, assignment_id))
         .returning();
 
     return c.json(mapAssignment(updated), 200);
 };
 
-assignmentAPI.safeOpenapi(updateAssignmentSpec, updateAssignmentHandler);
+assignmentAPI.safeOpenapi(startAssignmentSpec, startAssignmentHandler);
 
 // ── Submit Assignment ───────────────────────────────────
 
@@ -186,17 +239,37 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
     }
 
     const [task] = await db.select().from(tasks).where(eq(tasks.id, assignment.taskId)).limit(1);
-    if (!task || task.type !== "Quiz") {
+    if (!task || (task.type !== "Quiz" && task.type !== "Randomized Quiz")) {
         return c.json({ message: "Task must be a quiz type" }, 422);
     }
 
-    const taskQuestionRows = await db
-        .select({ questionId: taskQuestions.questionId, sortOrder: taskQuestions.sortOrder })
-        .from(taskQuestions)
-        .where(eq(taskQuestions.taskId, task.id))
-        .orderBy(taskQuestions.sortOrder);
+    const [response] = await db
+        .select()
+        .from(assignmentResponses)
+        .where(
+            and(
+                eq(assignmentResponses.assignmentId, assignment_id),
+                eq(assignmentResponses.completed, false),
+            ),
+        )
+        .limit(1);
 
-    const questionIds = taskQuestionRows.map(r => r.questionId);
+    if (!response) {
+        return c.json({ message: "No active attempt found. Call /start first." }, 422);
+    }
+
+    let questionIds: string[];
+    if (response.randQuestions && response.randQuestions.length > 0) {
+        questionIds = response.randQuestions;
+    } else {
+        const taskQuestionRows = await db
+            .select({ questionId: taskQuestions.questionId })
+            .from(taskQuestions)
+            .where(eq(taskQuestions.taskId, task.id))
+            .orderBy(taskQuestions.sortOrder);
+        questionIds = taskQuestionRows.map(r => r.questionId);
+    }
+
     const questionRows = await db.select().from(questions).where(inArray(questions.id, questionIds));
     const questionMap = new Map(questionRows.map(q => [q.id, q]));
 
@@ -214,17 +287,17 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
     }
 
     let marks = 0;
-    for (let i = 0; i < taskQuestionRows.length; i++) {
-        const tq = taskQuestionRows[i];
+    for (let i = 0; i < questionIds.length; i++) {
+        const questionId = questionIds[i];
         const answer = body.answers[i];
-        if (!answer || answer.questionId !== tq.questionId) {
-            return c.json({ message: `Answer at index ${i} does not match question ${tq.questionId}` }, 422);
+        if (!answer || answer.questionId !== questionId) {
+            return c.json({ message: `Answer at index ${i} does not match question ${questionId}` }, 422);
         }
 
-        const question = questionMap.get(tq.questionId);
+        const question = questionMap.get(questionId);
         if (!question) continue;
 
-        const options = optionsByQuestion.get(tq.questionId) ?? [];
+        const options = optionsByQuestion.get(questionId) ?? [];
         const selectedIds = new Set(answer.selectedOptionIds);
 
         const correctIds = new Set(options.filter(o => o.isCorrect).map(o => o.id));
@@ -233,31 +306,22 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
         }
     }
 
-    const maxMarks = task.maxMarks ?? 0;
+    const maxMarks = task.maxMarks ?? questionRows.reduce((sum, q) => sum + (q.maxMarks ?? 0), 0);
     const percentageScore = maxMarks > 0 ? (marks / maxMarks) * 100 : 0;
     const passingPercentage = assignment.passingPercentage ?? task.passingPercentage ?? 0;
     const passed = percentageScore >= passingPercentage;
 
-    const [maxAttemptRow] = await db
-        .select({ maxAttempt: max(assignmentResponses.attempt) })
-        .from(assignmentResponses)
-        .where(eq(assignmentResponses.assignmentId, assignment_id));
-    const nextAttempt = (maxAttemptRow?.maxAttempt ?? 0) + 1;
-
     await db
-        .insert(assignmentResponses)
-        .values({
-            assignmentId: assignment_id,
-            traineeId: assignment.assigneeId,
-            processId: assignment.processId,
-            attempt: nextAttempt,
+        .update(assignmentResponses)
+        .set({
             response: body.answers,
             marks,
             percentageScore: String(percentageScore.toFixed(2)),
             passed,
             completed: true,
             completionDate: new Date().toISOString(),
-        });
+        })
+        .where(eq(assignmentResponses.id, response.id));
 
     const [updated] = await db
         .update(assignments)

@@ -31,6 +31,9 @@ export const tasks = pgTable(
         duration: integer(),
         passingPercentage: integer("passing_percentage"),
         maxMarks: integer("max_marks"),
+        numEasy: integer("num_easy"),
+        numMedium: integer("num_medium"),
+        numHard: integer("num_hard"),
         status: publishStatusEnum().default("Draft").notNull(),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
@@ -194,6 +197,7 @@ export const enrollmentItemProgress = pgTable(
         attempt: integer().default(0).notNull(),
         qualified: boolean().default(false),
         submittedAnswers: jsonb("submitted_answers"),
+        randQuestions: uuid("rand_questions").array(),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
@@ -281,6 +285,7 @@ export const assignmentResponses = pgTable(
         completionDate: timestamp("completion_date", { withTimezone: true, mode: "string" }),
         attempt: integer().default(1).notNull(),
         response: jsonb(),
+        randQuestions: uuid("rand_questions").array(),
         marks: integer().notNull(),
         percentageScore: numeric("percentage_score", { precision: 4, scale: 2 }),
         passed: boolean().notNull(),
