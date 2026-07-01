@@ -12,26 +12,26 @@ const registerReqSchema = UserSchema.pick({
     empId: true,
     mobileNumber: true,
     permissions: true,
-}).extend({ password: z.string().optional() });
+});
 
 export const registerSpec = createRoute({
     method: "post",
     path: "/register",
     request: { body: { content: { "application/json": { schema: registerReqSchema } } } },
     responses: {
-        201: { description: "A new user is registered succcesfully" }, // no body
+        201: { description: "A new user is registered successfully" },
         409: {
             content: { "application/json": { schema: ErrorSchema } },
-            description: "A user with this email or Employee ID already exists",
+            description: "A user with this Employee ID already exists",
         },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
-    description: "Register a new user",
+    description: "Register a new user (admin only). Password is set to <EMPID>@IE by default.",
 });
 
 // # login
 
-const loginReqSchema = z.object({ email: z.email(), password: z.string() });
+const loginReqSchema = z.object({ empId: z.string(), password: z.string() });
 
 export const loginSpec = createRoute({
     method: "post",
@@ -42,31 +42,41 @@ export const loginSpec = createRoute({
             content: { "application/json": { schema: z.object({ token: z.string() }) } },
             description: "Login successful",
         },
-        401: { content: { "application/json": { schema: ErrorSchema } }, description: "Invalid email or password" },
+        401: { content: { "application/json": { schema: ErrorSchema } }, description: "Invalid employee ID or password" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
-    description: "Authenticate a user and receive a JWT",
+    description: "Authenticate a user by employee ID and receive a JWT",
 });
 
 // # forgot password
 
-const forgotPasswordReqSchema = z.object({ email: z.email() });
+const forgotPasswordReqSchema = z.object({ empId: z.string() });
 
 export const forgotPasswordSpec = createRoute({
     method: "post",
     path: "/forgot-password",
     request: { body: { content: { "application/json": { schema: forgotPasswordReqSchema } } } },
     responses: {
-        204: { description: "Password reset link sent (always returns success to prevent enumeration)" },
+        200: {
+            content: { "application/json": { schema: z.object({ token: z.string() }) } },
+            description: "OTP generated and returned (admin context)",
+        },
+        204: { description: "OTP sent to user's email (user has email registered)" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "User not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
-    description: "Request a password reset email",
+    description: "Request a password reset OTP. If the requester is authenticated (admin), the OTP is returned. If not authenticated and the user has an email, the OTP is emailed. If not authenticated and no email, returns 404.",
 });
 
 // # reset password
 
 const resetPasswordReqSchema = z
-    .object({ token: z.uuid(), newPassword: z.string(), confirmPassword: z.string() })
+    .object({
+        empId: z.string(),
+        token: z.string().length(4),
+        newPassword: z.string(),
+        confirmPassword: z.string(),
+    })
     .refine(data => data.newPassword === data.confirmPassword, {
         message: "Passwords don't match",
         path: ["confirmPassword"],
@@ -87,5 +97,5 @@ export const resetPasswordSpec = createRoute({
             description: "Validation failed (e.g. passwords do not match)",
         },
     },
-    description: "Complete the forgot password flow using a magic link token",
+    description: "Complete the password reset flow using an empId and 4-digit OTP",
 });

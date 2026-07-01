@@ -20,7 +20,7 @@ export const users = pgTable(
     {
         id: uuid().defaultRandom().primaryKey().notNull(),
         name: varchar({ length: 255 }).notNull(),
-        email: varchar({ length: 255 }).notNull(),
+        email: varchar({ length: 255 }),
         mobileNumber: varchar("mobile_number", { length: 20 }),
         profilePicture: text("profile_picture"),
         professionalBio: text("professional_bio"),

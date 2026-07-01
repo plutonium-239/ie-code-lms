@@ -9,87 +9,82 @@ All routes accept `application/json`.
 ## `POST /v1/auth/register`
 
 ### Purpose
-Create a new user account and assign a temporary password.
+Create a new user account. Admin-only. No self sign-up.
 
 ### What the route does
-1. Validates the request body against the register schema.
-2. Checks for uniqueness collisions on `email` and `empId`.
-3. Hashes the provided password (or generates and hashes a temporary password if omitted).
-4. Inserts a new row into `users`.
-5. Sends an email to the user informing them of account creation which contains their name (and `password`, if generated on the server).
+1. Validates the request body.
+2. Checks for uniqueness collision on `empId`.
+3. Sets the initial password to `<EMPID>@IE` (all letters of empId capitalized). `is_temp_password_updated` is set to `false`.
+4. Hashes the password and inserts a new row into `users`.
+5. If `email` is provided, sends a registration email to the user containing their name and temporary password.
 6. Returns `201 Created` with no body on success.
 
 ### How it does it
 
 #### Request body schema
-| Field          | Type                                    | Required | Notes                                                                                        |
-|:---------------|:----------------------------------------|:---------|:---------------------------------------------------------------------------------------------|
-| `name`         | `string`                                | Yes      | Display name.                                                                                |
-| `email`        | `string` (valid email)                  | Yes      | Must be globally unique (`users_email_key`).                                                 |
-| `empId`        | `string`                                | Yes      | Employee ID. Must be globally unique (`users_emp_id_key`).                                   |
-| `role`         | `enum('Admin' / 'Trainer' / 'Trainee')` | Yes      | Stored via `user_role_enum`.                                                                 |
-| `mobileNumber` | `string`                                | No       | Stored as `mobile_number` varchar(20).                                                       |
-| `permissions`  | `string[]`                              | No       | Allowed values: `"Add Users"`, `"Assign Tasks"`, `"Review Tasks"`, `"Add Content"`, `"All"`. |
-| `password`     | `string`                                | No       | If omitted, a random temporary password must be generated server-side.                       |
+| Field          | Type                   | Required | Notes                                                                                        |
+|:---------------|:-----------------------|:---------|:---------------------------------------------------------------------------------------------|
+| `name`         | `string`               | Yes      | Display name.                                                                                |
+| `empId`        | `string`               | Yes      | Employee ID. Must be globally unique (`users_emp_id_key`).                                   |
+| `email`        | `string` (valid email) | No       | Optional. If provided, must be globally unique (`users_email_key`).                          |
+| `mobileNumber` | `string`               | No       | Stored as `mobile_number` varchar(20).                                                       |
+| `permissions`  | `string[]`             | No       | Allowed values: `"Add Users"`, `"Assign Tasks"`, `"Review Tasks"`, `"Add Content"`, `"All"`. |
 
 #### Database objects touched
 
 **`users` table**
+- Query by `emp_id` = `empId` to check for duplicate.
 - Insert a single row with:
   - `id`: `uuid` - auto-generated (`defaultRandom()`).
   - `name`: `varchar(255)` - from request.
-  - `email`: `varchar(255)` - from request, lower-cased or normalized before comparison.
   - `emp_id`: `varchar(100)` - from request.
+  - `email`: `varchar(255)` - from request or `NULL`.
   - `mobile_number`: `varchar(20)` - from request, or `NULL`.
-  - `permissions`: `text[]` - from request, or `NULL`.
-  - `password`: `text` - **hashed** value. Never store plaintext.
+  - `permissions`: `user_permission_enum[]` - from request, or `NULL`.
+  - `password`: `text` - **hashed** value of `<EMPID>@IE`.
   - `is_verified`: `boolean` - default `false`.
   - `online`: `boolean` - default `false`.
-  - `is_temp_password_updated`: `boolean` - default `false` if a temp password was generated; `true` if the user supplied their own password.
+  - `is_temp_password_updated`: `boolean` - `false` (temp password, user must change on first login).
+  - `created_by`: from the authenticated user context.
 
 #### Data transformations
-- Password hashing: Use a secure slow hash (e.g., bcrypt or Argon2). The hashed digest is what gets persisted in `users.password`.
-- `is_temp_password_updated` logic:
-  - If request contains `password` → set to `true` (user chose their own password).
-  - If `password` is omitted → generate a cryptographically random temp password, hash it, store it, and set `is_temp_password_updated` to `false`.
+- Password is derived from `empId`: uppercase all letters, append `@IE`. E.g., `empId` = `ab123` → password = `AB123@IE`.
+- Password is hashed with bcrypt before storage.
 
 #### Response contract
 - `201 Created` - Empty body. Registration succeeded.
-- `409 Conflict` - `{ message: "User with this email or Employee ID already exists" }`
-  - Must be returned when either `email` or `empId` already exists in `users`.
-  - Perform a single query with `OR` condition to avoid side-channel timing attacks.
-- `422 Unprocessable Entity` - Zod validation failure (malformed email, missing required field, etc.). Sent automatically, no manual response/check required.
+- `409 Conflict` - `{ message: "User with this Employee ID already exists" }`
+- `422 Unprocessable Entity` - Zod validation failure.
 
 ---
 
 ## `POST /v1/auth/login`
 
 ### Purpose
-Authenticate an existing user and issue a short-lived signed JWT for subsequent authenticated requests.
+Authenticate an existing user by employee ID and issue a signed JWT.
 
 ### What the route does
-1. Validates the request body (email + password).
-2. Looks up the user by email in `users`.
+1. Validates the request body (`empId` + `password`).
+2. Looks up the user by `empId` in `users`.
 3. Compares the submitted password against the stored hash using a constant-time comparison.
-4. Generates a JWT containing the user’s identity claims.
+4. Generates a JWT containing the user's identity and per-process roles.
 5. Returns the JWT in a JSON body.
 
 ### How it does it
 
 #### Request body schema
-| Field      | Type                   | Required | Notes                         |
-|:-----------|:-----------------------|:---------|:------------------------------|
-| `email`    | `string` (valid email) | Yes      | Must match a registered user. |
-| `password` | `string`               | Yes      | Plaintext password to verify. |
+| Field      | Type     | Required | Notes                         |
+|:-----------|:---------|:---------|:------------------------------|
+| `empId`    | `string` | Yes      | Must match a registered user. |
+| `password` | `string` | Yes      | Plaintext password to verify. |
 
 #### Database objects touched
 
 **`users` table**
-- Query `users` by `email` (unique index `users_email_key`).
+- Query `users` by `emp_id` (unique index `users_emp_id_key`).
 - Retrieve the full row, specifically:
   - `id`
   - `password` (stored hash)
-  - `is_verified`
   - `name`
 
 **`user_processes` table**
@@ -97,22 +92,21 @@ Authenticate an existing user and issue a short-lived signed JWT for subsequent 
   - Select `process_id` and `role` for each row.
 
 #### Data transformations
-- Password verification: Use the same hashing library as registration. Compare the submitted plaintext password against the stored hash digest. Must be constant-time to prevent timing attacks.
+- Password verification: bcrypt comparison. Must be constant-time to prevent timing attacks.
 - JWT construction (using the `jose` library):
   - Sign with `JWT_SECRET_KEY` (from env).
   - Expiry: `JWT_EXPIRY` (default `"7d"`).
   - Payload claims:
     - `sub`: user `id` (UUID)
-    - `roles`: object mapping process IDs to role strings, e.g. `{ "<processUuid>": "Admin", "<processUuid>": "Trainee" }`. Uses string keys (JSON object keys are always strings) with `user_role_enum` values.
+    - `roles`: object mapping process IDs to role strings, e.g. `{ "<processUuid>": "Admin", "<processUuid>": "Trainee" }`.
     - `iat`, `exp`: standard JWT timestamps
   - Algorithm: HS256.
 
 #### Response contract
 - `200 OK` - `{ token: "<JWT string>" }`
-- `401 Unauthorized` - `{ message: "Invalid email or password" }`
-  - If no user exists with the given email
+- `401 Unauthorized` - `{ message: "Invalid employee ID or password" }`
+  - If no user exists with the given empId
   - If the user exists but the password hash does not verify
-  - Do **not** fail login solely because `is_verified` is `false`; verification gates are handled elsewhere.
 - `422 Unprocessable Entity` - Zod validation failure.
 
 ---
@@ -120,51 +114,54 @@ Authenticate an existing user and issue a short-lived signed JWT for subsequent 
 ## `POST /v1/auth/forgot-password`
 
 ### Purpose
-Initiate a password reset flow by generating a cryptographically secure token and emailing a magic link to the user.
+Generate a password reset OTP. Behavior depends on the caller's authentication context.
 
 ### What the route does
-1. Validates the request body (email only).
-2. Looks up the user by email.
-3. If the user exists, generates a random UUID token, sets an expiry timestamp, and stores both on the user row.
-4. Sends an email containing the raw token (or a frontend URL embedding it).
-5. Returns `204 No Content` regardless of whether the email exists.
+1. Validates the request body (`empId`).
+2. Looks up the user by `empId`.
+3. If the user does not exist, returns `404`.
+4. Generates a 4-digit OTP, sets an expiry timestamp (10 minutes), and stores both on the user row.
+5. If the caller is authenticated (admin context from JWT): returns the OTP directly in the response body.
+6. If the caller is not authenticated and the user has an email: sends the OTP via email, returns `204`.
+7. If the caller is not authenticated and the user has no email: returns `404` (cannot deliver OTP).
 
 ### How it does it
 
 #### Request body schema
-| Field   | Type                   | Required | Notes                                  |
-|:--------|:-----------------------|:---------|:---------------------------------------|
-| `email` | `string` (valid email) | Yes      | Email address of the account to reset. |
+| Field   | Type     | Required | Notes                                |
+|:--------|:---------|:---------|:-------------------------------------|
+| `empId` | `string` | Yes      | Employee ID of the account to reset. |
 
 #### Database objects touched
 
 **`users` table**
-- Query `users` by `email` (unique index `users_email_key`).
-- If a row is found, update it:
-  - `password_reset_token`: set to a newly generated UUID v4.
-  - `password_reset_token_expiry`: set to a future timestamp (recommended: 1 hour from now, e.g., `NOW() + INTERVAL '1 hour'`).
-- If no row is found, perform a no-op (do not leak absence).
+- Query `users` by `emp_id`.
+- If found, update it:
+  - `password_reset_token`: set to a randomly generated 4-digit string (e.g., `"0384"`).
+  - `password_reset_token_expiry`: set to a future timestamp (10 minutes from now).
 
 #### Data transformations
-- Token generation: Generate a random UUID (`crypto.randomUUID()` or equivalent). This is the raw token.
-- The token is persisted **as-is** in `password_reset_token`. There is no hashing of the token in this design (the spec stores it as `text`). The consuming `reset-password` route compares the submitted token directly to this column.
-- Expiry: Store in `password_reset_token_expiry` as a timestamp with timezone (ISO string). The implementation must reject tokens where `NOW() > password_reset_token_expiry`.
+- OTP generation: `crypto.randomUUID()` used to derive a random 4-digit string, zero-padded.
+- The OTP is persisted as-is in `password_reset_token`. No hashing.
+- Expiry: stored as a timestamp with timezone. Must reject tokens where `NOW() > password_reset_token_expiry`.
 
 #### Response contract
-- `204 No Content` - Always returned, even if the email does not exist in the database.
-- `422 Unprocessable Entity` - Zod validation failure (malformed email).
+- `200 OK` - `{ token: "<4-digit OTP string>" }` — when caller is authenticated (admin context).
+- `204 No Content` — when caller is not authenticated and OTP was emailed to the user.
+- `404 Not Found` - `{ message: "User not found" }` — when the user doesn't exist, or when the caller is unauthenticated and the user has no email.
+- `422 Unprocessable Entity` - Zod validation failure (e.g., missing `empId`).
 
 ---
 
 ## `POST /v1/auth/reset-password`
 
 ### Purpose
-Complete the password reset flow by consuming a valid reset token and setting a new password.
+Complete the password reset flow using an empId and 4-digit OTP.
 
 ### What the route does
-1. Validates the request body (token, newPassword, confirmPassword).
-2. Enforces that `newPassword === confirmPassword`. This is already done in the zod schema through a refinement.
-3. Looks up a user whose `password_reset_token` matches the submitted token and whose `password_reset_token_expiry` is in the future.
+1. Validates the request body (`empId`, `token`, `newPassword`, `confirmPassword`).
+2. Enforces that `newPassword === confirmPassword`. This is done in the zod schema through a refinement.
+3. Looks up a user whose `emp_id` matches the submitted `empId`, whose `password_reset_token` matches the submitted `token`, and whose `password_reset_token_expiry` is in the future.
 4. Hashes the new password and updates the user row.
 5. Clears the reset token and expiry so the token cannot be reused.
 6. Returns `204 No Content` on success.
@@ -172,21 +169,23 @@ Complete the password reset flow by consuming a valid reset token and setting a 
 ### How it does it
 
 #### Request body schema
-| Field             | Type     | Required | Notes                                     |
-|:------------------|:---------|:---------|:------------------------------------------|
-| `token`           | `UUID`   | Yes      | The token from the forgot-password email. |
-| `newPassword`     | `string` | Yes      | The desired new plaintext password.       |
-| `confirmPassword` | `string` | Yes      | Must match `newPassword` exactly.         |
+| Field             | Type     | Required | Notes                                          |
+|:------------------|:---------|:---------|:-----------------------------------------------|
+| `empId`           | `string` | Yes      | Employee ID of the account being reset.        |
+| `token`           | `string` | Yes      | The 4-digit OTP from the forgot-password flow. |
+| `newPassword`     | `string` | Yes      | The desired new plaintext password.            |
+| `confirmPassword` | `string` | Yes      | Must match `newPassword` exactly.              |
 
 #### Database objects touched
 
 **`users` table**
 - Query `users` with:
+  - `emp_id = <submitted empId>`
   - `password_reset_token = <submitted token>`
   - `password_reset_token_expiry > NOW()`
 - If found, update the same row:
   - `password`: set to the **hashed** new password.
-  - `is_temp_password_updated`: set to `true` (the user has now explicitly set a password).
+  - `is_temp_password_updated`: set to `true`.
   - `password_reset_token`: set to `NULL`.
   - `password_reset_token_expiry`: set to `NULL`.
 
@@ -197,7 +196,5 @@ Complete the password reset flow by consuming a valid reset token and setting a 
 #### Response contract
 - `204 No Content` - Password successfully reset.
 - `400 Bad Request` - `{ message: "Invalid or expired reset token" }`
-  - Returned if no user matches the token, or the token has expired, or the token is `NULL`.
+  - Returned if no user matches the empId + token combination, or the token has expired.
 - `422 Unprocessable Entity` - Zod validation failure, or `newPassword !== confirmPassword`.
-
----

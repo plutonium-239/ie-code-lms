@@ -8,7 +8,7 @@ export const UserSchema = z
     .object({
         id: z.uuid(),
         name: z.string(),
-        email: z.email(),
+        email: z.email().nullable(),
         empId: z.string(),
         mobileNumber: z.string().optional(),
         permissions: z.array(z.enum(userPermissionValues)).optional(),

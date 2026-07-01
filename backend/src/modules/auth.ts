@@ -1,6 +1,6 @@
 import { forgotPasswordSpec, loginSpec, registerSpec, resetPasswordSpec } from "@lms/shared/spec/auth.spec";
 import bcrypt from "bcryptjs";
-import { eq, and, gt, or, sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { SignJWT } from "jose";
 
 import env from "../config/env.ts";
@@ -19,38 +19,40 @@ export const authAPI = new SafeOpenAPIHono();
 
 const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
     const body = c.req.valid("json");
-    const normalizedEmail = body.email.toLowerCase();
 
     const existing = await db
         .select()
         .from(users)
-        .where(or(eq(users.email, normalizedEmail), eq(users.empId, body.empId)))
+        .where(eq(users.empId, body.empId))
         .limit(1);
 
     if (existing.length > 0) {
-        return c.json({ message: "User with this email or Employee ID already exists" }, 409);
+        return c.json({ message: "User with this Employee ID already exists" }, 409);
     }
 
-    const providedPassword = body.password ?? crypto.randomUUID().slice(0, 12);
-    const hashedPassword = await bcrypt.hash(providedPassword, 12);
-    const isTempPasswordUpdated = !!body.password;
+    const tempPassword = body.empId.toUpperCase() + "@IE";
+    const hashedPassword = await bcrypt.hash(tempPassword, 12);
 
     const [newUser] = await db
         .insert(users)
         .values({
             name: body.name,
-            email: normalizedEmail,
+            email: body.email ?? null,
             empId: body.empId,
             mobileNumber: body.mobileNumber,
             permissions: body.permissions,
             password: hashedPassword,
-            isTempPasswordUpdated,
+            isTempPasswordUpdated: false,
             createdBy: c.get("userId"),
         })
         .returning();
 
-    if (newUser) {
-        await sendRegistrationMail(newUser.email, newUser.name, providedPassword);
+    if (newUser.email) {
+        try {
+            await sendRegistrationMail(newUser.email, newUser.name, tempPassword);
+        } catch (err) {
+            console.error("[EMAIL] Failed to send registration email:", err);
+        }
     }
 
     return c.body(null, 201);
@@ -63,12 +65,11 @@ authAPI.safeOpenapi(registerSpec, registerHandler);
 
 const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
     const body = c.req.valid("json");
-    const normalizedEmail = body.email.toLowerCase();
 
-    const [user] = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
+    const [user] = await db.select().from(users).where(eq(users.empId, body.empId)).limit(1);
 
     if (!user || !(await bcrypt.compare(body.password, user.password))) {
-        return c.json({ message: "Invalid email or password" }, 401);
+        return c.json({ message: "Invalid employee ID or password" }, 401);
     }
 
     const enrollments = await db
@@ -96,31 +97,39 @@ authAPI.safeOpenapi(loginSpec, loginHandler);
 
 const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async c => {
     const body = c.req.valid("json");
-    const normalizedEmail = body.email.toLowerCase();
 
-    const [user] = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
+    const [user] = await db.select().from(users).where(eq(users.empId, body.empId)).limit(1);
 
-    if (user) {
-        const token = crypto.randomUUID();
-        const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    if (!user) return c.json({ message: "User not found" }, 404);
 
-        await db
-            .update(users)
-            .set({ passwordResetToken: token, passwordResetTokenExpiry: expiry })
-            .where(eq(users.id, user.id));
+    const otp = String(Math.floor(1000 + Math.random() * 9000));
+    const expiry = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
+    await db
+        .update(users)
+        .set({ passwordResetToken: otp, passwordResetTokenExpiry: expiry })
+        .where(eq(users.id, user.id));
+
+    const isAuthed = c.get("userId") !== undefined;
+
+    if (isAuthed) {
+        return c.json({ token: otp }, 200);
+    }
+
+    if (user.email) {
         try {
             await sendMail(
                 user.email,
                 "Password Reset",
-                `<p>Your password reset token is: <strong>${token}</strong></p>`,
+                `<p>Your password reset OTP is: <strong>${otp}</strong></p>`,
             );
         } catch (err) {
             console.error("[EMAIL] Failed to send password reset email:", err);
         }
+        return c.body(null, 204);
     }
 
-    return c.body(null, 204);
+    return c.json({ message: "User not found" }, 404);
 };
 
 authAPI.safeOpenapi(forgotPasswordSpec, forgotPasswordHandler);
@@ -133,7 +142,13 @@ const resetPasswordHandler: SafeRouteHandler<typeof resetPasswordSpec> = async c
     const [user] = await db
         .select()
         .from(users)
-        .where(and(eq(users.passwordResetToken, body.token), gt(users.passwordResetTokenExpiry, sql`NOW()`)))
+        .where(
+            and(
+                eq(users.empId, body.empId),
+                eq(users.passwordResetToken, body.token),
+                gt(users.passwordResetTokenExpiry, sql`NOW()`),
+            ),
+        )
         .limit(1);
 
     if (!user) {
