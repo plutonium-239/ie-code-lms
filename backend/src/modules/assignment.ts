@@ -246,12 +246,7 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
     const [response] = await db
         .select()
         .from(assignmentResponses)
-        .where(
-            and(
-                eq(assignmentResponses.assignmentId, assignment_id),
-                eq(assignmentResponses.completed, false),
-            ),
-        )
+        .where(and(eq(assignmentResponses.assignmentId, assignment_id), eq(assignmentResponses.completed, false)))
         .limit(1);
 
     if (!response) {

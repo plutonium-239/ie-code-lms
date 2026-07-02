@@ -42,7 +42,16 @@ const createTaskReqSchema = TaskSchema.pick({
     numHard: true,
 })
     .extend({ questions: z.array(z.uuid()).min(1) })
-    .partial({ maxAttempts: true, description: true, dueDate: true, duration: true, passingPercentage: true, numEasy: true, numMedium: true, numHard: true });
+    .partial({
+        maxAttempts: true,
+        description: true,
+        dueDate: true,
+        duration: true,
+        passingPercentage: true,
+        numEasy: true,
+        numMedium: true,
+        numHard: true,
+    });
 
 export const createTaskSpec = createRoute({
     method: "post",

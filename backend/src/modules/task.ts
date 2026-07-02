@@ -95,7 +95,10 @@ const createTaskHandler: SafeRouteHandler<typeof createTaskSpec> = async c => {
         const maxAttempts = body.maxAttempts ?? 3;
 
         if (numEasy + numMedium + numHard === 0) {
-            return c.json({ message: "Randomized quizzes require at least one of numEasy, numMedium, or numHard" }, 422);
+            return c.json(
+                { message: "Randomized quizzes require at least one of numEasy, numMedium, or numHard" },
+                422,
+            );
         }
 
         const difficultyCounts = await db
@@ -106,13 +109,28 @@ const createTaskHandler: SafeRouteHandler<typeof createTaskSpec> = async c => {
 
         const counts = new Map(difficultyCounts.map(r => [r.difficulty, r.count]));
         if ((counts.get("Beginner") ?? 0) < numEasy * maxAttempts) {
-            return c.json({ message: `Not enough easy questions. Need ${numEasy * maxAttempts}, have ${counts.get("Beginner") ?? 0}` }, 422);
+            return c.json(
+                {
+                    message: `Not enough easy questions. Need ${numEasy * maxAttempts}, have ${counts.get("Beginner") ?? 0}`,
+                },
+                422,
+            );
         }
         if ((counts.get("Intermediate") ?? 0) < numMedium * maxAttempts) {
-            return c.json({ message: `Not enough medium questions. Need ${numMedium * maxAttempts}, have ${counts.get("Intermediate") ?? 0}` }, 422);
+            return c.json(
+                {
+                    message: `Not enough medium questions. Need ${numMedium * maxAttempts}, have ${counts.get("Intermediate") ?? 0}`,
+                },
+                422,
+            );
         }
         if ((counts.get("Advanced") ?? 0) < numHard * maxAttempts) {
-            return c.json({ message: `Not enough hard questions. Need ${numHard * maxAttempts}, have ${counts.get("Advanced") ?? 0}` }, 422);
+            return c.json(
+                {
+                    message: `Not enough hard questions. Need ${numHard * maxAttempts}, have ${counts.get("Advanced") ?? 0}`,
+                },
+                422,
+            );
         }
     }
 
@@ -191,7 +209,10 @@ const updateTaskHandler: SafeRouteHandler<typeof updateTaskSpec> = async c => {
         const maxAttempts = body.maxAttempts ?? existing.maxAttempts ?? 3;
 
         if (numEasy + numMedium + numHard === 0) {
-            return c.json({ message: "Randomized quizzes require at least one of numEasy, numMedium, or numHard" }, 422);
+            return c.json(
+                { message: "Randomized quizzes require at least one of numEasy, numMedium, or numHard" },
+                422,
+            );
         }
 
         const questionIds = body.questions ?? (await getTaskQuestionIds(task_id));
@@ -203,13 +224,28 @@ const updateTaskHandler: SafeRouteHandler<typeof updateTaskSpec> = async c => {
 
         const counts = new Map(difficultyCounts.map(r => [r.difficulty, r.count]));
         if ((counts.get("Beginner") ?? 0) < numEasy * maxAttempts) {
-            return c.json({ message: `Not enough easy questions. Need ${numEasy * maxAttempts}, have ${counts.get("Beginner") ?? 0}` }, 422);
+            return c.json(
+                {
+                    message: `Not enough easy questions. Need ${numEasy * maxAttempts}, have ${counts.get("Beginner") ?? 0}`,
+                },
+                422,
+            );
         }
         if ((counts.get("Intermediate") ?? 0) < numMedium * maxAttempts) {
-            return c.json({ message: `Not enough medium questions. Need ${numMedium * maxAttempts}, have ${counts.get("Intermediate") ?? 0}` }, 422);
+            return c.json(
+                {
+                    message: `Not enough medium questions. Need ${numMedium * maxAttempts}, have ${counts.get("Intermediate") ?? 0}`,
+                },
+                422,
+            );
         }
         if ((counts.get("Advanced") ?? 0) < numHard * maxAttempts) {
-            return c.json({ message: `Not enough hard questions. Need ${numHard * maxAttempts}, have ${counts.get("Advanced") ?? 0}` }, 422);
+            return c.json(
+                {
+                    message: `Not enough hard questions. Need ${numHard * maxAttempts}, have ${counts.get("Advanced") ?? 0}`,
+                },
+                422,
+            );
         }
 
         computedMaxMarks = null;

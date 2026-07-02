@@ -20,11 +20,7 @@ export const authAPI = new SafeOpenAPIHono();
 const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
     const body = c.req.valid("json");
 
-    const existing = await db
-        .select()
-        .from(users)
-        .where(eq(users.empId, body.empId))
-        .limit(1);
+    const existing = await db.select().from(users).where(eq(users.empId, body.empId)).limit(1);
 
     if (existing.length > 0) {
         return c.json({ message: "User with this Employee ID already exists" }, 409);
@@ -118,11 +114,7 @@ const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async
 
     if (user.email) {
         try {
-            await sendMail(
-                user.email,
-                "Password Reset",
-                `<p>Your password reset OTP is: <strong>${otp}</strong></p>`,
-            );
+            await sendMail(user.email, "Password Reset", `<p>Your password reset OTP is: <strong>${otp}</strong></p>`);
         } catch (err) {
             console.error("[EMAIL] Failed to send password reset email:", err);
         }

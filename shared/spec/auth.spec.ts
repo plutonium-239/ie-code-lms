@@ -42,7 +42,10 @@ export const loginSpec = createRoute({
             content: { "application/json": { schema: z.object({ token: z.string() }) } },
             description: "Login successful",
         },
-        401: { content: { "application/json": { schema: ErrorSchema } }, description: "Invalid employee ID or password" },
+        401: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Invalid employee ID or password",
+        },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Authenticate a user by employee ID and receive a JWT",
@@ -65,18 +68,14 @@ export const forgotPasswordSpec = createRoute({
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "User not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
-    description: "Request a password reset OTP. If the requester is authenticated (admin), the OTP is returned. If not authenticated and the user has an email, the OTP is emailed. If not authenticated and no email, returns 404.",
+    description:
+        "Request a password reset OTP. If the requester is authenticated (admin), the OTP is returned. If not authenticated and the user has an email, the OTP is emailed. If not authenticated and no email, returns 404.",
 });
 
 // # reset password
 
 const resetPasswordReqSchema = z
-    .object({
-        empId: z.string(),
-        token: z.string().length(4),
-        newPassword: z.string(),
-        confirmPassword: z.string(),
-    })
+    .object({ empId: z.string(), token: z.string().length(4), newPassword: z.string(), confirmPassword: z.string() })
     .refine(data => data.newPassword === data.confirmPassword, {
         message: "Passwords don't match",
         path: ["confirmPassword"],
