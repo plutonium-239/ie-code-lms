@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { swaggerUI } from "@hono/swagger-ui";
 import { handle } from "hono/aws-lambda";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -38,6 +39,16 @@ app.use("/task/*", requireAuth);
 app.route("/task", taskAPI);
 app.use("/user/*", requireAuth);
 app.route("/user", userAPI);
+
+app.doc31("/openapi.json", {
+    openapi: "3.1.0",
+    info: {
+        title: "LMS API",
+        version: "1.0.0",
+    },
+});
+
+app.get("/docs", swaggerUI({ url: "/openapi.json" }));
 
 export const handler = handle(app);
 export default app;

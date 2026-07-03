@@ -4,8 +4,9 @@ import nodemailer from "nodemailer";
 import env from "../config/env.ts";
 
 const transporter = nodemailer.createTransport({
-    host: env.SMTP_HOST,
-    port: env.SMTP_PORT,
+    // host: env.SMTP_HOST,
+    // port: env.SMTP_PORT,
+    service: "gmail",
     secure: env.SMTP_PORT === 465,
     auth: { user: env.SMTP_EMAIL_USER, pass: env.SMTP_EMAIL_PASSWORD },
 });
