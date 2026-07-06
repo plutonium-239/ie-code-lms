@@ -18,27 +18,35 @@ A **flat Bun monorepo** for a Learning Management System. Three workspace packag
 .
 ├── backend/
 │   ├── src/
-│   │   ├── index.ts              # Hono app entry; exports Lambda handler
+│   │   ├── index.ts              # Hono app entry; mounts routers, applies auth, exports Lambda handler
 │   │   ├── modules/              # Business logic routers (one per domain)
 │   │   ├── db/
-│   │   │   └── schema/           # Drizzle table definitions (enums, users, jointables)
+│   │   │   ├── client.ts         # Drizzle + pg Client + optional Valkey cache
+│   │   │   ├── valkey-cache.ts   # Custom Drizzle Cache backed by Redis (ioredis)
+│   │   │   └── schema/           # Drizzle table definitions (see below for file split)
 │   │   ├── config/
 │   │   │   ├── env.ts            # Zod-validated env schema
-│   │   │   └── drizzle.config.ts # Drizzle Kit config
-│   │   ├── middlewares/          # (currently empty)
+│   │   │   ├── drizzle.config.ts # Drizzle Kit config (outputs to root drizzle/)
+│   │   │   └── scalar.config.ts  # Scalar API docs config
+│   │   ├── middlewares/
+│   │   │   └── auth.ts           # requireAuth — JWT verification, sets userId + roles in context
 │   │   └── utils/
-│   │       └── route-typing.ts   # SafeOpenAPIHono / SafeRouteHandler
+│   │       ├── route-typing.ts   # SafeOpenAPIHono / SafeRouteHandler
+│   │       ├── ai.ts             # Calls external AI_SERVICE_URL (auto-tag, generate questions)
+│   │       └── email.ts          # nodemailer (gmail) for registration + password reset emails
+│   ├── openapi.json              # (generated/exported)
+│   └── package.json
 ├── shared/
-│   ├── spec/                     # OpenAPI route specs (Zod schemas + createRoute)
-│   ├── migrating-routes.md       # Canonical mapping of frontend API calls → backend routes
-│   ├── db-defn/                  # (empty placeholder)
-│   └── index.ts
+│   ├── spec/                     # OpenAPI route specs (Zod schemas + createRoute) — the API contract
+│   ├── db-defn/                  # SQL migrations + effective-schema.psql (canonical DDL)
+│   ├── enums.ts                  # Const arrays of enum values — SINGLE SOURCE shared by DB + specs
+│   └── registration-email.template.html
 ├── frontend/
 │   └── index.ts                  # Skeleton
-├── drizzle/                      # Auto-generated Drizzle introspection output
 ├── docs/
-│   ├── routes/                   # (empty)
-│   └── flows/                    # (empty)
+│   ├── routes/                   # Per-route implementation docs (follow template in docs/README.md)
+│   └── flows/                    # Cross-cutting flow docs (quiz-scoring, user-lifecycle, outline)
+├── drizzle/                      # Auto-generated Drizzle introspection output (gitignored)
 └── swagger-manual.json           # Legacy Swagger spec from old system
 ```
 
@@ -49,11 +57,12 @@ Run everything from the **repo root** unless noted.
 | Command                  | Purpose                                                     |
 |:-------------------------|:------------------------------------------------------------|
 | `bun install`            | Install deps (deduplicates across workspaces automatically) |
-| `bun run dev`            | Run **both** backend + frontend in parallel                 |
+| `bun run dev`            | Run both backend + frontend in parallel                     |
 | `bun run dev:backend`    | Backend hot-reload (`bun --watch --hot`)                    |
 | `bun run dev:frontend`   | Frontend dev server                                         |
 | `bun run build:backend`  | bun build+bundle → `backend/dist/index.js` (Lambda-ready)   |
 | `bun run build:frontend` | Frontend production build                                   |
+| `bun run check`          | Typecheck (`tsgo --noEmit`)                                 |
 | `bun run lint`           | oxlint                                                      |
 | `bun run lint:fix`       | oxlint with auto-fix                                        |
 | `bun run fmt`            | oxfmt (4-space tabs, 120 print width)                       |
@@ -61,24 +70,32 @@ Run everything from the **repo root** unless noted.
 | `bun run quality`        | lint + fmt check                                            |
 
 **Backend-only (inside `backend/`):**
-- `bun run deploy` — build + zip + update AWS Lambda function (requires AWS creds)
+- `bun run build:bun` — bundle for Bun target (`dist/index.js`)
+- `bun run build:node` — bundle for Node target (`dist/index-node.js`)
 - `bun run zip` — create `lambda.zip` from `dist/index.js`
-- Drizzle Kit commands are available via `npx drizzle-kit` or `bunx drizzle-kit` inside `backend/`
+- `bun run deploy` — build + zip + update AWS Lambda function (requires AWS creds; runs `npm-run-all2`)
+- Drizzle Kit commands: `bunx drizzle-kit` inside `backend/` (uses `config/drizzle.config.ts`, outputs to root `drizzle/`)
 
 ## Architecture & Data Flow
 
 ### 1. OpenAPI-First Contract (`shared/spec/*.spec.ts`)
 
-The API surface is **defined in the shared package first**, then implemented in the backend. Each spec file exports a `createRoute()` configuration containing:
-- HTTP method and path
+The API surface is **defined in the shared package first**, then implemented in the backend. Each spec file exports `createRoute()` configs containing:
+- HTTP method and path (paths have **no prefix** — the mount prefix is added in `index.ts`)
 - Zod schemas for params, query, body
 - Zod schemas for every documented response status code
 
-Example specs: `auth.spec.ts`, `process.spec.ts`, `task.spec.ts`, `content.spec.ts`, `user.spec.ts`, etc.
+See `shared/spec/README.md` for the full spec authoring rules. Key points:
+- Generic schemas go in `common.ts` (e.g. `ErrorSchema = z.object({ message: z.string() })`).
+- API tags are defined in `shared/spec/api_tags.ts` and referenced via `tags: [APITags.X.name]`.
+- Use `// # <route>` comments to separate sections.
+- Don't use deprecated Zod types — `z.email()` not `z.string().email()`.
+- Register named models for the OpenAPI doc with `.openapi("name")` on Zod object schemas (e.g. `UserSchema.openapi("user")`).
+- **Do not create an `index.ts` that re-exports specs** — import directly from the source file (e.g. `from "@lms/shared/spec/auth.spec"`).
 
 ### 2. Backend Modules (`backend/src/modules/*.ts`)
 
-Each domain has a router module (e.g., `auth.ts`). **Crucially**, you must use the custom classes from `route-typing.ts`:
+Each domain has a router module. **Crucially**, you must use the custom classes from `route-typing.ts`:
 
 - **`SafeOpenAPIHono`** instead of `OpenAPIHono`
 - **`SafeRouteHandler<typeof SomeSpec>`** for handler typing
@@ -105,48 +122,123 @@ The `SafeOpenAPIHono` wrapper **intercepts `c.json()` at runtime** and:
 3. Strips out fields not explicitly allowed by the Zod schema
 4. Enforces that `c.json()` is not called for statuses that have no JSON body in the spec (e.g., 204)
 
-**Do not bypass `safeOpenapi()`** — the regular `openapi()` method does not enforce response contracts.
+**Do not bypass `safeOpenapi()`** — the regular `openapi()` method does not enforce response contracts. (The root app in `index.ts` uses plain `OpenAPIHono` because it only chains routers; that's fine.)
 
-### 3. Database Layer (`backend/src/db/schema/`)
+### 3. Routing & Auth (`index.ts`)
 
-- **ORM**: Drizzle ORM with `pg-core`
-- **Enums**: `backend/src/db/schema/enums.ts` — use `pgEnum()` with snake_case names (e.g., `user_role_enum`)
-- **Tables**: Split into logical files (`users.ts`, `jointables.ts`).
-- **Column naming**: Use camelCase in TS, but specify snake_case DB names via string arguments (e.g., `varchar("mobile_number", { length: 20 })`).
-- **Auto-generated schema**: `drizzle/schema.ts` and `drizzle/relations.ts` are generated by Drizzle Kit introspection — do not hand-edit them.
-- **Raw SQL reference**: `shared/newSchema.psql` contains the canonical PostgreSQL DDL and conventions:
-  - Every editable entity gets `created_by`, `updated_by`, `created_at`, `updated_at`
-  - Immutable references = arrays of UUIDs
-  - Mutable references = join tables
-  - Add the `update_modified_column()` trigger for `updated_at` auto-update
+Route groups are mounted in `index.ts`. Auth is applied **per group** with `app.use("/<group>/*", requireAuth)` **before** `app.route(...)`:
+
+```ts
+app.route("/auth", authAPI);              // auth group: NOT globally gated (login, forgot/reset are public)
+app.use("/process/*", requireAuth);
+app.route("/process", processAPI);
+// ...same pattern for content, course, question, generated-session, tag, task, user
+```
+
+The `/auth` group is special — it is **not** behind a global `requireAuth`. Individual endpoints inside `auth.ts` opt into auth as needed (e.g. `authAPI.use("/register", requireAuth)` makes register admin-only, while login/forgot-password/reset-password remain public).
+
+The `requireAuth` middleware (`middlewares/auth.ts`) verifies a Bearer JWT (signed with `jose`, HS256) and sets two context variables:
+- `c.get("userId")` — the user's UUID (`sub` claim)
+- `c.get("roles")` — a `Record<processId, role>` map from the JWT payload (roles are **per-process**, not global)
+
+OpenAPI docs (Scalar) are served at `/docs` and `/openapi.json` **only when `NODE_ENV === "development"`**.
+
+### 4. Database Layer (`backend/src/db/schema/`)
+
+- **ORM**: Drizzle ORM (`node-postgres` driver) with `pg-core`
+- **Schema files are split by dependency layer** (important — imports must respect this ordering):
+  - `enums.ts` — `pgEnum()` definitions. Enum **values** are imported from `shared/enums.ts` (const arrays) so the same values are reused in Zod specs. Enum **names** are snake_case with `_enum` suffix (e.g. `user_role_enum`).
+  - `users_processes.ts` — `users`, `processes`, `batches` (no other table deps)
+  - `content_questions.ts` — `tags`, `contents`, `questions`, `questionOptions`, `generatedContentTags`, `generatedQuestionSessions` (depend on users + processes)
+  - `tasks_assignments_courses.ts` — `tasks`, `courses`, `courseModules`, `courseItems`, `courseEnrollments`, `enrollmentItemProgress`, `assignments`, `assignmentResponses` (depend on all prior tables)
+  - `jointables.ts` — join/association tables: `userProcesses`, `contentTags`, `questionTags`, `questionContentReferences`, `courseTags`, `taskQuestions`
+- **Column naming**: camelCase in TS, snake_case DB names via string args (e.g. `varchar("mobile_number", { length: 20 })`).
+- **Audit columns**: editable entities get `createdBy`, `updatedBy`, `createdAt`, `updatedAt` (all snake_case in DB). `created_at`/`updated_at` default to `CURRENT_TIMESTAMP`; `updated_at` is auto-maintained by the `update_modified_column()` trigger defined in SQL.
+- **References**: immutable references = arrays of UUIDs; mutable references = join tables.
+- **Auto-generated schema**: root `drizzle/` (`schema.ts`, `relations.ts`) is generated by Drizzle Kit introspection — **do not hand-edit**. Schema source of truth is `backend/src/db/schema/`.
+- **Raw SQL reference**: `shared/db-defn/effective-schema.psql` is the canonical PostgreSQL DDL (schema + all migrations folded together). New migrations go in `shared/db-defn/migration-YYYY-MM-DD.psql`.
 - **Never modify Drizzle schema files to satisfy type checks or specs.** The Drizzle schema must always reflect the actual database. If a column constraint or type needs to change, write a migration SQL file in `shared/db-defn/` first, ask the user to run it (do not run yourself), then update the Drizzle schema to match. Never deviate the schema from the database.
 
-### 4. Environment Variables (`backend/src/config/env.ts`)
+### 5. Caching (`backend/src/db/valkey-cache.ts`)
 
-Zod-validated. Required vars include `DATABASE_URL`, `JWT_SECRET_KEY`, `SMTP_EMAIL_USER`, `AWS_*` credentials, `CLOUDFRONT_BASE_URL`, `AI_SERVICE_URL`. The app exits with code 1 on startup if any required env var is missing or invalid.
+An optional **Valkey/Redis** cache layer plugs into Drizzle's cache API. It is enabled only when `VALKEY_URL` is set in env. When enabled with `{ global: true }`, it caches query results automatically (`strategy: "all"`) with a default TTL of 60s. Cache is invalidated on mutations via `onMutate({ tables })` — any cached key touching a mutated table is deleted. To use the cache explicitly on a query, pass Drizzle's cache options; otherwise the global strategy handles it.
+
+### 6. External Services
+
+- **AI service** (`utils/ai.ts`): calls `AI_SERVICE_URL` for two features:
+  - `autoTagContent` / `autoTagContentAsync` — fire-and-forget tagging of newly created content that has an `s3Key`. Called from the content create handler.
+  - `generateQuestions` — used by the generated-session module to create AI question sets.
+- **Email** (`utils/email.ts`): nodemailer over gmail. `sendRegistrationMail` uses the HTML template in `shared/registration-email.template.html` (imported as a raw string via `shared/html.d.ts`). Email failures are caught and logged — they never fail the request.
+
+### 7. Environment Variables (`backend/src/config/env.ts`)
+
+Zod-validated; the app **exits with code 1** on startup if any required env var is missing/invalid. `backend/.env` is gitignored. Required vars:
+
+- `DATABASE_URL`, `CLOUDFRONT_BASE_URL`, `AI_SERVICE_URL` (URLs)
+- `JWT_SECRET_KEY` (string), `JWT_EXPIRY` (default `7d`)
+- `SMTP_EMAIL_USER`, `SMTP_EMAIL_PASSWORD`, `SMTP_HOST` (default gmail), `SMTP_PORT` (default 587)
+- `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`
+- `VALKEY_URL` (optional — enables caching)
+- `NODE_ENV` (`development` | `production` | `test`), `PORT` (default 3080)
 
 ## Conventions & Style
 
-- **Formatter**: `oxfmt` with 4-space tabs, 120 print width, `arrowParens: avoid`, `sortImports: true`. Config in `.oxfmtrc.json`.
-- **Imports**: Use `type` imports where possible (Bun/tsconfig has `verbatimModuleSyntax: true` in shared).
-- **IDs**: Everything is **UUID** (`z.uuid()`). The old system used MongoDB ObjectIds; do not use them anywhere.
-- **Field naming**: The API expects the new simplified SQL column names directly from the frontend. No legacy field mapping in route handlers (e.g., `name` not `userName`, `text` not `questionText`).
-- **Paths**: Backend tsconfig maps `"@lms/shared/*"` to `"../shared/*"`.
+- **Formatter**: `oxfmt` — 4-space tabs, 120 print width, `arrowParens: avoid`, `sortImports: true`. Config in `.oxfmtrc.json` (JSON files use 2-space, 80 width).
+- **Imports**:
+  - Use `type` imports where possible (shared `tsconfig.json` has `verbatimModuleSyntax: true`).
+  - **Backend uses `.ts` extensions in relative imports** (e.g. `import env from "../config/env.ts"`). Shared specs do **not** use extensions (imported via the `@lms/shared/spec/*` path alias).
+  - Import directly from source files — **no barrel `index.ts` re-exports** (explicitly avoided; see `backend/README.md` and `shared/spec/README.md`).
+  - Import Drizzle table objects from their schema file directly (e.g. `import { users } from "../db/schema/users_processes.ts"`), respecting the dependency layering.
+- **No `Bun.*` APIs**: don't depend on Bun-specific libraries — keep the runtime swappable (per `backend/README.md`).
+- **IDs**: everything is **UUID** (`z.uuid()`). The old system used MongoDB ObjectIds; do not use them anywhere.
+- **Field naming**: the API expects the new simplified SQL column names (camelCase) directly. No legacy field mapping in handlers (e.g. `name` not `userName`, `text` not `questionText`).
+- **Paths**: backend `tsconfig.json` maps `"@lms/shared/*"` to `"../shared/*"`.
+- **Date serialization**: Drizzle returns `Date` objects for timestamps; handlers convert to ISO strings via `.toISOString()` in a `map*` helper before returning. Specs use `z.iso.datetime()`.
+- **Null vs undefined**: DB nullable columns yield `null`, but specs often expect `undefined` for optional fields. The `map*` helpers convert with `?? undefined`. When constructing inserts, pass `?? null` for optional FKs.
+- **Section comments**: use `// # <route>` in spec files and `// ── <Route> ──` in modules to separate endpoints.
+
+## Handler Patterns
+
+A typical handler follows this shape (see `modules/content.ts`, `modules/user.ts` for canonical examples):
+
+```ts
+const someHandler: SafeRouteHandler<typeof someSpec> = async c => {
+    const { param_id } = c.req.valid("param");      // validated path params (snake_case as in spec)
+    const body = c.req.valid("json");                // validated body
+    const query = c.req.valid("query");              // validated query (use ?? defaults for page/limit)
+
+    const [entity] = await db.select().from(table).where(eq(table.id, param_id)).limit(1);
+    if (!entity) return c.json({ message: "X not found" }, 404);
+
+    // ... business logic, mutations set createdBy/updatedBy from c.get("userId") ...
+
+    return c.json(mapEntity(updated), 200);          // map DB row → spec-shaped response
+};
+```
+
+- **Validation is automatic** — `c.req.valid("json"|"param"|"query")` returns Zod-parsed data. Do not manually validate or send 422s (the OpenAPI middleware handles 422 for invalid input).
+- **Existence checks** return `{ message }` with the appropriate 4xx status (404 for not-found, 409 for duplicates).
+- **`createdBy`/`updatedBy`** are always set from `c.get("userId")` on inserts/updates.
+- **Empty-body responses** (201/204 with no body): use `c.body(null, 201)` or `c.body(null, 204)` — **never** `c.json()` for these statuses (the safe wrapper will reject it).
 
 ## Testing
 
-There is **no test suite currently configured**. The project relies on:
-- `oxlint` for static analysis
+There is **no automated test suite**. The project relies on:
+- `bun run check` (tsgo typecheck) + `bun run lint` (oxlint) for static analysis
 - `SafeOpenAPIHono` runtime response validation as a form of contract testing
 - Manual testing via the dev server
+- `backend/scripts/test-cache.ts` — a manual integration script for cache behavior (not a unit test)
+- `backend/scripts/make-test-admin.ts` — seeds a test admin (`empId: TESTADMIN01`, password `@dmin`)
 
 If you add tests, follow the Bun test runner convention (`bun test`).
 
 ## Key Gotchas
 
-1. **Empty body responses**: For statuses like 201 or 204 with no body, do not call `c.json()`. Use `c.body(null, 201)` or `c.body(null, 204)`.
-2. **No multipart file uploads in routes.** `shared/migrating-routes.md` is explicit: "No files will be sent to the backend. Instead, a new route will be defined later to allow pre-signed S3 urls to be generated... all routes accept `application/json`." Do not add `multipart/form-data` routes; files go direct to S3.
-3. **Frontend is a skeleton** — `frontend/index.ts` and `shared/index.ts` are currently stubs.
-4. **`drizzle/` at root** contains auto-generated introspection output. Schema source of truth is `backend/src/db/schema/`. Run `drizzle-kit generate` and `drizzle-kit migrate` from the backend directory.
-5. **AWS Lambda cold starts**: The backend build tree-shakes and bundles everything into a single `dist/index.js` to minimize Lambda cold start time.
-6. **`shared/migrating-routes.md`** is the authoritative guide for what routes the frontend expects. When implementing a new domain, read that file first to see the exact method, path, query params, and body shape.
+1. **Empty body responses**: for 201/204 with no body, use `c.body(null, 201)` / `c.body(null, 204)`. Calling `c.json()` for a status with no JSON schema in the spec triggers a contract-breach 500.
+2. **No multipart file uploads in routes.** - files go direct to S3 via pre-signed URLs (route TBD); all routes accept `application/json`. Do not add `multipart/form-data` routes.
+3. **`/auth` is not globally auth-gated** — login, forgot-password, and reset-password are public. Only `/register` within the auth group requires auth (admin). All other route groups are gated by `requireAuth` in `index.ts`.
+4. **`drizzle/` at root** is gitignored auto-generated introspection output. Drizzle Kit config (`backend/src/config/drizzle.config.ts`) outputs there. Schema source of truth is `backend/src/db/schema/`.
+5. **AWS Lambda cold starts**: the backend build tree-shakes and bundles everything into a single `dist/index.js` to minimize cold start time.
+6. **Enum values are defined once** in `shared/enums.ts` and consumed by both the DB schema (`pgEnum`) and the Zod specs (`z.enum(...)`). Change them in one place.
+7. **Docs follow a template**: `docs/routes/*.md` per-route docs use the format in `docs/README.md` (Purpose / What it does / Request schema table / DB objects touched / Data transformations / Response contract). `docs/flows/*.md` documents cross-cutting flows.
+8. **`docs/` is the ground truth** for the route shapes and how they behave. When implementing a new domain, read the corresponding `docs/routes/<domain>.md` first for the exact method, path, query params, body shape, and response contract. (`shared/migrating-routes.md` is outdated — do not reference it.)
