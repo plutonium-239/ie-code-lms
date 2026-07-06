@@ -42,16 +42,15 @@ export class ValkeyCache extends Cache {
         config?: CacheConfig,
     ): Promise<void> {
         const ttl = config?.px ?? (config?.ex ? config.ex * 1000 : this.globalTtl);
-        const compositeKey = this.getCompositeKey(tables, isTag);
 
-        await this.kv.set(compositeKey, JSON.stringify(response), "PX", ttl);
+        await this.kv.set(key, JSON.stringify(response), "PX", ttl);
 
         for (const table of tables) {
             const keys = this.usedTablesPerKey[table];
             if (keys === undefined) {
-                this.usedTablesPerKey[table] = [compositeKey];
+                this.usedTablesPerKey[table] = [key];
             } else {
-                keys.push(compositeKey);
+                keys.push(key);
             }
         }
     }
@@ -86,11 +85,6 @@ export class ValkeyCache extends Cache {
                 this.usedTablesPerKey[tableName] = [];
             }
         }
-    }
-
-    private getCompositeKey(tables: string[], isTag: boolean): string {
-        if (isTag) return `__tag__${tables.join(",")}`;
-        return `__ct__${tables.sort().join(",")}`;
     }
 }
 
