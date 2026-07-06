@@ -2,8 +2,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 
 import env from "../config/env";
+import { valkeyCache } from "./valkey-cache";
 
 const client = new Client({ connectionString: env.DATABASE_URL });
 
 await client.connect();
-export const db = drizzle({ client });
+
+const cache = env.VALKEY_URL ? valkeyCache({ url: env.VALKEY_URL, global: true }) : undefined;
+
+export const db = drizzle({ client, cache });
