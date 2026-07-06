@@ -8,6 +8,6 @@ const client = new Client({ connectionString: env.DATABASE_URL });
 
 await client.connect();
 
-const cache = env.VALKEY_URL ? valkeyCache({ url: env.VALKEY_URL, global: true }) : undefined;
+const cache = env.VALKEY_URL ? valkeyCache({ url: env.VALKEY_URL, global: true, globalTtl: 60_000 }) : undefined;
 
 export const db = drizzle({ client, cache });
