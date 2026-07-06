@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { publishStatusValues, taskTypeValues } from "../enums";
+import { APITags } from "./api_tags";
 import { ErrorSchema } from "./common";
 
 // Shared Task Schema
@@ -56,6 +57,7 @@ const createTaskReqSchema = TaskSchema.pick({
 export const createTaskSpec = createRoute({
     method: "post",
     path: "/create",
+    tags: [APITags.Tasks.name],
     request: { body: { content: { "application/json": { schema: createTaskReqSchema } } } },
     responses: {
         201: { content: { "application/json": { schema: TaskSchema } }, description: "Task created successfully" },
@@ -86,6 +88,7 @@ const updateTaskReqSchema = TaskSchema.pick({
 export const updateTaskSpec = createRoute({
     method: "patch",
     path: "/update/{task_id}",
+    tags: [APITags.Tasks.name],
     request: {
         params: z.object({ task_id: z.uuid() }),
         body: { content: { "application/json": { schema: updateTaskReqSchema } } },
@@ -103,6 +106,7 @@ export const updateTaskSpec = createRoute({
 export const getTasksByProcessSpec = createRoute({
     method: "get",
     path: "/process/{process_id}",
+    tags: [APITags.Tasks.name],
     request: {
         params: z.object({ process_id: z.uuid() }),
         query: z
@@ -129,6 +133,7 @@ export const getTasksByProcessSpec = createRoute({
 export const getTaskByIdSpec = createRoute({
     method: "get",
     path: "/{task_id}",
+    tags: [APITags.Tasks.name],
     request: { params: z.object({ task_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: TaskSchema } }, description: "Task details" },
@@ -142,6 +147,7 @@ export const getTaskByIdSpec = createRoute({
 export const checkTaskTitleSpec = createRoute({
     method: "get",
     path: "/check-title/{process_id}",
+    tags: [APITags.Tasks.name],
     request: { params: z.object({ process_id: z.uuid() }), query: z.object({ title: z.string() }) },
     responses: {
         200: {

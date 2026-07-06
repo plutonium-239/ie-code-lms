@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { assignmentStatusValues, assignmentTypeValues } from "../enums";
+import { APITags } from "./api_tags";
 import { ErrorSchema } from "./common";
 
 // Shared Assignment Schema
@@ -49,6 +50,7 @@ const createAssignmentReqSchema = AssignmentSchema.pick({
 export const createAssignmentSpec = createRoute({
     method: "post",
     path: "/create",
+    tags: [APITags.Assignments.name],
     request: { body: { content: { "application/json": { schema: createAssignmentReqSchema } } } },
     responses: {
         201: {
@@ -69,6 +71,7 @@ export const createAssignmentSpec = createRoute({
 export const getAssignmentsByUserSpec = createRoute({
     method: "get",
     path: "/user/{process_id}/{user_id}",
+    tags: [APITags.Assignments.name],
     request: {
         params: z.object({ process_id: z.uuid(), user_id: z.uuid() }),
         query: z.object({
@@ -93,6 +96,7 @@ export const getAssignmentsByUserSpec = createRoute({
 export const getAssignmentsByProcessSpec = createRoute({
     method: "get",
     path: "/process/{process_id}",
+    tags: [APITags.Assignments.name],
     request: { params: z.object({ process_id: z.uuid() }) },
     responses: {
         200: {
@@ -109,6 +113,7 @@ export const getAssignmentsByProcessSpec = createRoute({
 export const getAssignmentByIdSpec = createRoute({
     method: "get",
     path: "/{assignment_id}",
+    tags: [APITags.Assignments.name],
     request: { params: z.object({ assignment_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: AssignmentSchema } }, description: "Assignment details" },
@@ -122,6 +127,7 @@ export const getAssignmentByIdSpec = createRoute({
 export const startAssignmentSpec = createRoute({
     method: "patch",
     path: "/start/{assignment_id}",
+    tags: [APITags.Assignments.name],
     request: { params: z.object({ assignment_id: z.uuid() }) },
     responses: {
         200: {
@@ -146,6 +152,7 @@ const submitAssignmentReqSchema = z.object({
 export const submitAssignmentSpec = createRoute({
     method: "patch",
     path: "/submit/{assignment_id}",
+    tags: [APITags.Assignments.name],
     request: {
         params: z.object({ assignment_id: z.uuid() }),
         body: { content: { "application/json": { schema: submitAssignmentReqSchema } } },
@@ -170,6 +177,7 @@ const assignTraineesReqSchema = z.object({
 export const assignTraineesSpec = createRoute({
     method: "post",
     path: "/assign/{assignment_id}",
+    tags: [APITags.Assignments.name],
     request: {
         params: z.object({ assignment_id: z.uuid() }),
         body: { content: { "application/json": { schema: assignTraineesReqSchema } } },

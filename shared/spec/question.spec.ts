@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
+import { APITags } from "./api_tags";
 import { ErrorSchema } from "./common";
 
 // Question Option Schema
@@ -56,6 +57,7 @@ const createQuestionReqSchema = QuestionSchema.pick({
 export const createQuestionSpec = createRoute({
     method: "post",
     path: "/create",
+    tags: [APITags.Questions.name],
     request: { body: { content: { "application/json": { schema: createQuestionReqSchema } } } },
     responses: {
         201: {
@@ -87,6 +89,7 @@ const updateQuestionReqSchema = QuestionSchema.pick({
 export const updateQuestionSpec = createRoute({
     method: "patch",
     path: "/update/{question_id}",
+    tags: [APITags.Questions.name],
     request: {
         params: z.object({ question_id: z.uuid() }),
         body: { content: { "application/json": { schema: updateQuestionReqSchema } } },
@@ -107,6 +110,7 @@ export const updateQuestionSpec = createRoute({
 export const checkQuestionTitleSpec = createRoute({
     method: "get",
     path: "/check-title/{process_id}",
+    tags: [APITags.Questions.name],
     request: { params: z.object({ process_id: z.uuid() }), query: z.object({ title: z.string() }) },
     responses: {
         200: {
@@ -122,6 +126,7 @@ export const checkQuestionTitleSpec = createRoute({
 export const getQuestionsByProcessSpec = createRoute({
     method: "get",
     path: "/process/{process_id}",
+    tags: [APITags.Questions.name],
     request: {
         params: z.object({ process_id: z.uuid() }),
         query: z.object({

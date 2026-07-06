@@ -1,9 +1,10 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { swaggerUI } from "@hono/swagger-ui";
+import { Scalar } from "@scalar/hono-api-reference";
 import { handle } from "hono/aws-lambda";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
+import scalarConfig from "./config/scalar.config";
 import { requireAuth } from "./middlewares/auth";
 import { assignmentAPI } from "./modules/assignment";
 import { authAPI } from "./modules/auth";
@@ -15,6 +16,8 @@ import { questionAPI } from "./modules/question";
 import { tagAPI } from "./modules/tag";
 import { taskAPI } from "./modules/task";
 import { userAPI } from "./modules/user";
+import env from "./config/env";
+import { APITags } from "@lms/shared/spec/api_tags";
 
 // using SafeOpenAPIHono doesn't matter here because this is just chaining routers together
 const app = new OpenAPIHono();
@@ -40,15 +43,10 @@ app.route("/task", taskAPI);
 app.use("/user/*", requireAuth);
 app.route("/user", userAPI);
 
-app.doc31("/openapi.json", {
-    openapi: "3.1.0",
-    info: {
-        title: "LMS API",
-        version: "1.0.0",
-    },
-});
-
-app.get("/docs", swaggerUI({ url: "/openapi.json" }));
+if (env.NODE_ENV === 'development') {
+    app.doc31("/openapi.json", { openapi: "3.1.0", info: { title: "LMS API", version: "1.0.0" }, tags: Object.values(APITags) });
+    app.get("/docs", Scalar(scalarConfig));
+}
 
 export const handler = handle(app);
 export default app;

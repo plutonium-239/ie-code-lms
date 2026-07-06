@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { processStatusValues, userRoleValues } from "../enums";
+import { APITags } from "./api_tags";
 import { ErrorSchema } from "./common";
 
 // Reusable Base Process Output Schema
@@ -35,6 +36,7 @@ const createProcessReqSchema = ProcessSchema.pick({
 export const createProcessSpec = createRoute({
     method: "post",
     path: "/create",
+    tags: [APITags.Processes.name],
     request: { body: { content: { "application/json": { schema: createProcessReqSchema } } } },
     responses: {
         201: {
@@ -62,6 +64,7 @@ const updateProcessReqSchema = ProcessSchema.pick({
 export const updateProcessSpec = createRoute({
     method: "patch",
     path: "/update/{process_id}",
+    tags: [APITags.Processes.name],
     request: {
         params: z.object({ process_id: z.uuid() }),
         body: { content: { "application/json": { schema: updateProcessReqSchema } } },
@@ -81,6 +84,7 @@ export const updateProcessSpec = createRoute({
 export const getAllProcessesSpec = createRoute({
     method: "get",
     path: "/all",
+    tags: [APITags.Processes.name],
     responses: {
         200: {
             content: { "application/json": { schema: ProcessSchema.array() } },
@@ -95,6 +99,7 @@ export const getAllProcessesSpec = createRoute({
 export const getProcessesByUserSpec = createRoute({
     method: "get",
     path: "/user-processes/{user_id}",
+    tags: [APITags.Processes.name],
     request: { params: z.object({ user_id: z.uuid() }) },
     responses: {
         200: {
@@ -111,6 +116,7 @@ export const getProcessesByUserSpec = createRoute({
 export const getProcessByIdSpec = createRoute({
     method: "get",
     path: "/{process_id}",
+    tags: [APITags.Processes.name],
     request: { params: z.object({ process_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: ProcessSchema } }, description: "Process details" },
@@ -135,6 +141,7 @@ const createBatchReqSchema = BatchSpec.pick({ name: true, startDate: true });
 export const createBatchInProcessSpec = createRoute({
     method: "post",
     path: "/batch/{process_id}",
+    tags: [APITags.Processes.name, APITags.Batches.name],
     request: {
         params: z.object({ process_id: z.uuid() }),
         body: { content: { "application/json": { schema: createBatchReqSchema } } },
@@ -151,6 +158,7 @@ export const createBatchInProcessSpec = createRoute({
 export const getBatchesByProcessSpec = createRoute({
     method: "get",
     path: "/batch/{process_id}",
+    tags: [APITags.Processes.name, APITags.Batches.name],
     request: { params: z.object({ process_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: BatchSpec.array() } }, description: "All batches fetched" },
@@ -169,6 +177,7 @@ const addUsersToBatchReqSchema = z.object({
 export const addUsersToProcessSpec = createRoute({
     method: "post",
     path: "/users/{batch_id}",
+    tags: [APITags.Processes.name, APITags.Batches.name],
     request: {
         params: z.object({ batch_id: z.uuid() }),
         body: { content: { "application/json": { schema: addUsersToBatchReqSchema } } },
@@ -192,6 +201,7 @@ const directEnrollReqSchema = z.object({
 export const directEnrollSpec = createRoute({
     method: "post",
     path: "/enroll/{process_id}",
+    tags: [APITags.Processes.name, APITags.Batches.name],
     request: {
         params: z.object({ process_id: z.uuid() }),
         body: { content: { "application/json": { schema: directEnrollReqSchema } } },
@@ -215,6 +225,7 @@ const processStatsSchema = z.object({
 export const getProcessStatsSpec = createRoute({
     method: "get",
     path: "/stats/{process_id}",
+    tags: [APITags.Processes.name, APITags.Stats.name],
     request: { params: z.object({ process_id: z.uuid() }) },
     responses: {
         200: {
@@ -233,6 +244,7 @@ const blockUserReqSchema = z.object({ action: z.enum(["block", "unblock"]) });
 export const blockUserSpec = createRoute({
     method: "patch",
     path: "/users/block/{process_id}/{user_id}",
+    tags: [APITags.Processes.name],
     request: {
         params: z.object({ process_id: z.uuid(), user_id: z.uuid() }),
         body: { content: { "application/json": { schema: blockUserReqSchema } } },

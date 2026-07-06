@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
+import { APITags } from "./api_tags";
 import { ErrorSchema } from "./common";
 
 // Shared Tag Schema
@@ -25,6 +26,7 @@ const createTagReqSchema = TagSchema.pick({ name: true, processId: true, color: 
 export const createTagSpec = createRoute({
     method: "post",
     path: "/create",
+    tags: [APITags.Tags.name],
     request: { body: { content: { "application/json": { schema: createTagReqSchema } } } },
     responses: {
         201: { content: { "application/json": { schema: TagSchema } }, description: "Tag created successfully" },
@@ -43,6 +45,7 @@ export const createTagSpec = createRoute({
 export const getTagsByProcessSpec = createRoute({
     method: "get",
     path: "/process/{process_id}",
+    tags: [APITags.Tags.name],
     request: { params: z.object({ process_id: z.uuid() }), query: z.object({ q: z.string().optional() }) },
     responses: {
         200: {
@@ -61,6 +64,7 @@ const updateTagReqSchema = TagSchema.pick({ name: true, color: true, description
 export const updateTagSpec = createRoute({
     method: "patch",
     path: "/update/{id}",
+    tags: [APITags.Tags.name],
     request: {
         params: z.object({ id: z.uuid() }),
         body: { content: { "application/json": { schema: updateTagReqSchema } } },
@@ -78,6 +82,7 @@ export const updateTagSpec = createRoute({
 export const getContentTagsSpec = createRoute({
     method: "get",
     path: "/content-generated/{content_id}",
+    tags: [APITags.Tags.name, APITags.AITagging.name],
     request: { params: z.object({ content_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: TagSchema.array() } }, description: "List of content tags" },
@@ -95,6 +100,7 @@ const reviewContentTagsReqSchema = z.object({
 export const reviewContentTagsSpec = createRoute({
     method: "put",
     path: "/content-generated/review",
+    tags: [APITags.Tags.name, APITags.AITagging.name],
     request: { body: { content: { "application/json": { schema: reviewContentTagsReqSchema } } } },
     responses: {
         200: {
@@ -111,6 +117,7 @@ export const reviewContentTagsSpec = createRoute({
 export const acceptContentTagsSpec = createRoute({
     method: "patch",
     path: "/content-generated/accept/{content_id}",
+    tags: [APITags.Tags.name, APITags.AITagging.name],
     request: { params: z.object({ content_id: z.uuid() }) },
     responses: {
         200: {

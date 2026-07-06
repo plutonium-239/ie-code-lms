@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { assignmentStatusValues, assignmentTypeValues, progressStatusValues, publishStatusValues } from "../enums";
+import { APITags } from "./api_tags";
 import { ErrorSchema } from "./common";
 
 export const ItemSchema = z.object({
@@ -78,6 +79,7 @@ const createCourseReqSchema = CourseSchema.pick({
 export const createCourseSpec = createRoute({
     method: "post",
     path: "/create",
+    tags: [APITags.Courses.name],
     request: { body: { content: { "application/json": { schema: createCourseReqSchema } } } },
     responses: {
         201: { content: { "application/json": { schema: CourseSchema } }, description: "Course created successfully" },
@@ -92,6 +94,7 @@ export const createCourseSpec = createRoute({
 export const getAllCoursesSpec = createRoute({
     method: "get",
     path: "/all/{process_id}",
+    tags: [APITags.Courses.name],
     request: { params: z.object({ process_id: z.uuid() }) },
     responses: {
         200: {
@@ -108,6 +111,7 @@ export const getAllCoursesSpec = createRoute({
 export const getCourseByIdSpec = createRoute({
     method: "get",
     path: "/{course_id}",
+    tags: [APITags.Courses.name],
     request: { params: z.object({ course_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: CourseSchema } }, description: "Course details" },
@@ -125,6 +129,7 @@ const updateCourseReqSchema = CourseSchema.pick({ title: true, description: true
 export const updateCourseSpec = createRoute({
     method: "patch",
     path: "/update/{course_id}",
+    tags: [APITags.Courses.name],
     request: {
         params: z.object({ course_id: z.uuid() }),
         body: { content: { "application/json": { schema: updateCourseReqSchema } } },
@@ -142,6 +147,7 @@ export const updateCourseSpec = createRoute({
 export const getAssigneeListSpec = createRoute({
     method: "get",
     path: "/assignees/{course_id}",
+    tags: [APITags.Courses.name],
     request: { params: z.object({ course_id: z.uuid() }) },
     responses: {
         200: {
@@ -163,6 +169,7 @@ const assignCourseReqSchema = z.object({
 export const assignCourseSpec = createRoute({
     method: "post",
     path: "/assign/{course_id}",
+    tags: [APITags.Courses.name],
     request: {
         params: z.object({ course_id: z.uuid() }),
         body: { content: { "application/json": { schema: assignCourseReqSchema } } },
@@ -183,6 +190,7 @@ export const assignCourseSpec = createRoute({
 export const checkCourseTitleSpec = createRoute({
     method: "get",
     path: "/check-title/{process_id}",
+    tags: [APITags.Courses.name],
     request: { params: z.object({ process_id: z.uuid() }), query: z.object({ query: z.string() }) },
     responses: {
         200: {
@@ -198,6 +206,7 @@ export const checkCourseTitleSpec = createRoute({
 export const getMyEnrollmentsSpec = createRoute({
     method: "get",
     path: "/enrollments/{process_id}/{user_id}",
+    tags: [APITags.Courses.name, APITags.Enrollments.name],
     request: { params: z.object({ process_id: z.uuid(), user_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: EnrollmentSchema.array() } }, description: "User enrollments" },
@@ -211,6 +220,7 @@ export const getMyEnrollmentsSpec = createRoute({
 export const getEnrollmentByIdSpec = createRoute({
     method: "get",
     path: "/enrollment/{enrollment_id}",
+    tags: [APITags.Courses.name, APITags.Enrollments.name],
     request: { params: z.object({ enrollment_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: EnrollmentSchema } }, description: "Enrollment details" },
@@ -251,6 +261,7 @@ const enrollmentProgressResponseSchema = z.object({
 export const getEnrollmentProgressSpec = createRoute({
     method: "get",
     path: "/progress/{enrollment_id}",
+    tags: [APITags.Courses.name, APITags.Enrollments.name],
     request: { params: z.object({ enrollment_id: z.uuid() }) },
     responses: {
         200: {
@@ -267,6 +278,7 @@ export const getEnrollmentProgressSpec = createRoute({
 export const startCourseItemSpec = createRoute({
     method: "patch",
     path: "/progress/{enrollment_id}/start/{item_id}",
+    tags: [APITags.Courses.name, APITags.Enrollments.name],
     request: { params: z.object({ enrollment_id: z.uuid(), item_id: z.uuid() }) },
     responses: {
         200: {
@@ -291,6 +303,7 @@ const submitCourseItemReqSchema = z.object({
 export const submitCourseItemSpec = createRoute({
     method: "patch",
     path: "/progress/{enrollment_id}/submit/{item_id}",
+    tags: [APITags.Courses.name, APITags.Enrollments.name],
     request: {
         params: z.object({ enrollment_id: z.uuid(), item_id: z.uuid() }),
         body: { content: { "application/json": { schema: submitCourseItemReqSchema } } },

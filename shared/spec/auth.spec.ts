@@ -1,6 +1,7 @@
 import { createRoute } from "@hono/zod-openapi";
 import { z } from "zod";
 
+import { APITags } from "./api_tags";
 import { ErrorSchema } from "./common";
 import { UserSchema } from "./user.spec";
 
@@ -17,6 +18,7 @@ const registerReqSchema = UserSchema.pick({
 export const registerSpec = createRoute({
     method: "post",
     path: "/register",
+    tags: [APITags.Auth.name],
     request: { body: { content: { "application/json": { schema: registerReqSchema } } } },
     responses: {
         201: { description: "A new user is registered successfully" },
@@ -36,6 +38,7 @@ const loginReqSchema = z.object({ empId: z.string(), password: z.string() });
 export const loginSpec = createRoute({
     method: "post",
     path: "/login",
+    tags: [APITags.Auth.name],
     request: { body: { content: { "application/json": { schema: loginReqSchema } } } },
     responses: {
         200: {
@@ -58,6 +61,7 @@ const forgotPasswordReqSchema = z.object({ empId: z.string() });
 export const forgotPasswordSpec = createRoute({
     method: "post",
     path: "/forgot-password",
+    tags: [APITags.Auth.name],
     request: { body: { content: { "application/json": { schema: forgotPasswordReqSchema } } } },
     responses: {
         200: {
@@ -84,6 +88,7 @@ const resetPasswordReqSchema = z
 export const resetPasswordSpec = createRoute({
     method: "post",
     path: "/reset-password",
+    tags: [APITags.Auth.name],
     request: { body: { content: { "application/json": { schema: resetPasswordReqSchema } } } },
     responses: {
         204: { description: "Password reset successful" },

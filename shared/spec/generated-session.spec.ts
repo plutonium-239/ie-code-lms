@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
+import { APITags } from "./api_tags";
 import { ErrorSchema } from "./common";
 
 // Shared Generated Session Schema
@@ -33,6 +34,7 @@ const generateSessionReqSchema = GeneratedSessionSchema.pick({
 export const generateSessionSpec = createRoute({
     method: "post",
     path: "/create/{process_id}",
+    tags: [APITags.GeneratedSessions.name],
     request: {
         params: z.object({ process_id: z.uuid() }),
         body: { content: { "application/json": { schema: generateSessionReqSchema } } },
@@ -53,6 +55,7 @@ export const generateSessionSpec = createRoute({
 export const getAllSessionsSpec = createRoute({
     method: "get",
     path: "/all/{process_id}",
+    tags: [APITags.GeneratedSessions.name],
     request: { params: z.object({ process_id: z.uuid() }) },
     responses: {
         200: {
@@ -71,6 +74,7 @@ const bulkChangeSessionStatusReqSchema = z.object({ newStatus: z.enum(["Draft", 
 export const bulkChangeSessionStatusSpec = createRoute({
     method: "patch",
     path: "/{session_id}",
+    tags: [APITags.GeneratedSessions.name],
     request: {
         params: z.object({ session_id: z.uuid() }),
         body: { content: { "application/json": { schema: bulkChangeSessionStatusReqSchema } } },

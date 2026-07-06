@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { userPermissionValues, userRoleValues } from "../enums";
+import { APITags } from "./api_tags";
 import { ErrorSchema } from "./common";
 
 // Shared User Schema (no role — role is per-process, read from JWT)
@@ -25,6 +26,7 @@ const UserWithRoleSchema = UserSchema.extend({ role: z.enum(userRoleValues) }).o
 export const getUsersByProcessSpec = createRoute({
     method: "get",
     path: "/process/{process_id}",
+    tags: [APITags.Users.name],
     request: {
         params: z.object({ process_id: z.uuid() }),
         query: z.object({
@@ -49,6 +51,7 @@ export const getUsersByProcessSpec = createRoute({
 export const getMeSpec = createRoute({
     method: "get",
     path: "/me",
+    tags: [APITags.Users.name],
     responses: {
         200: { content: { "application/json": { schema: UserSchema } }, description: "Current user details" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "User not found" },
@@ -68,6 +71,7 @@ const updateUserReqSchema = UserSchema.pick({
 export const updateUserSpec = createRoute({
     method: "patch",
     path: "/update",
+    tags: [APITags.Users.name],
     request: { body: { content: { "application/json": { schema: updateUserReqSchema } } } },
     responses: {
         200: { content: { "application/json": { schema: UserSchema } }, description: "User updated successfully" },
@@ -82,6 +86,7 @@ export const updateUserSpec = createRoute({
 export const emailAvailabilitySpec = createRoute({
     method: "get",
     path: "/email",
+    tags: [APITags.Users.name],
     request: { query: z.object({ email: z.email() }) },
     responses: {
         200: {
@@ -97,6 +102,7 @@ export const emailAvailabilitySpec = createRoute({
 export const empIdAvailabilitySpec = createRoute({
     method: "get",
     path: "/empid",
+    tags: [APITags.Users.name],
     request: { query: z.object({ empId: z.string() }) },
     responses: {
         200: {

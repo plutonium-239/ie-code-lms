@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { contentTypeValues, difficultyLevelValues, publishStatusValues, taggingStatusValues } from "../enums";
+import { APITags } from "./api_tags";
 import { ErrorSchema } from "./common";
 
 // Shared Content Schema
@@ -39,6 +40,7 @@ const createContentReqSchema = ContentSchema.pick({
 export const createContentSpec = createRoute({
     method: "post",
     path: "/create",
+    tags: [APITags.Content.name],
     request: { body: { content: { "application/json": { schema: createContentReqSchema } } } },
     responses: {
         201: {
@@ -65,6 +67,7 @@ const updateContentReqSchema = ContentSchema.pick({
 export const updateContentSpec = createRoute({
     method: "patch",
     path: "/update/{content_id}",
+    tags: [APITags.Content.name],
     request: {
         params: z.object({ content_id: z.uuid() }),
         body: { content: { "application/json": { schema: updateContentReqSchema } } },
@@ -85,6 +88,7 @@ export const updateContentSpec = createRoute({
 export const getContentByProcessSpec = createRoute({
     method: "get",
     path: "/process/{process_id}",
+    tags: [APITags.Content.name],
     request: {
         params: z.object({ process_id: z.uuid() }),
         query: z
@@ -111,6 +115,7 @@ export const getContentByProcessSpec = createRoute({
 export const getContentByIdSpec = createRoute({
     method: "get",
     path: "/{content_id}",
+    tags: [APITags.Content.name],
     request: { params: z.object({ content_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: ContentSchema } }, description: "Content details" },
@@ -124,6 +129,7 @@ export const getContentByIdSpec = createRoute({
 export const checkContentTitleSpec = createRoute({
     method: "get",
     path: "/check-title/{process_id}",
+    tags: [APITags.Content.name],
     request: { params: z.object({ process_id: z.uuid() }), query: z.object({ title: z.string() }) },
     responses: {
         200: {
