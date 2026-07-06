@@ -1,5 +1,6 @@
-import { OpenAPIHono, RouteConfig, RouteHandler } from "@hono/zod-openapi";
-import { Env, Schema, TypedResponse } from "hono";
+import { OpenAPIHono } from "@hono/zod-openapi";
+import type { RouteConfig, RouteHandler } from "@hono/zod-openapi";
+import type { Env, Schema, TypedResponse } from "hono";
 import { z } from "zod";
 
 type ParseStatus<T> = T extends number ? T : T extends `${infer N extends number}` ? N : any;
@@ -8,14 +9,33 @@ type SafeResponse<R extends RouteConfig> = {
     [Status in keyof R["responses"]]: R["responses"][Status] extends {
         content: { "application/json": { schema: infer Schema } };
     }
-        ? Schema extends z.ZodType
-            ? Response & TypedResponse<z.infer<Schema>, ParseStatus<Status>, "json">
-            : never
+        ? Response & TypedResponse<z.infer<Schema>, ParseStatus<Status>, "json">
         : Response & TypedResponse<unknown, ParseStatus<Status>, any>;
 }[keyof R["responses"]];
 
+// Extract the JSON data type required for a given status code from the route config
+// z.infer<T> in Zod 4 pattern-matches on { _zod: { output: any } } and returns
+// T["_zod"]["output"], or unknown if T is not a Zod type. No z.ZodType guard needed.
+type JsonDataForStatus<R extends RouteConfig, Status> = Status extends keyof R["responses"]
+    ? R["responses"][Status] extends {
+          content: { "application/json": { schema: infer Schema } };
+      }
+        ? z.infer<Schema>
+        : unknown
+    : unknown;
+
+// A context where c.json() is overloaded per documented status code,
+// constraining its data argument to z.infer<ResponseSchema> for that status.
+type SafeContext<R extends RouteConfig> = Omit<Parameters<RouteHandler<R>>[0], "json"> & {
+    json: <Status extends keyof R["responses"] & (string | number)>(
+        data: JsonDataForStatus<R, Status>,
+        status: Status extends `${infer N extends number}` ? N : Status,
+        headers?: any,
+    ) => SafeResponse<R>;
+};
+
 export type SafeRouteHandler<R extends RouteConfig> = (
-    c: Parameters<RouteHandler<R>>[0],
+    c: SafeContext<R>,
 ) => SafeResponse<R> | Promise<SafeResponse<R>>;
 
 export class SafeOpenAPIHono<
@@ -72,7 +92,7 @@ export class SafeOpenAPIHono<
                             `🚨 [API Contract Breach] Outbound response failed schema validation!\n` +
                                 `Route: ${route.method.toUpperCase()} ${route.path} (Status: ${status})\n` +
                                 `Errors:`,
-                            JSON.stringify(result.error.format(), null, 2),
+                            JSON.stringify(z.treeifyError(result.error), null, 2),
                         );
 
                         return originalJson(

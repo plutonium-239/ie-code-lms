@@ -1,5 +1,6 @@
 import {
     checkContentTitleSpec,
+    ContentSchema,
     createContentSpec,
     getContentByIdSpec,
     getContentByProcessSpec,
@@ -12,8 +13,17 @@ import { contents, tags } from "../db/schema/content_questions.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { autoTagContentAsync } from "../utils/ai.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { z } from "zod";
 
 export const contentAPI = new SafeOpenAPIHono();
+
+function mapContent(content: typeof contents.$inferSelect): z.infer<typeof ContentSchema> {
+    return {
+        ...content,
+        createdAt: content.createdAt.toISOString(),
+        updatedAt: content.updatedAt.toISOString(),
+    }
+}
 
 // ── Create Content ──────────────────────────────────────
 
@@ -40,7 +50,7 @@ const createContentHandler: SafeRouteHandler<typeof createContentSpec> = async c
         });
     }
 
-    return c.json(content, 201);
+    return c.json(mapContent(content), 201);
 };
 
 contentAPI.safeOpenapi(createContentSpec, createContentHandler);
@@ -60,7 +70,7 @@ const updateContentHandler: SafeRouteHandler<typeof updateContentSpec> = async c
         .where(eq(contents.id, content_id))
         .returning();
 
-    return c.json(updated, 200);
+    return c.json(mapContent(updated), 200);
 };
 
 contentAPI.safeOpenapi(updateContentSpec, updateContentHandler);
@@ -85,7 +95,7 @@ const getContentByProcessHandler: SafeRouteHandler<typeof getContentByProcessSpe
     const offset = (page - 1) * limit;
 
     const result = await db.select().from(contents).where(conditions).limit(limit).offset(offset);
-    return c.json(result, 200);
+    return c.json(result.map(mapContent), 200);
 };
 
 contentAPI.safeOpenapi(getContentByProcessSpec, getContentByProcessHandler);
@@ -96,7 +106,7 @@ const getContentByIdHandler: SafeRouteHandler<typeof getContentByIdSpec> = async
     const { content_id } = c.req.valid("param");
     const [content] = await db.select().from(contents).where(eq(contents.id, content_id)).limit(1);
     if (!content) return c.json({ message: "Content not found" }, 404);
-    return c.json(content, 200);
+    return c.json(mapContent(content), 200);
 };
 
 contentAPI.safeOpenapi(getContentByIdSpec, getContentByIdHandler);

@@ -57,7 +57,7 @@ const getUsersByProcessHandler: SafeRouteHandler<typeof getUsersByProcessSpec> =
             mobileNumber: u.mobileNumber ?? undefined,
             permissions: u.permissions ?? undefined,
             profilePicture: u.profilePicture ?? undefined,
-            createdAt: u.createdAt,
+            createdAt: u.createdAt.toISOString(),
             role: roleMap.get(u.id)!,
         })),
         200,
@@ -83,7 +83,7 @@ const getMeHandler: SafeRouteHandler<typeof getMeSpec> = async c => {
             mobileNumber: user.mobileNumber ?? undefined,
             permissions: user.permissions ?? undefined,
             profilePicture: user.profilePicture ?? undefined,
-            createdAt: user.createdAt,
+            createdAt: user.createdAt.toISOString(),
         },
         200,
     );
@@ -111,7 +111,7 @@ const updateUserHandler: SafeRouteHandler<typeof updateUserSpec> = async c => {
             mobileNumber: updated.mobileNumber ?? undefined,
             permissions: updated.permissions ?? undefined,
             profilePicture: updated.profilePicture ?? undefined,
-            createdAt: updated.createdAt,
+            createdAt: updated.createdAt.toISOString(),
         },
         200,
     );

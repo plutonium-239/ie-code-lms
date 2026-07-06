@@ -12,6 +12,7 @@
     "dev": "bun run --parallel dev:*",
     "build:backend": "bun run --filter @lms/backend build",
     "build:frontend": "bun run --filter @lms/frontend build",
+    "check": "tsgo --noEmit",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",
@@ -19,6 +20,7 @@
     "quality": "bun run lint && bun run fmt:check"
   },
   "devDependencies": {
+    "@typescript/native-preview": "^7.0.0-dev.20260607.1",
     "oxfmt": "^0.51.0",
     "oxlint": "^1.66.0"
   }

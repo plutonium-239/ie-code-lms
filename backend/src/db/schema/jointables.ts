@@ -16,10 +16,10 @@ export const userProcesses = pgTable(
         batchId: uuid("batch_id"),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
     },

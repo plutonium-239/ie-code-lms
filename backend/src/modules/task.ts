@@ -3,6 +3,7 @@ import {
     createTaskSpec,
     getTaskByIdSpec,
     getTasksByProcessSpec,
+    TaskSchema,
     updateTaskSpec,
 } from "@lms/shared/spec/task.spec";
 import { and, count, eq, inArray, sum } from "drizzle-orm";
@@ -13,6 +14,7 @@ import { taskQuestions } from "../db/schema/jointables.ts";
 import { tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { z } from "zod";
 
 export const taskAPI = new SafeOpenAPIHono();
 
@@ -43,25 +45,24 @@ async function getTaskQuestionIdsBatch(taskIds: string[]): Promise<Map<string, s
     return map;
 }
 
-function mapTask(row: typeof tasks.$inferSelect, questionIds: string[]) {
+function mapTask(task: typeof tasks.$inferSelect, questionIds: string[]): z.infer<typeof TaskSchema> {
     return {
-        id: row.id,
-        title: row.title,
-        type: row.type,
-        processId: row.processId,
-        description: row.description ?? undefined,
-        dueDate: row.dueDate ?? undefined,
-        maxAttempts: row.maxAttempts ?? undefined,
-        duration: row.duration ?? undefined,
-        passingPercentage: row.passingPercentage ?? undefined,
-        maxMarks: row.maxMarks ?? undefined,
-        numEasy: row.numEasy ?? undefined,
-        numMedium: row.numMedium ?? undefined,
-        numHard: row.numHard ?? undefined,
-        status: row.status,
+        ...task,
+        
+        description: task.description ?? undefined,
+        maxAttempts: task.maxAttempts ?? undefined,
+        duration: task.duration ?? undefined,
+        passingPercentage: task.passingPercentage ?? undefined,
+        maxMarks: task.maxMarks ?? undefined,
+        numEasy: task.numEasy ?? undefined,
+        numMedium: task.numMedium ?? undefined,
+        numHard: task.numHard ?? undefined,
+
         questions: questionIds,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
+
+        dueDate: task.dueDate?.toISOString(),
+        createdAt: task.createdAt?.toISOString(),
+        updatedAt: task.updatedAt?.toISOString(),
     };
 }
 
@@ -141,7 +142,7 @@ const createTaskHandler: SafeRouteHandler<typeof createTaskSpec> = async c => {
             type: body.type,
             processId: body.processId,
             description: body.description,
-            dueDate: body.dueDate,
+            dueDate: body.dueDate ? new Date(body.dueDate) : null,
             maxAttempts: body.maxAttempts,
             duration: body.duration,
             passingPercentage: body.passingPercentage,
@@ -258,6 +259,7 @@ const updateTaskHandler: SafeRouteHandler<typeof updateTaskSpec> = async c => {
             ...taskFields,
             ...(computedMaxMarks !== undefined ? { maxMarks: computedMaxMarks } : {}),
             updatedBy: c.get("userId"),
+            dueDate: taskFields.dueDate ? new Date(taskFields.dueDate) : null
         })
         .where(eq(tasks.id, task_id))
         .returning();

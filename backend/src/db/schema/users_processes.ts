@@ -31,9 +31,9 @@ export const users = pgTable(
         online: boolean().default(false),
         isTempPasswordUpdated: boolean("is_temp_password_updated").default(false).notNull(),
         passwordResetToken: text("password_reset_token"),
-        passwordResetTokenExpiry: timestamp("password_reset_token_expiry", { withTimezone: true, mode: "string" }),
+        passwordResetTokenExpiry: timestamp("password_reset_token_expiry", { withTimezone: true, mode: "date" }),
         createdBy: uuid("created_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
     },
@@ -59,10 +59,10 @@ export const processes = pgTable(
         maxTrainees: integer("max_trainees"),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
     },
@@ -79,10 +79,10 @@ export const batches = pgTable(
         id: uuid().defaultRandom().primaryKey().notNull(),
         name: varchar({ length: 255 }).notNull(),
         processId: uuid("process_id").notNull(),
-        startDate: date("start_date"),
+        startDate: date("start_date" , {mode: "date"}),
         status: batchStatusEnum().notNull(),
         createdBy: uuid("created_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
     },

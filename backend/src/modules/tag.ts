@@ -5,6 +5,7 @@ import {
     getTagsByProcessSpec,
     reviewContentTagsSpec,
     updateTagSpec,
+    TagSchema
 } from "@lms/shared/spec/tag.spec";
 import { and, eq, ilike, inArray } from "drizzle-orm";
 
@@ -13,6 +14,7 @@ import { contents, generatedContentTags, tags } from "../db/schema/content_quest
 import { contentTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { map, z } from "zod";
 
 export const tagAPI = new SafeOpenAPIHono();
 
@@ -25,6 +27,14 @@ function generateColorFromName(name: string): string {
     }
     const h = Math.abs(hash) % 360;
     return `hsl(${h}, 65%, 50%)`;
+}
+
+function mapTag(tag: typeof tags.$inferSelect): z.infer<typeof TagSchema> {
+    return {
+        ...tag,
+        createdAt: tag.createdAt.toISOString(),
+        updatedAt: tag.updatedAt.toISOString(),
+    }
 }
 
 // ── Create Tag ──────────────────────────────────────────
@@ -59,7 +69,7 @@ const createTagHandler: SafeRouteHandler<typeof createTagSpec> = async c => {
         })
         .returning();
 
-    return c.json(tag, 201);
+    return c.json(mapTag(tag), 201);
 };
 
 tagAPI.safeOpenapi(createTagSpec, createTagHandler);
@@ -76,7 +86,7 @@ const getTagsByProcessHandler: SafeRouteHandler<typeof getTagsByProcessSpec> = a
     const conditions = and(eq(tags.processId, process_id), query.q ? ilike(tags.name, `%${query.q}%`) : undefined);
 
     const result = await db.select().from(tags).where(conditions);
-    return c.json(result, 200);
+    return c.json(result.map(mapTag), 200);
 };
 
 tagAPI.safeOpenapi(getTagsByProcessSpec, getTagsByProcessHandler);
@@ -96,7 +106,7 @@ const updateTagHandler: SafeRouteHandler<typeof updateTagSpec> = async c => {
         .where(eq(tags.id, id))
         .returning();
 
-    return c.json(updated, 200);
+    return c.json(mapTag(updated), 200);
 };
 
 tagAPI.safeOpenapi(updateTagSpec, updateTagHandler);
@@ -119,10 +129,9 @@ const getContentTagsHandler: SafeRouteHandler<typeof getContentTagsSpec> = async
             id: gt.id,
             name: gt.tagName,
             processId: content.processId,
-            color: "#6366f1",
-            description: undefined,
-            createdAt: gt.createdAt,
-            updatedAt: gt.updatedAt,
+            color: generateColorFromName(gt.tagName),
+            createdAt: gt.createdAt.toISOString(),
+            updatedAt: gt.updatedAt.toISOString(),
         })),
         200,
     );
@@ -162,10 +171,9 @@ const reviewContentTagsHandler: SafeRouteHandler<typeof reviewContentTagsSpec> =
             id: gt.id,
             name: gt.tagName,
             processId: processIdMap.get(gt.contentId) ?? "",
-            color: "#6366f1",
-            description: undefined,
-            createdAt: gt.createdAt,
-            updatedAt: gt.updatedAt,
+            color: generateColorFromName(gt.tagName),
+            createdAt: gt.createdAt.toISOString(),
+            updatedAt: gt.updatedAt.toISOString(),
         })),
         200,
     );
@@ -202,17 +210,17 @@ const acceptContentTagsHandler: SafeRouteHandler<typeof acceptContentTagsSpec> =
     const createdTags =
         tagsToCreate.length > 0
             ? await db
-                  .insert(tags)
-                  .values(
-                      tagsToCreate.map(gt => ({
-                          name: gt.tagName,
-                          processId: content.processId,
-                          color: "#6366f1",
-                          createdBy: c.get("userId"),
-                          updatedBy: c.get("userId"),
-                      })),
-                  )
-                  .returning()
+                .insert(tags)
+                .values(
+                    tagsToCreate.map(gt => ({
+                        name: gt.tagName,
+                        processId: content.processId,
+                        color: generateColorFromName(gt.tagName),  
+                        createdBy: c.get("userId"),
+                        updatedBy: c.get("userId"),
+                    })),
+                )
+                .returning()
             : [];
 
     const allTagIds = [...Array.from(existingByName.values()), ...createdTags.map(t => t.id)];
@@ -231,7 +239,7 @@ const acceptContentTagsHandler: SafeRouteHandler<typeof acceptContentTagsSpec> =
         .where(eq(contents.id, content_id));
 
     const resultTags = await db.select().from(tags).where(inArray(tags.id, allTagIds));
-    return c.json(resultTags, 200);
+    return c.json(resultTags.map(mapTag), 200);
 };
 
 tagAPI.safeOpenapi(acceptContentTagsSpec, acceptContentTagsHandler);

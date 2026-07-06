@@ -26,7 +26,7 @@ export const tasks = pgTable(
         type: taskTypeEnum().notNull(),
         description: text(),
         processId: uuid("process_id").notNull(),
-        dueDate: timestamp("due_date", { withTimezone: true, mode: "string" }),
+        dueDate: timestamp("due_date", { withTimezone: true, mode: "date" }),
         maxAttempts: integer("max_attempts").default(3),
         duration: integer(),
         passingPercentage: integer("passing_percentage"),
@@ -37,10 +37,10 @@ export const tasks = pgTable(
         status: publishStatusEnum().default("Draft").notNull(),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
     },
@@ -67,10 +67,10 @@ export const courses = pgTable(
         status: publishStatusEnum().default("Draft").notNull(),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
     },
@@ -145,11 +145,11 @@ export const courseEnrollments = pgTable(
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
         status: assignmentStatusEnum().default("Pending").notNull(),
-        dueDate: timestamp("due_date", { withTimezone: true, mode: "string" }).notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+        dueDate: timestamp("due_date", { withTimezone: true, mode: "date" }).notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
     },
@@ -198,7 +198,7 @@ export const enrollmentItemProgress = pgTable(
         qualified: boolean().default(false),
         submittedAnswers: jsonb("submitted_answers"),
         randQuestions: uuid("rand_questions").array(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
     },
@@ -233,15 +233,15 @@ export const assignments = pgTable(
         processId: uuid("process_id").notNull(),
         type: assignmentTypeEnum().notNull(),
         status: assignmentStatusEnum().default("Pending").notNull(),
-        dueDate: timestamp("due_date", { withTimezone: true, mode: "string" }).notNull(),
+        dueDate: timestamp("due_date", { withTimezone: true, mode: "date" }).notNull(),
         maxAttempts: integer("max_attempts").default(3).notNull(),
         passingPercentage: integer("passing_percentage"),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
     },
@@ -282,17 +282,17 @@ export const assignmentResponses = pgTable(
         processId: uuid("process_id").notNull(),
         seen: boolean().default(false).notNull(),
         completed: boolean().default(false).notNull(),
-        completionDate: timestamp("completion_date", { withTimezone: true, mode: "string" }),
+        completionDate: timestamp("completion_date", { withTimezone: true, mode: "date" }),
         attempt: integer().default(1).notNull(),
         response: jsonb(),
         randQuestions: uuid("rand_questions").array(),
         marks: integer().notNull(),
         percentageScore: numeric("percentage_score", { precision: 4, scale: 2 }),
         passed: boolean().notNull(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
-        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
     },

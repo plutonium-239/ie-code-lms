@@ -99,7 +99,7 @@ const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async
     if (!user) return c.json({ message: "User not found" }, 404);
 
     const otp = String(Math.floor(1000 + Math.random() * 9000));
-    const expiry = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const expiry = new Date(Date.now() + 10 * 60 * 1000);
 
     await db
         .update(users)

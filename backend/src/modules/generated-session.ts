@@ -1,5 +1,6 @@
 import {
     bulkChangeSessionStatusSpec,
+    GeneratedSessionSchema,
     generateSessionSpec,
     getAllSessionsSpec,
 } from "@lms/shared/spec/generated-session.spec";
@@ -10,6 +11,7 @@ import { generatedQuestionSessions, questionOptions, questions } from "../db/sch
 import { processes } from "../db/schema/users_processes.ts";
 import { generateQuestions } from "../utils/ai.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { z } from "zod";
 
 export const generatedSessionAPI = new SafeOpenAPIHono();
 
@@ -19,13 +21,15 @@ const DIFFICULTY_MAP: Record<string, "Beginner" | "Intermediate" | "Advanced"> =
     hard: "Advanced",
 };
 
-function mapSession(row: typeof generatedQuestionSessions.$inferSelect) {
+function mapSession(session: typeof generatedQuestionSessions.$inferSelect): z.infer<typeof GeneratedSessionSchema> {
     return {
-        ...row,
-        title: row.title ?? null,
-        tags: row.tags ?? [],
-        contentIds: row.contentIds ?? [],
-        questions: row.questions ?? [],
+        ...session,
+        title: session.title ?? null,
+        tags: session.tags ?? [],
+        contentIds: session.contentIds ?? [],
+        questions: session.questions ?? [],
+        createdAt: session.createdAt.toISOString(),
+        updatedAt: session.updatedAt.toISOString(),
     };
 }
 

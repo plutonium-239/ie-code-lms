@@ -1,4 +1,5 @@
 import {
+    AssignmentSchema,
     assignTraineesSpec,
     createAssignmentSpec,
     getAssignmentByIdSpec,
@@ -15,26 +16,25 @@ import { taskQuestions, userProcesses } from "../db/schema/jointables.ts";
 import { assignmentResponses, assignments, tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { z } from "zod";
 
 export const assignmentAPI = new SafeOpenAPIHono();
 
 // ── Helpers ─────────────────────────────────────────────
 
-function mapAssignment(row: typeof assignments.$inferSelect) {
+function mapAssignment(assignment: typeof assignments.$inferSelect): z.infer<typeof AssignmentSchema> {
     return {
-        id: row.id,
-        processId: row.processId,
-        type: row.type,
-        taskId: row.taskId ?? undefined,
-        contentId: row.contentId ?? undefined,
-        assigneeId: row.assigneeId,
-        title: row.title ?? undefined,
-        status: row.status,
-        maxAttempts: row.maxAttempts ?? undefined,
-        passingPercentage: row.passingPercentage ?? undefined,
-        dueDate: row.dueDate,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
+        ...assignment,
+
+        taskId: assignment.taskId ?? undefined,
+        contentId: assignment.contentId ?? undefined,
+        title: assignment.title ?? undefined,
+        maxAttempts: assignment.maxAttempts ?? undefined,
+        passingPercentage: assignment.passingPercentage ?? undefined,
+        
+        dueDate: assignment.dueDate.toISOString(),
+        createdAt: assignment.createdAt.toISOString(),
+        updatedAt: assignment.updatedAt.toISOString(),
     };
 }
 
@@ -79,7 +79,7 @@ const createAssignmentHandler: SafeRouteHandler<typeof createAssignmentSpec> = a
                 title: body.title ?? null,
                 maxAttempts: body.maxAttempts,
                 passingPercentage: body.passingPercentage,
-                dueDate: body.dueDate,
+                dueDate: new Date(body.dueDate),
                 createdBy: c.get("userId"),
                 updatedBy: c.get("userId"),
             })),
@@ -314,7 +314,7 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
             percentageScore: String(percentageScore.toFixed(2)),
             passed,
             completed: true,
-            completionDate: new Date().toISOString(),
+            completionDate: new Date(),
         })
         .where(eq(assignmentResponses.id, response.id));
 

@@ -1,7 +1,10 @@
 import {
     assignCourseSpec,
     checkCourseTitleSpec,
+    CourseSchema,
     createCourseSpec,
+    EnrollmentItemProgressSchema,
+    EnrollmentSchema,
     getAllCoursesSpec,
     getAssigneeListSpec,
     getCourseByIdSpec,
@@ -27,6 +30,7 @@ import {
 } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { z } from "zod";
 
 export const courseAPI = new SafeOpenAPIHono();
 
@@ -93,32 +97,42 @@ async function getCourseStructure(courseId: string) {
     return { modules: mappedModules, estimatedDuration };
 }
 
-function mapCourse(row: typeof courses.$inferSelect, structure: Awaited<ReturnType<typeof getCourseStructure>>) {
+function mapCourse(course: typeof courses.$inferSelect, structure: Awaited<ReturnType<typeof getCourseStructure>>): z.infer<typeof CourseSchema> {
     return {
-        id: row.id,
-        title: row.title,
-        description: row.description ?? undefined,
-        processId: row.processId,
-        thumbnail: row.thumbnail ?? undefined,
+        id: course.id,
+        title: course.title,
+        description: course.description ?? undefined,
+        processId: course.processId,
+        thumbnail: course.thumbnail ?? undefined,
         estimatedDuration: structure.estimatedDuration || undefined,
-        status: row.status,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
+        status: course.status,
+        createdAt: course.createdAt.toISOString(),
+        updatedAt: course.updatedAt.toISOString(),
         modules: structure.modules,
     };
 }
 
-function mapEnrollment(row: typeof courseEnrollments.$inferSelect) {
+function mapEnrollment(enrollment: typeof courseEnrollments.$inferSelect): z.infer<typeof EnrollmentSchema> {
     return {
-        id: row.id,
-        courseId: row.courseId,
-        traineeId: row.traineeId,
-        processId: row.processId,
-        createdBy: row.createdBy,
-        status: row.status,
-        dueDate: row.dueDate,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
+        id: enrollment.id,
+        courseId: enrollment.courseId,
+        traineeId: enrollment.traineeId,
+        processId: enrollment.processId,
+        createdBy: enrollment.createdBy,
+        status: enrollment.status,
+        dueDate: enrollment.dueDate.toISOString(),
+        createdAt: enrollment.createdAt.toISOString(),
+        updatedAt: enrollment.updatedAt.toISOString(),
+    };
+}
+
+function mapItemProgress(itemProgress: typeof enrollmentItemProgress.$inferSelect): z.infer<typeof EnrollmentItemProgressSchema> {
+    return {
+        ...itemProgress,
+        marks: itemProgress.marks ?? undefined,
+        percentageScore: itemProgress.percentageScore ? Number(itemProgress.percentageScore) : undefined,
+        qualified: itemProgress.qualified ?? false,
+        createdAt: itemProgress.createdAt.toISOString(),
     };
 }
 
@@ -316,7 +330,7 @@ const assignCourseHandler: SafeRouteHandler<typeof assignCourseSpec> = async c =
                 processId: course.processId,
                 createdBy: c.get("userId"),
                 updatedBy: c.get("userId"),
-                dueDate: body.dueDate,
+                dueDate: new Date(body.dueDate),
             })),
         );
 
@@ -567,22 +581,6 @@ const startCourseItemHandler: SafeRouteHandler<typeof startCourseItemSpec> = asy
 courseAPI.safeOpenapi(startCourseItemSpec, startCourseItemHandler);
 
 // ── Submit Course Item ──────────────────────────────────
-
-function mapItemProgress(row: typeof enrollmentItemProgress.$inferSelect) {
-    return {
-        id: row.id,
-        enrollmentId: row.enrollmentId,
-        moduleId: row.moduleId,
-        itemId: row.itemId,
-        type: row.type,
-        status: row.status,
-        marks: row.marks ?? undefined,
-        percentageScore: row.percentageScore ? Number(row.percentageScore) : undefined,
-        attempt: row.attempt,
-        qualified: row.qualified ?? false,
-        createdAt: row.createdAt,
-    };
-}
 
 const submitCourseItemHandler: SafeRouteHandler<typeof submitCourseItemSpec> = async c => {
     const { enrollment_id, item_id } = c.req.valid("param");

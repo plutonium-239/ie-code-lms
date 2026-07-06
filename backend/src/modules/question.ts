@@ -2,6 +2,7 @@ import {
     checkQuestionTitleSpec,
     createQuestionSpec,
     getQuestionsByProcessSpec,
+    QuestionSchema,
     updateQuestionSpec,
 } from "@lms/shared/spec/question.spec";
 import { and, eq, ilike, inArray, isNotNull, isNull } from "drizzle-orm";
@@ -10,6 +11,7 @@ import { db } from "../db/client.ts";
 import { questionOptions, questions } from "../db/schema/content_questions.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { z } from "zod";
 
 export const questionAPI = new SafeOpenAPIHono();
 
@@ -23,7 +25,7 @@ async function attachOptions(questionId: string) {
         .orderBy(questionOptions.sortOrder);
 }
 
-async function attachOptionsBatch(questionIds: string[]) {
+async function attachOptionsBatch(questionIds: string[]): Promise<Map<string, typeof questionOptions.$inferSelect[]>> {
     if (questionIds.length === 0) return new Map();
     const rows = await db
         .select()
@@ -37,6 +39,15 @@ async function attachOptionsBatch(questionIds: string[]) {
         map.set(opt.questionId, list);
     }
     return map;
+}
+
+function mapQuestion(question: typeof questions.$inferSelect, options: typeof questionOptions.$inferSelect[]): z.infer<typeof QuestionSchema> {
+    return {
+        ...question,
+        options,
+        createdAt: question.createdAt.toISOString(),
+        updatedAt: question.updatedAt.toISOString(),
+    }
 }
 
 // ── Create Question ─────────────────────────────────────
@@ -77,7 +88,7 @@ const createQuestionHandler: SafeRouteHandler<typeof createQuestionSpec> = async
     }
 
     const options = await attachOptions(question.id);
-    return c.json({ ...question, options }, 201);
+    return c.json(mapQuestion(question, options), 201);
 };
 
 questionAPI.safeOpenapi(createQuestionSpec, createQuestionHandler);
@@ -128,7 +139,7 @@ const updateQuestionHandler: SafeRouteHandler<typeof updateQuestionSpec> = async
     }
 
     const options = await attachOptions(question_id);
-    return c.json({ ...updated, options }, 200);
+    return c.json(mapQuestion(updated, options), 200);
 };
 
 questionAPI.safeOpenapi(updateQuestionSpec, updateQuestionHandler);
@@ -176,7 +187,7 @@ const getQuestionsByProcessHandler: SafeRouteHandler<typeof getQuestionsByProces
     const result = await db.select().from(questions).where(conditions).limit(limit).offset(offset);
     const optionsMap = await attachOptionsBatch(result.map(q => q.id));
     return c.json(
-        result.map(q => ({ ...q, options: optionsMap.get(q.id) ?? [] })),
+        result.map(q => mapQuestion(q, optionsMap.get(q.id) ?? [])),
         200,
     );
 };

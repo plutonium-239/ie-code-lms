@@ -10,6 +10,7 @@ import {
     getProcessesByUserSpec,
     updateProcessSpec,
     addUsersToProcessSpec,
+    ProcessSchema,
 } from "@lms/shared/spec/process.spec";
 import { eq, and, count, inArray } from "drizzle-orm";
 
@@ -19,6 +20,7 @@ import { userProcesses } from "../db/schema/jointables.ts";
 import { assignments, courses, tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, batches, users } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { z } from "zod";
 
 export const processAPI = new SafeOpenAPIHono();
 
@@ -39,6 +41,14 @@ const assertProcess = async (id: string) => {
     if (!p) return null;
     return p;
 };
+
+function fmtDateReturn(process_: typeof processes.$inferSelect): z.infer<typeof ProcessSchema> {
+    return {
+        ...process_,
+        createdAt: process_.createdAt.toISOString(),
+        updatedAt: process_.updatedAt.toISOString(),
+    }
+}
 
 // ── Create Process ────────────────────────────────────
 
@@ -68,7 +78,7 @@ const createProcessHandler: SafeRouteHandler<typeof createProcessSpec> = async c
         })
         .returning();
 
-    return c.json(process, 201);
+    return c.json(fmtDateReturn(process), 201);
 };
 
 processAPI.safeOpenapi(createProcessSpec, createProcessHandler);
@@ -88,7 +98,7 @@ const updateProcessHandler: SafeRouteHandler<typeof updateProcessSpec> = async c
         .where(eq(processes.id, process_id))
         .returning();
 
-    return c.json(updated, 200);
+    return c.json(fmtDateReturn(updated), 200);
 };
 
 processAPI.safeOpenapi(updateProcessSpec, updateProcessHandler);
@@ -97,7 +107,7 @@ processAPI.safeOpenapi(updateProcessSpec, updateProcessHandler);
 
 const getAllProcessesHandler: SafeRouteHandler<typeof getAllProcessesSpec> = async c => {
     const all = await db.select().from(processes);
-    return c.json(all, 200);
+    return c.json(all.map(fmtDateReturn), 200);
 };
 
 processAPI.safeOpenapi(getAllProcessesSpec, getAllProcessesHandler);
@@ -120,7 +130,7 @@ const getProcessesByUserHandler: SafeRouteHandler<typeof getProcessesByUserSpec>
     const procIds = userProcs.map(up => up.processId);
     const result = await db.select().from(processes).where(inArray(processes.id, procIds));
 
-    return c.json(result, 200);
+    return c.json(result.map(fmtDateReturn), 200);
 };
 
 processAPI.safeOpenapi(getProcessesByUserSpec, getProcessesByUserHandler);
@@ -138,12 +148,12 @@ const getProcessByIdHandler: SafeRouteHandler<typeof getProcessByIdSpec> = async
     if (userId) {
         const userProcess = await db
             .select()
-            .from(userProcesses)
+         .from(userProcesses)
             .where(and(eq(userProcesses.userId, userId), eq(userProcesses.processId, process_id)));
         if (userProcess.length > 0 && userProcess[0].isBlocked) return c.json({ message: "Process not found" }, 404);
     }
 
-    return c.json(process, 200);
+    return c.json(fmtDateReturn(process), 200);
 };
 
 processAPI.safeOpenapi(getProcessByIdSpec, getProcessByIdHandler);
@@ -162,7 +172,7 @@ const createBatchHandler: SafeRouteHandler<typeof createBatchInProcessSpec> = as
         .values({
             name: body.name,
             processId: process_id,
-            startDate: body.startDate,
+            startDate: body.startDate ? new Date(body.startDate) : null,
             status: "Active",
             createdBy: c.get("userId"),
         });
@@ -187,8 +197,8 @@ const getBatchesHandler: SafeRouteHandler<typeof getBatchesByProcessSpec> = asyn
             id: b.id,
             name: b.name,
             processId: b.processId,
-            startDate: b.startDate,
-            createdAt: b.createdAt,
+            startDate: b.startDate?.toISOString() ?? null,
+            createdAt: b.createdAt.toISOString(),
         })),
         200,
     );
