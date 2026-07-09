@@ -1,387 +1,390 @@
+---
+
 version: alpha
 name: LMS Salmon-Tree
 description: |
 A high-energy, technical aesthetic designed for power users and engineers. Blending a "hacker" ethos with professional reliability, the system operates on a high-contrast dark emerald mode foundation optimized for long-session readability. The chrome evokes speed, precision, and deep-tech insight, anchored by deep surface layers (#0e1510) and energized by punchy neon green primary actions (#43e096). Tonal layering defines the elevation model, rendering UI elements in progressively lighter shades of emerald-gray without visual clutter. The typography is strictly engineered: IBM Plex Sans Variable carries the hierarchy in tight paragraphs, and a single saturated neon green CTA pill carries every primary action. Code samples and data-dense tables live inside deeply recessed or elevated cards with low-contrast borders; the contrast between the sharp technical layouts and generous 1.5rem radii is the brand's signature voice.
 
 colors:
-surface: '#0e1510'
-surface-dim: '#0e1510'
-surface-bright: '#333b35'
-surface-container-lowest: '#09100b'
-surface-container-low: '#161d18'
-surface-container: '#1a211c'
-surface-container-high: '#242c26'
-surface-container-highest: '#2f3731'
-on-surface: '#dde5dc'
-on-surface-variant: '#bbcabe'
-inverse-surface: '#dde5dc'
-inverse-on-surface: '#2b322d'
-outline: '#859489'
-outline-variant: '#3c4a40'
-surface-tint: '#43e096'
-primary: '#43e096'
-on-primary: '#003920'
-primary-container: '#0ac37c'
-on-primary-container: '#00492b'
-inverse-primary: '#006d43'
-secondary: '#9cd3af'
-on-secondary: '#003920'
-secondary-container: '#1e5237'
-on-secondary-container: '#8ec5a2'
-tertiary: '#ffb5a0'
-on-tertiary: '#601400'
-tertiary-container: '#ff8a69'
-on-tertiary-container: '#752309'
-error: '#ffb4ab'
-on-error: '#690005'
-error-container: '#93000a'
-on-error-container: '#ffdad6'
-primary-fixed: '#66fdb0'
-primary-fixed-dim: '#43e096'
-on-primary-fixed: '#002111'
-on-primary-fixed-variant: '#005231'
-secondary-fixed: '#b7efca'
-secondary-fixed-dim: '#9cd3af'
-on-secondary-fixed: '#002111'
-on-secondary-fixed-variant: '#1b5035'
-tertiary-fixed: '#ffdbd1'
-tertiary-fixed-dim: '#ffb5a0'
-on-tertiary-fixed: '#3b0900'
-on-tertiary-fixed-variant: '#7f2a11'
-background: '#0e1510'
-on-background: '#dde5dc'
-surface-variant: '#2f3731'
+  surface: '#0e1510'
+  surface-dim: '#0e1510'
+  surface-bright: '#333b35'
+  surface-container-lowest: '#09100b'
+  surface-container-low: '#161d18'
+  surface-container: '#1a211c'
+  surface-container-high: '#242c26'
+  surface-container-highest: '#2f3731'
+  on-surface: '#dde5dc'
+  on-surface-variant: '#bbcabe'
+  inverse-surface: '#dde5dc'
+  inverse-on-surface: '#2b322d'
+  outline: '#859489'
+  outline-variant: '#3c4a40'
+  surface-tint: '#43e096'
+  primary: '#43e096'
+  on-primary: '#003920'
+  primary-container: '#0ac37c'
+  on-primary-container: '#00492b'
+  inverse-primary: '#006d43'
+  secondary: '#9cd3af'
+  on-secondary: '#003920'
+  secondary-container: '#1e5237'
+  on-secondary-container: '#8ec5a2'
+  tertiary: '#ffb5a0'
+  on-tertiary: '#601400'
+  tertiary-container: '#ff8a69'
+  on-tertiary-container: '#752309'
+  error: '#ffb4ab'
+  on-error: '#690005'
+  error-container: '#93000a'
+  on-error-container: '#ffdad6'
+  primary-fixed: '#66fdb0'
+  primary-fixed-dim: '#43e096'
+  on-primary-fixed: '#002111'
+  on-primary-fixed-variant: '#005231'
+  secondary-fixed: '#b7efca'
+  secondary-fixed-dim: '#9cd3af'
+  on-secondary-fixed: '#002111'
+  on-secondary-fixed-variant: '#1b5035'
+  tertiary-fixed: '#ffdbd1'
+  tertiary-fixed-dim: '#ffb5a0'
+  on-tertiary-fixed: '#3b0900'
+  on-tertiary-fixed-variant: '#7f2a11'
+  background: '#0e1510'
+  on-background: '#dde5dc'
+  surface-variant: '#2f3731'
 
 typography:
-display-xl:
-fontFamily: IBM Plex Sans Variable
-fontSize: 36px
-fontWeight: '700'
-lineHeight: '1.5'
-letterSpacing: '0'
-display-lg:
-fontFamily: IBM Plex Sans Variable
-fontSize: 24px
-fontWeight: '800'
-lineHeight: '1.33'
-letterSpacing: -0.6px
-heading-lg:
-fontFamily: IBM Plex Sans Variable
-fontSize: 21px
-fontWeight: '700'
-lineHeight: '1.4'
-letterSpacing: -0.5px
-heading-md:
-fontFamily: IBM Plex Sans Variable
-fontSize: 20px
-fontWeight: '700'
-lineHeight: '1.4'
-letterSpacing: '0'
-heading-sm:
-fontFamily: IBM Plex Sans Variable
-fontSize: 18px
-fontWeight: '700'
-lineHeight: '1.5'
-letterSpacing: '0'
-textTransform: uppercase
-heading-sm-mixed:
-fontFamily: IBM Plex Sans Variable
-fontSize: 18px
-fontWeight: '600'
-lineHeight: '1.56'
-letterSpacing: '0'
-body-md:
-fontFamily: IBM Plex Sans Variable
-fontSize: 16px
-fontWeight: '400'
-lineHeight: '1.5'
-letterSpacing: '0'
-body-strong:
-fontFamily: IBM Plex Sans Variable
-fontSize: 16px
-fontWeight: '600'
-lineHeight: '1.5'
-letterSpacing: '0'
-body-sm:
-fontFamily: IBM Plex Sans Variable
-fontSize: 15px
-fontWeight: '400'
-lineHeight: '1.71'
-letterSpacing: '0'
-body-sm-strong:
-fontFamily: IBM Plex Sans Variable
-fontSize: 15px
-fontWeight: '600'
-lineHeight: '1.71'
-letterSpacing: '0'
-body-xs:
-fontFamily: IBM Plex Sans Variable
-fontSize: 14px
-fontWeight: '500'
-lineHeight: '1.43'
-letterSpacing: '0'
-caption-md:
-fontFamily: IBM Plex Sans Variable
-fontSize: 14px
-fontWeight: '700'
-lineHeight: '1.71'
-letterSpacing: '0'
-caption-sm:
-fontFamily: IBM Plex Sans Variable
-fontSize: 13px
-fontWeight: '500'
-lineHeight: '1.5'
-letterSpacing: '0'
-caption-xs:
-fontFamily: IBM Plex Sans Variable
-fontSize: 12px
-fontWeight: '600'
-lineHeight: '1.33'
-letterSpacing: '0'
-textTransform: uppercase
-utility-xs:
-fontFamily: IBM Plex Sans Variable
-fontSize: 12px
-fontWeight: '700'
-lineHeight: '1.33'
-letterSpacing: '0'
-textTransform: uppercase
-link-md:
-fontFamily: IBM Plex Sans Variable
-fontSize: 16px
-fontWeight: '400'
-lineHeight: '1.5'
-letterSpacing: '0'
-button-md:
-fontFamily: IBM Plex Sans Variable
-fontSize: 14px
-fontWeight: '700'
-lineHeight: '1.5'
-letterSpacing: '0'
-button-sm:
-fontFamily: IBM Plex Sans Variable
-fontSize: 13px
-fontWeight: '500'
-lineHeight: '1'
-letterSpacing: '0'
-code-sm:
-fontFamily: ui-monospace
-fontSize: 14px
-fontWeight: '400'
-lineHeight: '1.43'
-letterSpacing: '0'
-code-xs:
-fontFamily: ui-monospace
-fontSize: 14px
-fontWeight: '500'
-lineHeight: '1.43'
-letterSpacing: '0'
+  display-xl:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 36px
+    fontWeight: '700'
+    lineHeight: '1.5'
+    letterSpacing: '0'
+  display-lg:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 24px
+    fontWeight: '800'
+    lineHeight: '1.33'
+    letterSpacing: -0.6px
+  heading-lg:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 21px
+    fontWeight: '700'
+    lineHeight: '1.4'
+    letterSpacing: -0.5px
+  heading-md:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 20px
+    fontWeight: '700'
+    lineHeight: '1.4'
+    letterSpacing: '0'
+  heading-sm:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 18px
+    fontWeight: '700'
+    lineHeight: '1.5'
+    letterSpacing: '0'
+    textTransform: uppercase
+  heading-sm-mixed:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 18px
+    fontWeight: '600'
+    lineHeight: '1.56'
+    letterSpacing: '0'
+  body-md:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 16px
+    fontWeight: '400'
+    lineHeight: '1.5'
+    letterSpacing: '0'
+  body-strong:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 16px
+    fontWeight: '600'
+    lineHeight: '1.5'
+    letterSpacing: '0'
+  body-sm:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 15px
+    fontWeight: '400'
+    lineHeight: '1.71'
+    letterSpacing: '0'
+  body-sm-strong:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 15px
+    fontWeight: '600'
+    lineHeight: '1.71'
+    letterSpacing: '0'
+  body-xs:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 14px
+    fontWeight: '500'
+    lineHeight: '1.43'
+    letterSpacing: '0'
+  caption-md:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 14px
+    fontWeight: '700'
+    lineHeight: '1.71'
+    letterSpacing: '0'
+  caption-sm:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 13px
+    fontWeight: '500'
+    lineHeight: '1.5'
+    letterSpacing: '0'
+  caption-xs:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 12px
+    fontWeight: '600'
+    lineHeight: '1.33'
+    letterSpacing: '0'
+    textTransform: uppercase
+  utility-xs:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 12px
+    fontWeight: '700'
+    lineHeight: '1.33'
+    letterSpacing: '0'
+    textTransform: uppercase
+  link-md:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 16px
+    fontWeight: '400'
+    lineHeight: '1.5'
+    letterSpacing: '0'
+  button-md:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 14px
+    fontWeight: '700'
+    lineHeight: '1.5'
+    letterSpacing: '0'
+  button-sm:
+    fontFamily: IBM Plex Sans Variable
+    fontSize: 13px
+    fontWeight: '500'
+    lineHeight: '1'
+    letterSpacing: '0'
+  code-sm:
+    fontFamily: ui-monospace
+    fontSize: 14px
+    fontWeight: '400'
+    lineHeight: '1.43'
+    letterSpacing: '0'
+  code-xs:
+    fontFamily: ui-monospace
+    fontSize: 14px
+    fontWeight: '500'
+    lineHeight: '1.43'
+    letterSpacing: '0'
 
 rounded:
-none: 0px
-sm: 0.25rem
-DEFAULT: 0.5rem
-md: 0.75rem
-lg: 1rem
-xl: 1.5rem
-full: 9999px
+  none: 0px
+  sm: 0.25rem
+  DEFAULT: 0.5rem
+  md: 0.75rem
+  lg: 1rem
+  xl: 1.5rem
+  full: 9999px
 
 spacing:
-xxs: 2px
-xs: 4px
-sm: 8px
-md: 12px
-lg: 16px
-xl: 24px
-xxl: 32px
-section: 80px
+  xxs: 2px
+  xs: 4px
+  sm: 8px
+  md: 12px
+  lg: 16px
+  xl: 24px
+  xxl: 32px
+  section: 80px
 
 ## components:
 button-primary:
-backgroundColor: "{colors.primary}"
-textColor: "{colors.on-primary}"
-typography: "{typography.button-md}"
-rounded: "{rounded.DEFAULT}"
-padding: 8px 16px
-height: 40px
+  backgroundColor: "{colors.primary}"
+  textColor: "{colors.on-primary}"
+  typography: "{typography.button-md}"
+  rounded: "{rounded.DEFAULT}"
+  padding: 8px 16px
+  height: 40px
 button-primary-pressed:
-backgroundColor: "{colors.primary-fixed-dim}"
-textColor: "{colors.on-primary}"
-typography: "{typography.button-md}"
-rounded: "{rounded.DEFAULT}"
+  backgroundColor: "{colors.primary-fixed-dim}"
+  textColor: "{colors.on-primary}"
+  typography: "{typography.button-md}"
+  rounded: "{rounded.DEFAULT}"
 button-secondary:
-backgroundColor: "transparent"
-textColor: "{colors.secondary}"
-border: "1px solid {colors.secondary}"
-typography: "{typography.button-md}"
-rounded: "{rounded.DEFAULT}"
-padding: 8px 16px
-height: 40px
+  backgroundColor: "transparent"
+  textColor: "{colors.secondary}"
+  border: "1px solid {colors.secondary}"
+  typography: "{typography.button-md}"
+  rounded: "{rounded.DEFAULT}"
+  padding: 8px 16px
+  height: 40px
 button-tertiary:
-backgroundColor: "transparent"
-textColor: "{colors.on-surface-variant}"
-typography: "{typography.button-md}"
-rounded: "{rounded.DEFAULT}"
-padding: 8px 12px
+  backgroundColor: "transparent"
+  textColor: "{colors.on-surface-variant}"
+  typography: "{typography.button-md}"
+  rounded: "{rounded.DEFAULT}"
+  padding: 8px 12px
 button-disabled:
-backgroundColor: "{colors.surface-container-highest}"
-textColor: "{colors.outline}"
-rounded: "{rounded.DEFAULT}"
+  backgroundColor: "{colors.surface-container-highest}"
+  textColor: "{colors.outline}"
+  rounded: "{rounded.DEFAULT}"
 text-input:
-backgroundColor: "{colors.surface-container-lowest}"
-textColor: "{colors.on-surface}"
-border: "1px solid {colors.outline-variant}"
-typography: "{typography.body-md}"
-rounded: "{rounded.DEFAULT}"
-padding: 8px 12px
-height: 40px
+  backgroundColor: "{colors.surface-container-lowest}"
+  textColor: "{colors.on-surface}"
+  border: "1px solid {colors.outline-variant}"
+  typography: "{typography.body-md}"
+  rounded: "{rounded.DEFAULT}"
+  padding: 8px 12px
+  height: 40px
 text-input-focused:
-backgroundColor: "{colors.surface-container-lowest}"
-textColor: "{colors.on-surface}"
-border: "2px solid {colors.primary}"
-rounded: "{rounded.DEFAULT}"
+  backgroundColor: "{colors.surface-container-lowest}"
+  textColor: "{colors.on-surface}"
+  border: "2px solid {colors.primary}"
+  rounded: "{rounded.DEFAULT}"
 search-input:
-backgroundColor: "{colors.surface-container-lowest}"
-textColor: "{colors.on-surface}"
-border: "1px solid {colors.outline-variant}"
-typography: "{typography.body-md}"
-rounded: "{rounded.DEFAULT}"
-padding: 8px 12px
-height: 40px
+  backgroundColor: "{colors.surface-container-lowest}"
+  textColor: "{colors.on-surface}"
+  border: "1px solid {colors.outline-variant}"
+  typography: "{typography.body-md}"
+  rounded: "{rounded.DEFAULT}"
+  padding: 8px 12px
+  height: 40px
 product-card:
-backgroundColor: "{colors.surface-container}"
-textColor: "{colors.on-surface}"
-border: "1px solid {colors.outline}"
-typography: "{typography.body-md}"
-rounded: "{rounded.xl}"
-padding: 24px
+  backgroundColor: "{colors.surface-container}"
+  textColor: "{colors.on-surface}"
+  border: "1px solid {colors.outline}"
+  typography: "{typography.body-md}"
+  rounded: "{rounded.xl}"
+  padding: 24px
 doc-card:
-backgroundColor: "{colors.surface-container-low}"
-textColor: "{colors.on-surface}"
-border: "1px solid {colors.outline-variant}"
-typography: "{typography.body-md}"
-rounded: "{rounded.xl}"
-padding: 24px
+  backgroundColor: "{colors.surface-container-low}"
+  textColor: "{colors.on-surface}"
+  border: "1px solid {colors.outline-variant}"
+  typography: "{typography.body-md}"
+  rounded: "{rounded.xl}"
+  padding: 24px
 feature-tile:
-backgroundColor: "{colors.surface-container}"
-textColor: "{colors.on-surface}"
-border: "1px solid {colors.outline}"
-typography: "{typography.heading-sm-mixed}"
-rounded: "{rounded.lg}"
-padding: 20px
+  backgroundColor: "{colors.surface-container}"
+  textColor: "{colors.on-surface}"
+  border: "1px solid {colors.outline}"
+  typography: "{typography.heading-sm-mixed}"
+  rounded: "{rounded.lg}"
+  padding: 20px
 pricing-tier-card:
-backgroundColor: "{colors.surface-container}"
-textColor: "{colors.on-surface}"
-border: "1px solid {colors.outline}"
-typography: "{typography.body-md}"
-rounded: "{rounded.xl}"
-padding: 32px
+  backgroundColor: "{colors.surface-container}"
+  textColor: "{colors.on-surface}"
+  border: "1px solid {colors.outline}"
+  typography: "{typography.body-md}"
+  rounded: "{rounded.xl}"
+  padding: 32px
 mascot-feature-card:
-backgroundColor: "{colors.surface-container}"
-textColor: "{colors.on-surface}"
-border: "1px solid {colors.outline}"
-typography: "{typography.body-md}"
-rounded: "{rounded.xl}"
-padding: 24px
+  backgroundColor: "{colors.surface-container}"
+  textColor: "{colors.on-surface}"
+  border: "1px solid {colors.outline}"
+  typography: "{typography.body-md}"
+  rounded: "{rounded.xl}"
+  padding: 24px
 product-tab:
-backgroundColor: "transparent"
-textColor: "{colors.on-surface-variant}"
-typography: "{typography.body-strong}"
-rounded: "{rounded.DEFAULT}"
-padding: 8px 12px
+  backgroundColor: "transparent"
+  textColor: "{colors.on-surface-variant}"
+  typography: "{typography.body-strong}"
+  rounded: "{rounded.DEFAULT}"
+  padding: 8px 12px
 product-tab-active:
-backgroundColor: "{colors.surface-container-high}"
-textColor: "{colors.on-surface}"
-typography: "{typography.body-strong}"
-rounded: "{rounded.DEFAULT}"
+  backgroundColor: "{colors.surface-container-high}"
+  textColor: "{colors.on-surface}"
+  typography: "{typography.body-strong}"
+  rounded: "{rounded.DEFAULT}"
 pill-tab:
-backgroundColor: "transparent"
-textColor: "{colors.on-surface-variant}"
-typography: "{typography.button-sm}"
-rounded: "{rounded.full}"
-padding: 6px 14px
+  backgroundColor: "transparent"
+  textColor: "{colors.on-surface-variant}"
+  typography: "{typography.button-sm}"
+  rounded: "{rounded.full}"
+  padding: 6px 14px
 pill-tab-active:
-backgroundColor: "{colors.surface-container-highest}"
-textColor: "{colors.on-surface}"
-typography: "{typography.button-sm}"
-rounded: "{rounded.full}"
+  backgroundColor: "{colors.surface-container-highest}"
+  textColor: "{colors.on-surface}"
+  typography: "{typography.button-sm}"
+  rounded: "{rounded.full}"
 badge-uppercase:
-backgroundColor: "transparent"
-textColor: "{colors.on-surface-variant}"
-typography: "{typography.utility-xs}"
-rounded: "{rounded.none}"
+  backgroundColor: "transparent"
+  textColor: "{colors.on-surface-variant}"
+  typography: "{typography.utility-xs}"
+  rounded: "{rounded.none}"
 badge-promo:
-backgroundColor: "{colors.primary-container}"
-textColor: "{colors.on-primary-container}"
-typography: "{typography.caption-xs}"
-rounded: "{rounded.full}"
-padding: 2px 8px
+  backgroundColor: "{colors.primary-container}"
+  textColor: "{colors.on-primary-container}"
+  typography: "{typography.caption-xs}"
+  rounded: "{rounded.full}"
+  padding: 2px 8px
 banner-tip-info:
-backgroundColor: "{colors.secondary-container}"
-textColor: "{colors.on-secondary-container}"
-typography: "{typography.body-md}"
-rounded: "{rounded.lg}"
-padding: 16px 20px
+  backgroundColor: "{colors.secondary-container}"
+  textColor: "{colors.on-secondary-container}"
+  typography: "{typography.body-md}"
+  rounded: "{rounded.lg}"
+  padding: 16px 20px
 banner-tip-success:
-backgroundColor: "{colors.primary-container}"
-textColor: "{colors.on-primary-container}"
-typography: "{typography.body-md}"
-rounded: "{rounded.lg}"
-padding: 16px 20px
+  backgroundColor: "{colors.primary-container}"
+  textColor: "{colors.on-primary-container}"
+  typography: "{typography.body-md}"
+  rounded: "{rounded.lg}"
+  padding: 16px 20px
 banner-tip-warning:
-backgroundColor: "{colors.error-container}"
-textColor: "{colors.on-error-container}"
-typography: "{typography.body-md}"
-rounded: "{rounded.lg}"
-padding: 16px 20px
+  backgroundColor: "{colors.error-container}"
+  textColor: "{colors.on-error-container}"
+  typography: "{typography.body-md}"
+  rounded: "{rounded.lg}"
+  padding: 16px 20px
 banner-tip-note:
-backgroundColor: "{colors.tertiary-container}"
-textColor: "{colors.on-tertiary-container}"
-typography: "{typography.body-md}"
-rounded: "{rounded.lg}"
-padding: 16px 20px
+  backgroundColor: "{colors.tertiary-container}"
+  textColor: "{colors.on-tertiary-container}"
+  typography: "{typography.body-md}"
+  rounded: "{rounded.lg}"
+  padding: 16px 20px
 code-block:
-backgroundColor: "{colors.surface-container-lowest}"
-textColor: "{colors.on-surface}"
-border: "1px solid {colors.outline-variant}"
-typography: "{typography.code-sm}"
-rounded: "{rounded.lg}"
-padding: 16px 20px
+  backgroundColor: "{colors.surface-container-lowest}"
+  textColor: "{colors.on-surface}"
+  border: "1px solid {colors.outline-variant}"
+  typography: "{typography.code-sm}"
+  rounded: "{rounded.lg}"
+  padding: 16px 20px
 inline-code:
-backgroundColor: "{colors.surface-container-high}"
-textColor: "{colors.on-surface}"
-typography: "{typography.code-xs}"
-rounded: "{rounded.sm}"
-padding: 2px 6px
+  backgroundColor: "{colors.surface-container-high}"
+  textColor: "{colors.on-surface}"
+  typography: "{typography.code-xs}"
+  rounded: "{rounded.sm}"
+  padding: 2px 6px
 primary-nav:
-backgroundColor: "{colors.background}"
-textColor: "{colors.on-surface}"
-typography: "{typography.body-strong}"
-rounded: "{rounded.none}"
-height: 64px
-borderBottom: "1px solid {colors.outline-variant}"
+  backgroundColor: "{colors.background}"
+  textColor: "{colors.on-surface}"
+  typography: "{typography.body-strong}"
+  rounded: "{rounded.none}"
+  height: 64px
+  borderBottom: "1px solid {colors.outline-variant}"
 sub-nav-strip:
-backgroundColor: "{colors.surface-container-lowest}"
-textColor: "{colors.on-surface-variant}"
-typography: "{typography.body-xs}"
-rounded: "{rounded.none}"
-height: 40px
-borderBottom: "1px solid {colors.outline-variant}"
+  backgroundColor: "{colors.surface-container-lowest}"
+  textColor: "{colors.on-surface-variant}"
+  typography: "{typography.body-xs}"
+  rounded: "{rounded.none}"
+  height: 40px
+  borderBottom: "1px solid {colors.outline-variant}"
 doc-sidebar:
-backgroundColor: "{colors.surface-dim}"
-textColor: "{colors.on-surface-variant}"
-typography: "{typography.body-xs}"
-rounded: "{rounded.none}"
-width: 240px
+  backgroundColor: "{colors.surface-dim}"
+  textColor: "{colors.on-surface-variant}"
+  typography: "{typography.body-xs}"
+  rounded: "{rounded.none}"
+  width: 240px
 footer-section:
-backgroundColor: "{colors.surface-dim}"
-textColor: "{colors.on-surface-variant}"
-typography: "{typography.body-xs}"
-rounded: "{rounded.none}"
-padding: 32px 24px
+  backgroundColor: "{colors.surface-dim}"
+  textColor: "{colors.on-surface-variant}"
+  typography: "{typography.body-xs}"
+  rounded: "{rounded.none}"
+  padding: 32px 24px
 link-inline:
-textColor: "{colors.primary}"
-typography: "{typography.link-md}"
+  textColor: "{colors.primary}"
+  typography: "{typography.link-md}"
+---
 
 ## Overview
 
