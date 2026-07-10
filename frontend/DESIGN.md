@@ -172,7 +172,7 @@ typography:
     lineHeight: '1.43'
     letterSpacing: '0px'
   code-xs:
-    fontFamily: ui-monospace
+    fontFamily: Source Code Pro
     fontSize: 14px
     fontWeight: '500'
     lineHeight: '1.43'
@@ -180,11 +180,10 @@ typography:
 
 rounded:
   none: 0px
-  sm: 0.25rem
-  DEFAULT: 0.5rem
-  md: 0.75rem
-  lg: 1rem
-  xl: 1.5rem
+  xs: 2px
+  sm: 4px
+  md: 6px
+  lg: 8px
   full: 9999px
 
 spacing:
@@ -202,85 +201,78 @@ components:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     typography: "{typography.button-md}"
-    rounded: "{rounded.DEFAULT}"
+    rounded: "{rounded.md}"
     padding: 8px 16px
     height: 40px
   button-primary-pressed:
     backgroundColor: "{colors.primary-fixed-dim}"
     textColor: "{colors.on-primary}"
     typography: "{typography.button-md}"
-    rounded: "{rounded.DEFAULT}"
+    rounded: "{rounded.md}"
   button-secondary:
     backgroundColor: "transparent"
     textColor: "{colors.secondary}"
-    border: "1px solid {colors.secondary}"
     typography: "{typography.button-md}"
-    rounded: "{rounded.DEFAULT}"
+    rounded: "{rounded.md}"
     padding: 8px 16px
     height: 40px
   button-tertiary:
     backgroundColor: "transparent"
     textColor: "{colors.on-surface-variant}"
     typography: "{typography.button-md}"
-    rounded: "{rounded.DEFAULT}"
+    rounded: "{rounded.md}"
     padding: 8px 12px
   button-disabled:
     backgroundColor: "{colors.surface-container-highest}"
     textColor: "{colors.outline}"
-    rounded: "{rounded.DEFAULT}"
+    rounded: "{rounded.md}"
   text-input:
     backgroundColor: "{colors.surface-container-lowest}"
     textColor: "{colors.on-surface}"
-    border: "1px solid {colors.outline-variant}"
     typography: "{typography.body-md}"
-    rounded: "{rounded.DEFAULT}"
+    rounded: "{rounded.md}"
     padding: 8px 12px
-    height: 40px
+    height: 36px
   text-input-focused:
     backgroundColor: "{colors.surface-container-lowest}"
     textColor: "{colors.on-surface}"
-    border: "2px solid {colors.primary}"
-    rounded: "{rounded.DEFAULT}"
+    rounded: "{rounded.md}"
   search-input:
     backgroundColor: "{colors.surface-container-lowest}"
     textColor: "{colors.on-surface}"
-    border: "1px solid {colors.outline-variant}"
     typography: "{typography.body-md}"
-    rounded: "{rounded.DEFAULT}"
+    rounded: "{rounded.md}"
     padding: 8px 12px
-    height: 40px
+    height: 36px
   product-card:
     backgroundColor: "{colors.surface-container}"
     textColor: "{colors.on-surface}"
-    border: "1px solid {colors.outline}"
     typography: "{typography.body-md}"
-    rounded: "{rounded.xl}"
+    rounded: "{rounded.md}"
     padding: 24px
   doc-card:
     backgroundColor: "{colors.surface-container-low}"
     textColor: "{colors.on-surface}"
-    border: "1px solid {colors.outline-variant}"
     typography: "{typography.body-md}"
-    rounded: "{rounded.xl}"
+    rounded: "{rounded.md}"
     padding: 24px
   feature-tile:
     backgroundColor: "{colors.surface-container}"
     textColor: "{colors.on-surface}"
-    border: "1px solid {colors.outline}"
     typography: "{typography.heading-sm-mixed}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.md}"
     padding: 20px
   product-tab:
     backgroundColor: "transparent"
     textColor: "{colors.on-surface-variant}"
     typography: "{typography.body-strong}"
-    rounded: "{rounded.DEFAULT}"
+    rounded: "{rounded.md}"
     padding: 8px 12px
   product-tab-active:
     backgroundColor: "{colors.surface-container-high}"
     textColor: "{colors.on-surface}"
     typography: "{typography.body-strong}"
-    rounded: "{rounded.DEFAULT}"
+    rounded: "{rounded.md}"
   pill-tab:
     backgroundColor: "transparent"
     textColor: "{colors.on-surface-variant}"
@@ -307,32 +299,31 @@ components:
     backgroundColor: "{colors.secondary-container}"
     textColor: "{colors.on-secondary-container}"
     typography: "{typography.body-md}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.md}"
     padding: 16px 20px
   banner-tip-success:
     backgroundColor: "{colors.primary-container}"
     textColor: "{colors.on-primary-container}"
     typography: "{typography.body-md}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.md}"
     padding: 16px 20px
   banner-tip-warning:
     backgroundColor: "{colors.error-container}"
     textColor: "{colors.on-error-container}"
     typography: "{typography.body-md}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.md}"
     padding: 16px 20px
   banner-tip-note:
     backgroundColor: "{colors.tertiary-container}"
     textColor: "{colors.on-tertiary-container}"
     typography: "{typography.body-md}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.md}"
     padding: 16px 20px
   code-block:
     backgroundColor: "{colors.surface-container-lowest}"
     textColor: "{colors.on-surface}"
-    border: "1px solid {colors.outline-variant}"
     typography: "{typography.code-sm}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.md}"
     padding: 16px 20px
   inline-code:
     backgroundColor: "{colors.surface-container-high}"
@@ -345,15 +336,13 @@ components:
     textColor: "{colors.on-surface}"
     typography: "{typography.body-strong}"
     rounded: "{rounded.none}"
-    height: 64px
-    borderBottom: "1px solid {colors.outline-variant}"
+    height: 56px
   sub-nav-strip:
     backgroundColor: "{colors.surface-container-lowest}"
     textColor: "{colors.on-surface-variant}"
     typography: "{typography.body-xs}"
     rounded: "{rounded.none}"
     height: 40px
-    borderBottom: "1px solid {colors.outline-variant}"
   doc-sidebar:
     backgroundColor: "{colors.surface-dim}"
     textColor: "{colors.on-surface-variant}"
@@ -375,7 +364,7 @@ components:
 
 LMS Cyanide-Velvet is built for trainers and trainees who work with dense, data-heavy training material for long sessions. The system actively rejects the bright, soft, pastel-heavy aesthetics of modern SaaS, opting instead for a deeply technical, dark indigo "hacker" canvas (`{colors.background}` — `#0b1326`). The interface is a continuous sheet of dark space, dotted with high-contrast cyan actions (`{colors.primary}`) and rigorously ordered data components.
 
-The system uses a distinctive **two-mode body layout**: management screens (dashboard, content library, question bank, assignments) rely on large `rounded.xl` cards stacked on the background, providing approachability to complex technical data. Focused work views (course player, analytics deep-dive) tighten the geometry, introducing a persistent left sidebar (`{component.doc-sidebar}`) for navigation. Data tables and analytics render on deeply recessed `{colors.surface-container-lowest}` blocks, emphasizing focus and readability.
+The system uses a distinctive **two-mode body layout**: management screens (dashboard, content library, question bank, assignments) rely on `rounded.md` cards stacked on the background, providing approachability to complex technical data. Focused work views (course player, analytics deep-dive) tighten the geometry, introducing a persistent left sidebar (`{component.doc-sidebar}`) for navigation. Data tables and analytics render on deeply recessed `{colors.surface-container-lowest}` blocks, emphasizing focus and readability.
 
 Sections stack at a generous `{spacing.section}` (80px) rhythm. Rather than relying on drop shadows, depth is communicated through **Tonal Layering** — UI elements use progressively lighter shades of indigo-gray to indicate elevation. The stark contrast between the precision-engineered typography (IBM Plex Sans) and the vibrant cyan indicators creates the brand's signature voice.
 
@@ -383,7 +372,7 @@ Sections stack at a generous `{spacing.section}` (80px) rhythm. Rather than rely
 - Deep indigo-black canvas (`{colors.background}` — #0b1326) end-to-end with tonal elevation shifts between interactive surfaces.
 - Single cyan accent (`{colors.primary}` — #86d4d3) with dark cyan text (`{colors.on-primary}`) — the brand's core saturated color, reserved for primary actions.
 - IBM Plex Sans Variable across every text role with weights 400/500/600/700/800 — enforcing a sharp, technical aesthetic.
-- 0.5rem to 1.5rem radius card vocabulary: `{rounded.DEFAULT}` (0.5rem) for inputs and buttons, `{rounded.xl}` (1.5rem) for major layout containers.
+- 4–8px radius card vocabulary: `{rounded.md}` (6px) for most components, `{rounded.lg}` (8px) for select containers, fully rounded for pill chips.
 - Tonal callout banners (`primary-container`, `error-container`, etc.) break up management panels for tips, warnings, and notes, keeping strictly within the dark mode palette.
 - Management screens add a persistent `{component.doc-sidebar}` with minimal border separation and a technical utility search field at the top.
 
@@ -481,23 +470,22 @@ The UI pairs sharp technical layouts with generous radii to ensure approachabili
 | Token               | Value   | Use                                                                        |
 |:--------------------|:--------|:---------------------------------------------------------------------------|
 | `{rounded.none}`    | 0px     | Sub-nav strip, footer, sidebar, primary nav — flat structural surfaces |
-| `{rounded.sm}`      | 0.25rem | Inline `<code>` chips, micro-rule highlights                               |
-| `{rounded.DEFAULT}` | 0.5rem  | Inline buttons, form inputs, tabs, standard interactive components         |
-| `{rounded.md}`      | 0.75rem | Internal card elements, smaller grouping containers                        |
-| `{rounded.lg}`      | 1rem    | Feature tiles, code blocks, banner tips                                    |
-| `{rounded.xl}`      | 1.5rem  | Content cards, course cards, major layout structures   |
+| `{rounded.xs}`      | 2px     | Micro-rule highlights                                                      |
+| `{rounded.sm}`      | 4px     | Inline `<code>` chips, micro-rule highlights                               |
+| `{rounded.md}`      | 6px     | Inline buttons, form inputs, tabs, cards, standard interactive components   |
+| `{rounded.lg}`      | 8px     | Select containers, banner tips                                              |
 | `{rounded.full}`    | 9999px  | Pill chips, status badges, compact filter tabs                              |
 
 ## Components
 
 ### Buttons
 **`button-primary`**
-- Background `{colors.primary}` (cyan), text `{colors.on-primary}`, rounded `{rounded.DEFAULT}`. 
+- Background `{colors.primary}` (cyan), text `{colors.on-primary}`, rounded `{rounded.md}`. 
 - Used for "Create", "Assign", "Publish", "Save". The focal point.
 - Pressed state drops to `{colors.primary-fixed-dim}`.
 
 **`button-secondary`**
-- Transparent background, border `1px solid {colors.secondary}`, text `{colors.secondary}`, rounded `{rounded.DEFAULT}`.
+- Transparent background, text `{colors.secondary}`, rounded `{rounded.md}`.
 - "Cancel", "Preview", "Reset".
 
 **`button-tertiary`**
@@ -527,7 +515,7 @@ The UI pairs sharp technical layouts with generous radii to ensure approachabili
 
 ### Cards & Containers
 **`product-card`**
-- `{colors.surface-container}`, border `1px solid {colors.outline}`, heavily rounded `{rounded.xl}`, padded `{spacing.xl}`. Used for content, question, and course cards.
+- `{colors.surface-container}`, rounded `{rounded.md}`, padded `{spacing.xl}`. Used for content, question, and course cards.
 
 **`doc-card`**
 - Sits slightly lower on `{colors.surface-container-low}` for long-form reading and list-item cards, bordered with `{colors.outline-variant}`.
@@ -535,7 +523,7 @@ The UI pairs sharp technical layouts with generous radii to ensure approachabili
 ### Callout Banners
 **`banner-tip-info`** / **`banner-tip-success`** / **`banner-tip-warning`** / **`banner-tip-note`**
 - Utilizes semantic container colors (`secondary-container`, `primary-container`, `error-container`, `tertiary-container`). 
-- Rounded `{rounded.lg}`, padded `16px 20px`. Deployed inside management panels and the course player for tips, warnings, and notes.
+- Rounded `{rounded.md}`, padded `16px 20px`. Deployed inside management panels and the course player for tips, warnings, and notes.
 
 ### Code
 **`code-block`**
@@ -594,7 +582,7 @@ All interactive elements meet WCAG AA (≥ 40×40px). `{component.button-primary
 ## Iteration Guide
 
 1. Focus on ONE component at a time. Pull its YAML entry and verify every property resolves.
-2. Reference component names and tokens directly (`{colors.primary}`, `{colors.surface-container}`, `{rounded.xl}`) — do not paraphrase.
+2. Reference component names and tokens directly (`{colors.primary}`, `{colors.surface-container}`, `{rounded.md}`) — do not paraphrase.
 3. Ensure new components strictly adhere to the **Tonal Layering** scale (`surface-container-lowest` up to `surface-highest`) before reaching for borders.
 4. Default body to `{typography.body-md}` (16px / 400 / 1.5); reach for `{typography.body-strong}` for emphasis; reserve `{typography.display-lg}` (24px / 800) strictly for page titles and dashboard headlines.
 5. Keep `{colors.primary}` scarce per viewport — typically one bright cyan target per logical section.
