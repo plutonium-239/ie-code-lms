@@ -188,7 +188,7 @@ No request body.
 
 ---
 
-## `POST /v1/process/batch/{process_id}`
+## `POST /v1/process/batch/create/{process_id}`
 
 ### Purpose
 Create a batch in a process.

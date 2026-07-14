@@ -40,7 +40,7 @@ export type SafeRouteHandler<R extends RouteConfig> = (
 
 export class SafeOpenAPIHono<
     E extends Env = any,
-    S extends Schema = any,
+    S extends Schema = {},
     BasePath extends string = "/",
 > extends OpenAPIHono<E, S, BasePath> {
     public safeOpenapi<R extends RouteConfig>(route: R, handler: SafeRouteHandler<R>, hook?: any) {

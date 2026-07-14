@@ -8,7 +8,7 @@ A **flat Bun monorepo** for a Learning Management System. Three workspace packag
 
 - **Runtime / package manager**: Bun (not Node/npm)
 - **Backend**: Hono + `@hono/zod-openapi` + Drizzle ORM + PostgreSQL
-- **Frontend**: Vite (currently skeleton; heavy work is backend)
+- **Frontend**: Svelte + Vite; typed API client generated from `shared/spec` via a Vite plugin
 - **Lint / Format**: `oxlint` + `oxfmt` (OxC toolchain)
 - **Deploy target**: AWS Lambda (backend bundled to a single JS file via `bun build`)
 
@@ -38,11 +38,13 @@ A **flat Bun monorepo** for a Learning Management System. Three workspace packag
 │   └── package.json
 ├── shared/
 │   ├── spec/                     # OpenAPI route specs (Zod schemas + createRoute) — the API contract
+│   ├── api-client-plugin/        # Vite plugin that generates the frontend's typed API client from specs
 │   ├── db-defn/                  # SQL migrations + effective-schema.psql (canonical DDL)
 │   ├── enums.ts                  # Const arrays of enum values — SINGLE SOURCE shared by DB + specs
 │   └── registration-email.template.html
 ├── frontend/
-│   └── index.ts                  # Skeleton
+│   └── src/
+│       └── api/                  # Generated typed client (api-client.ts) + fetch wrapper (call.ts)
 ├── docs/
 │   ├── routes/                   # Per-route implementation docs (follow template in docs/README.md)
 │   └── flows/                    # Cross-cutting flow docs (quiz-scoring, user-lifecycle, outline)
@@ -80,10 +82,20 @@ Run everything from the **repo root** unless noted.
 
 ### 1. OpenAPI-First Contract (`shared/spec/*.spec.ts`)
 
-The API surface is **defined in the shared package first**, then implemented in the backend. Each spec file exports `createRoute()` configs containing:
-- HTTP method and path (paths have **no prefix** — the mount prefix is added in `index.ts`)
+The API surface is **defined in the shared package first**, then implemented in the backend and consumed by the frontend. Each spec file exports `createRoute()` configs containing:
+- HTTP method and path (paths have **no prefix** — the mount prefix is provided by the `*Specs` export, see below)
 - Zod schemas for params, query, body
 - Zod schemas for every documented response status code
+
+Each spec file also exports a `*Specs` object that pairs the mount prefix with the list of route specs:
+```ts
+export const authSpecs = {
+    prefix: "/auth",
+    routes: [registerSpec, loginSpec, forgotPasswordSpec, resetPasswordSpec],
+} as const satisfies SpecGroup;
+```
+
+The backend's `index.ts` uses `*Specs.prefix` for mounting (no hardcoded prefixes — no drift). The frontend's Vite plugin uses `*Specs` to generate the typed client (see section 8 below).
 
 See `shared/spec/README.md` for the full spec authoring rules. Key points:
 - Generic schemas go in `common.ts` (e.g. `ErrorSchema = z.object({ message: z.string() })`).
@@ -126,12 +138,12 @@ The `SafeOpenAPIHono` wrapper **intercepts `c.json()` at runtime** and:
 
 ### 3. Routing & Auth (`index.ts`)
 
-Route groups are mounted in `index.ts`. Auth is applied **per group** with `app.use("/<group>/*", requireAuth)` **before** `app.route(...)`:
+Route groups are mounted in `index.ts`. Mount prefixes come from the `*Specs` exports (no hardcoded paths). Auth is applied **per group** with `app.use(`${prefix}/*`, requireAuth)` **before** `app.route(prefix, ...)`:
 
 ```ts
-app.route("/auth", authAPI);              // auth group: NOT globally gated (login, forgot/reset are public)
-app.use("/process/*", requireAuth);
-app.route("/process", processAPI);
+app.route(authSpecs.prefix, authAPI);                          // auth group: NOT globally gated
+app.use(`${processSpecs.prefix}/*`, requireAuth);
+app.route(processSpecs.prefix, processAPI);
 // ...same pattern for content, course, question, generated-session, tag, task, user
 ```
 
@@ -170,7 +182,38 @@ An optional **Valkey/Redis** cache layer plugs into Drizzle's cache API. It is e
   - `generateQuestions` — used by the generated-session module to create AI question sets.
 - **Email** (`utils/email.ts`): nodemailer over gmail. `sendRegistrationMail` uses the HTML template in `shared/registration-email.template.html` (imported as a raw string via `shared/html.d.ts`). Email failures are caught and logged — they never fail the request.
 
-### 7. Environment Variables (`backend/src/config/env.ts`)
+### 8. Frontend Typed API Client (`shared/api-client-plugin`)
+
+The frontend gets a fully typed API client **without importing anything from the backend**. The types come from the same Zod schemas in `shared/spec` that the backend uses for validation.
+
+**How it works:**
+1. A Vite plugin (`shared/api-client-plugin/index.ts`) scans `shared/spec/` for `*.spec.ts` files
+2. It loads each file's `*Specs` export (prefix + routes) via Vite's SSR module loader (`server.ssrLoadModule`)
+3. For each route, it generates a typed function with:
+   - Input types from `z.input` on the spec's request schemas (params, body, query)
+   - Response types from `z.infer` on each documented status code's schema
+   - Literal status codes (e.g. `200 | 404 | 422`) preserved as a discriminated union
+4. The generated file (`frontend/src/api/api-client.ts`) is gitignored — regenerated on dev server start and on spec file changes
+
+**Call shape:**
+```ts
+client.content.create.$post({ json: { ... } })        // named route → object with $method
+client.content.$get({ param: { content_id: id } })    // param-only route → bare function
+client.auth.login.$post({ json: { empId, password } })
+client.process.batchCreate.$post({ param: { process_id }, json: { ... } })
+```
+
+- Param-only routes (e.g. `GET /{content_id}`) flatten to `$method` directly on the group object
+- Named routes (e.g. `POST /create`) are objects with `$method` properties
+- The runtime fetch wrapper (`frontend/src/api/call.ts`) handles URL param substitution, query string building, and JSON serialization
+
+**Why not Hono RPC?** Hono RPC requires the frontend to import `typeof app` from the backend, creating a type-level dependency from frontend → backend. This breaks the architecture's principle that the frontend depends only on `shared`. The codegen approach uses only `shared/spec` types.
+
+**Why not OpenAPI codegen (hey-api, openapi-fetch, etc.)?** Those generate types from `openapi.json`, creating a second representation of the contract. The codegen approach uses the actual Zod schemas from `shared/spec` directly — one source of truth.
+
+See `shared/api-client-plugin/README.md` for implementation details.
+
+### 9. Environment Variables (`backend/src/config/env.ts`)
 
 Zod-validated; the app **exits with code 1** on startup if any required env var is missing/invalid. `backend/.env` is gitignored. Required vars:
 
@@ -242,3 +285,6 @@ If you add tests, follow the Bun test runner convention (`bun test`).
 6. **Enum values are defined once** in `shared/enums.ts` and consumed by both the DB schema (`pgEnum`) and the Zod specs (`z.enum(...)`). Change them in one place.
 7. **Docs follow a template**: `docs/routes/*.md` per-route docs use the format in `docs/README.md` (Purpose / What it does / Request schema table / DB objects touched / Data transformations / Response contract). `docs/flows/*.md` documents cross-cutting flows.
 8. **`docs/` is the ground truth** for the route shapes and how they behave. When implementing a new domain, read the corresponding `docs/routes/<domain>.md` first for the exact method, path, query params, body shape, and response contract. (`shared/migrating-routes.md` is outdated — do not reference it.)
+9. **The generated API client** (`frontend/src/api/api-client.ts`) is gitignored and regenerated by the Vite plugin on dev server start. Do not commit it. Do not edit it manually. If types seem stale, restart the dev server or touch any `*.spec.ts` file.
+10. **The `*Specs` prefix must match** the backend's mount in `index.ts`. Since `index.ts` reads the prefix from `*Specs`, they cannot drift — but if you add a new spec file, you must add its `*Specs` export and wire it in both `index.ts` and (if applicable) the frontend.
+11. **Route name derivation** in the plugin joins all non-param path segments (e.g. `/batch/create/{process_id}` → `batchCreate`). If two routes in the same group produce the same name, the plugin throws an error at generation time — this is an API design issue, not a plugin bug.
