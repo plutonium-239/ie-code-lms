@@ -4,6 +4,21 @@ This module defines the OpenAPI spec for the LMS API.
 On the backend, this will be used to construct the routers and to validate the requests passed to it.
 On the frontend, this will be used to construct a valid client and more importantly, ensure type safety for received data.
 
+Each spec file also exports a `*Specs` object that pairs the mount prefix with the list of routes:
+
+```ts
+import type { SpecGroup } from "./common";
+
+export const authSpecs = {
+    prefix: "/auth",
+    routes: [registerSpec, loginSpec, forgotPasswordSpec, resetPasswordSpec],
+} as const satisfies SpecGroup;
+```
+
+The backend uses `*Specs.prefix` for mounting routes in `index.ts`.
+The frontend's Vite plugin uses `*Specs` to generate the typed API client.
+See `shared/api-client-plugin/README.md` for details on the client generation.
+
 The way to import any of these specs is:
 
 ```ts

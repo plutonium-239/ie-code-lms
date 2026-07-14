@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 
 import { publishStatusValues, taskTypeValues } from "../enums";
 import { APITags } from "./api_tags";
+import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 
 // Shared Task Schema
@@ -157,3 +158,8 @@ export const checkTaskTitleSpec = createRoute({
     },
     description: "Check if a task title is available in a process",
 });
+
+export const taskSpecs = {
+    prefix: "/task",
+    routes: [createTaskSpec, updateTaskSpec, getTasksByProcessSpec, getTaskByIdSpec, checkTaskTitleSpec],
+} as const satisfies SpecGroup;

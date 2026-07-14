@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { APITags } from "./api_tags";
+import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 
 // Question Option Schema
@@ -148,3 +149,8 @@ export const getQuestionsByProcessSpec = createRoute({
     },
     description: "Get paginated questions for a specific process",
 });
+
+export const questionSpecs = {
+    prefix: "/question",
+    routes: [createQuestionSpec, updateQuestionSpec, checkQuestionTitleSpec, getQuestionsByProcessSpec],
+} as const satisfies SpecGroup;

@@ -2,6 +2,7 @@ import { createRoute } from "@hono/zod-openapi";
 import { z } from "zod";
 
 import { APITags } from "./api_tags";
+import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 import { UserSchema } from "./user.spec";
 
@@ -103,3 +104,8 @@ export const resetPasswordSpec = createRoute({
     },
     description: "Complete the password reset flow using an empId and 4-digit OTP",
 });
+
+export const authSpecs = {
+    prefix: "/auth",
+    routes: [registerSpec, loginSpec, forgotPasswordSpec, resetPasswordSpec],
+} as const satisfies SpecGroup;

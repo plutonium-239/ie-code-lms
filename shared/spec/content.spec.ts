@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 
 import { contentTypeValues, difficultyLevelValues, publishStatusValues, taggingStatusValues } from "../enums";
 import { APITags } from "./api_tags";
+import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 
 // Shared Content Schema
@@ -139,3 +140,8 @@ export const checkContentTitleSpec = createRoute({
     },
     description: "Check if a content title is available in a process",
 });
+
+export const contentSpecs = {
+    prefix: "/content",
+    routes: [createContentSpec, updateContentSpec, getContentByProcessSpec, getContentByIdSpec, checkContentTitleSpec],
+} as const satisfies SpecGroup;

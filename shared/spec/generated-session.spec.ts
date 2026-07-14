@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { APITags } from "./api_tags";
+import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 
 // Shared Generated Session Schema
@@ -89,3 +90,8 @@ export const bulkChangeSessionStatusSpec = createRoute({
     },
     description: "Bulk update the status of all questions in a generated session",
 });
+
+export const generatedSessionSpecs = {
+    prefix: "/generated-session",
+    routes: [generateSessionSpec, getAllSessionsSpec, bulkChangeSessionStatusSpec],
+} as const satisfies SpecGroup;

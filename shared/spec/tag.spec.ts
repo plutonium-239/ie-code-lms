@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
 import { APITags } from "./api_tags";
+import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 
 // Shared Tag Schema
@@ -128,3 +129,15 @@ export const acceptContentTagsSpec = createRoute({
     },
     description: "Move staging tags to standard tags for content",
 });
+
+export const tagSpecs = {
+    prefix: "/tag",
+    routes: [
+        createTagSpec,
+        getTagsByProcessSpec,
+        updateTagSpec,
+        getContentTagsSpec,
+        reviewContentTagsSpec,
+        acceptContentTagsSpec,
+    ],
+} as const satisfies SpecGroup;

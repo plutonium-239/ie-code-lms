@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 
 import { userPermissionValues, userRoleValues } from "../enums";
 import { APITags } from "./api_tags";
+import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 
 // Shared User Schema (no role — role is per-process, read from JWT)
@@ -112,3 +113,8 @@ export const empIdAvailabilitySpec = createRoute({
     },
     description: "Check if an Employee ID is already registered",
 });
+
+export const userSpecs = {
+    prefix: "/user",
+    routes: [getUsersByProcessSpec, getMeSpec, updateUserSpec, emailAvailabilitySpec, empIdAvailabilitySpec],
+} as const satisfies SpecGroup;

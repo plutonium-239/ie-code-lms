@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 
 import { processStatusValues, userRoleValues } from "../enums";
 import { APITags } from "./api_tags";
+import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 
 // Reusable Base Process Output Schema
@@ -140,7 +141,7 @@ const createBatchReqSchema = BatchSpec.pick({ name: true, startDate: true });
 
 export const createBatchInProcessSpec = createRoute({
     method: "post",
-    path: "/batch/{process_id}",
+    path: "/batch/create/{process_id}",
     tags: [APITags.Processes.name, APITags.Batches.name],
     request: {
         params: z.object({ process_id: z.uuid() }),
@@ -255,3 +256,20 @@ export const blockUserSpec = createRoute({
     },
     description: "Toggle block/unblock status for a user within a specific process",
 });
+
+export const processSpecs = {
+    prefix: "/process",
+    routes: [
+        createProcessSpec,
+        updateProcessSpec,
+        getAllProcessesSpec,
+        getProcessesByUserSpec,
+        getProcessByIdSpec,
+        createBatchInProcessSpec,
+        getBatchesByProcessSpec,
+        addUsersToProcessSpec,
+        directEnrollSpec,
+        getProcessStatsSpec,
+        blockUserSpec,
+    ],
+} as const satisfies SpecGroup;

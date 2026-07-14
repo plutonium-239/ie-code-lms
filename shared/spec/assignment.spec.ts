@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 
 import { assignmentStatusValues, assignmentTypeValues } from "../enums";
 import { APITags } from "./api_tags";
+import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 
 // Shared Assignment Schema
@@ -192,3 +193,16 @@ export const assignTraineesSpec = createRoute({
     },
     description: "Assign trainees to an existing assignment",
 });
+
+export const assignmentSpecs = {
+    prefix: "/assignment",
+    routes: [
+        createAssignmentSpec,
+        getAssignmentsByUserSpec,
+        getAssignmentsByProcessSpec,
+        getAssignmentByIdSpec,
+        startAssignmentSpec,
+        submitAssignmentSpec,
+        assignTraineesSpec,
+    ],
+} as const satisfies SpecGroup;

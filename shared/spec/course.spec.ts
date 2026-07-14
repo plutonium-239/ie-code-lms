@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 
 import { assignmentStatusValues, assignmentTypeValues, progressStatusValues, publishStatusValues } from "../enums";
 import { APITags } from "./api_tags";
+import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 
 export const ItemSchema = z.object({
@@ -321,3 +322,21 @@ export const submitCourseItemSpec = createRoute({
     },
     description: "Submit answers for a course item or mark content as completed",
 });
+
+export const courseSpecs = {
+    prefix: "/course",
+    routes: [
+        createCourseSpec,
+        getAllCoursesSpec,
+        getCourseByIdSpec,
+        updateCourseSpec,
+        getAssigneeListSpec,
+        assignCourseSpec,
+        checkCourseTitleSpec,
+        getMyEnrollmentsSpec,
+        getEnrollmentByIdSpec,
+        getEnrollmentProgressSpec,
+        startCourseItemSpec,
+        submitCourseItemSpec,
+    ],
+} as const satisfies SpecGroup;
