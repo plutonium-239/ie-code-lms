@@ -13,6 +13,7 @@ import {
     ProcessSchema,
 } from "@lms/shared/spec/process.spec";
 import { eq, and, count, inArray } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents } from "../db/schema/content_questions.ts";
@@ -20,7 +21,6 @@ import { userProcesses } from "../db/schema/jointables.ts";
 import { assignments, courses, tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, batches, users } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import { z } from "zod";
 
 export const processAPI = new SafeOpenAPIHono();
 
@@ -43,11 +43,7 @@ const assertProcess = async (id: string) => {
 };
 
 function fmtDateReturn(process_: typeof processes.$inferSelect): z.infer<typeof ProcessSchema> {
-    return {
-        ...process_,
-        createdAt: process_.createdAt.toISOString(),
-        updatedAt: process_.updatedAt.toISOString(),
-    }
+    return { ...process_, createdAt: process_.createdAt.toISOString(), updatedAt: process_.updatedAt.toISOString() };
 }
 
 // ── Create Process ────────────────────────────────────
@@ -148,7 +144,7 @@ const getProcessByIdHandler: SafeRouteHandler<typeof getProcessByIdSpec> = async
     if (userId) {
         const userProcess = await db
             .select()
-         .from(userProcesses)
+            .from(userProcesses)
             .where(and(eq(userProcesses.userId, userId), eq(userProcesses.processId, process_id)));
         if (userProcess.length > 0 && userProcess[0].isBlocked) return c.json({ message: "Process not found" }, 404);
     }

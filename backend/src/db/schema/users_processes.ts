@@ -79,7 +79,7 @@ export const batches = pgTable(
         id: uuid().defaultRandom().primaryKey().notNull(),
         name: varchar({ length: 255 }).notNull(),
         processId: uuid("process_id").notNull(),
-        startDate: date("start_date" , {mode: "date"}),
+        startDate: date("start_date", { mode: "date" }),
         status: batchStatusEnum().notNull(),
         createdBy: uuid("created_by").notNull(),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })

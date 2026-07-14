@@ -1,9 +1,8 @@
-import { mount } from 'svelte'
-import './lib/styles/design-system.css'
-import App from './App.svelte'
+import { mount } from "svelte";
 
-const app = mount(App, {
-  target: document.getElementById('app')!,
-})
+import "./lib/styles/design-system.css";
+import App from "./App.svelte";
 
-export default app
+const app = mount(App, { target: document.getElementById("app")! });
+
+export default app;

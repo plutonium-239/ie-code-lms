@@ -6,12 +6,12 @@ import {
     updateQuestionSpec,
 } from "@lms/shared/spec/question.spec";
 import { and, eq, ilike, inArray, isNotNull, isNull } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { questionOptions, questions } from "../db/schema/content_questions.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import { z } from "zod";
 
 export const questionAPI = new SafeOpenAPIHono();
 
@@ -25,7 +25,9 @@ async function attachOptions(questionId: string) {
         .orderBy(questionOptions.sortOrder);
 }
 
-async function attachOptionsBatch(questionIds: string[]): Promise<Map<string, typeof questionOptions.$inferSelect[]>> {
+async function attachOptionsBatch(
+    questionIds: string[],
+): Promise<Map<string, (typeof questionOptions.$inferSelect)[]>> {
     if (questionIds.length === 0) return new Map();
     const rows = await db
         .select()
@@ -41,13 +43,16 @@ async function attachOptionsBatch(questionIds: string[]): Promise<Map<string, ty
     return map;
 }
 
-function mapQuestion(question: typeof questions.$inferSelect, options: typeof questionOptions.$inferSelect[]): z.infer<typeof QuestionSchema> {
+function mapQuestion(
+    question: typeof questions.$inferSelect,
+    options: (typeof questionOptions.$inferSelect)[],
+): z.infer<typeof QuestionSchema> {
     return {
         ...question,
         options,
         createdAt: question.createdAt.toISOString(),
         updatedAt: question.updatedAt.toISOString(),
-    }
+    };
 }
 
 // ── Create Question ─────────────────────────────────────

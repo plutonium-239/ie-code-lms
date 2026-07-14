@@ -17,9 +17,7 @@ type SafeResponse<R extends RouteConfig> = {
 // z.infer<T> in Zod 4 pattern-matches on { _zod: { output: any } } and returns
 // T["_zod"]["output"], or unknown if T is not a Zod type. No z.ZodType guard needed.
 type JsonDataForStatus<R extends RouteConfig, Status> = Status extends keyof R["responses"]
-    ? R["responses"][Status] extends {
-          content: { "application/json": { schema: infer Schema } };
-      }
+    ? R["responses"][Status] extends { content: { "application/json": { schema: infer Schema } } }
         ? z.infer<Schema>
         : unknown
     : unknown;
@@ -34,9 +32,7 @@ type SafeContext<R extends RouteConfig> = Omit<Parameters<RouteHandler<R>>[0], "
     ) => SafeResponse<R>;
 };
 
-export type SafeRouteHandler<R extends RouteConfig> = (
-    c: SafeContext<R>,
-) => SafeResponse<R> | Promise<SafeResponse<R>>;
+export type SafeRouteHandler<R extends RouteConfig> = (c: SafeContext<R>) => SafeResponse<R> | Promise<SafeResponse<R>>;
 
 export class SafeOpenAPIHono<
     E extends Env = any,

@@ -16,6 +16,7 @@ import {
     updateCourseSpec,
 } from "@lms/shared/spec/course.spec";
 import { and, eq, inArray, sum } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents, questionOptions, questions } from "../db/schema/content_questions.ts";
@@ -30,7 +31,6 @@ import {
 } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import { z } from "zod";
 
 export const courseAPI = new SafeOpenAPIHono();
 
@@ -97,7 +97,10 @@ async function getCourseStructure(courseId: string) {
     return { modules: mappedModules, estimatedDuration };
 }
 
-function mapCourse(course: typeof courses.$inferSelect, structure: Awaited<ReturnType<typeof getCourseStructure>>): z.infer<typeof CourseSchema> {
+function mapCourse(
+    course: typeof courses.$inferSelect,
+    structure: Awaited<ReturnType<typeof getCourseStructure>>,
+): z.infer<typeof CourseSchema> {
     return {
         id: course.id,
         title: course.title,
@@ -126,7 +129,9 @@ function mapEnrollment(enrollment: typeof courseEnrollments.$inferSelect): z.inf
     };
 }
 
-function mapItemProgress(itemProgress: typeof enrollmentItemProgress.$inferSelect): z.infer<typeof EnrollmentItemProgressSchema> {
+function mapItemProgress(
+    itemProgress: typeof enrollmentItemProgress.$inferSelect,
+): z.infer<typeof EnrollmentItemProgressSchema> {
     return {
         ...itemProgress,
         marks: itemProgress.marks ?? undefined,

@@ -51,9 +51,11 @@
 
     /* Typography */
     --font-display:
-        "IBM Plex Sans", "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+        "IBM Plex Sans", "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial,
+        sans-serif;
     --font-body:
-        "IBM Plex Sans", "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+        "IBM Plex Sans", "IBM Plex Sans Variable", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial,
+        sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
     /* Shape */
@@ -188,7 +190,9 @@ body {
     font-size: 14px;
     font-weight: 500;
     line-height: 1.43;
-    transition: background 0.12s, color 0.12s;
+    transition:
+        background 0.12s,
+        color 0.12s;
     border-left: 3px solid transparent;
 }
 
@@ -545,8 +549,7 @@ body {
     font-family: var(--font-body);
     width: 280px;
     height: 36px;
-    background-image:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23bec9c8' stroke-width='1.6'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23bec9c8' stroke-width='1.6'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: 12px center;
 }
@@ -577,7 +580,9 @@ body {
     line-height: 1;
     font-family: var(--font-body);
     cursor: pointer;
-    transition: background 0.12s, color 0.12s;
+    transition:
+        background 0.12s,
+        color 0.12s;
 }
 
 .filter-pill:hover {
@@ -620,7 +625,10 @@ body {
     border: var(--border-weight) solid transparent;
     border-radius: var(--radius-md);
     cursor: pointer;
-    transition: filter 0.12s, background 0.12s, color 0.12s;
+    transition:
+        filter 0.12s,
+        background 0.12s,
+        color 0.12s;
 }
 
 .btn-primary {

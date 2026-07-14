@@ -7,6 +7,7 @@ import {
     updateTaskSpec,
 } from "@lms/shared/spec/task.spec";
 import { and, count, eq, inArray, sum } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { questions } from "../db/schema/content_questions.ts";
@@ -14,7 +15,6 @@ import { taskQuestions } from "../db/schema/jointables.ts";
 import { tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import { z } from "zod";
 
 export const taskAPI = new SafeOpenAPIHono();
 
@@ -48,7 +48,7 @@ async function getTaskQuestionIdsBatch(taskIds: string[]): Promise<Map<string, s
 function mapTask(task: typeof tasks.$inferSelect, questionIds: string[]): z.infer<typeof TaskSchema> {
     return {
         ...task,
-        
+
         description: task.description ?? undefined,
         maxAttempts: task.maxAttempts ?? undefined,
         duration: task.duration ?? undefined,
@@ -259,7 +259,7 @@ const updateTaskHandler: SafeRouteHandler<typeof updateTaskSpec> = async c => {
             ...taskFields,
             ...(computedMaxMarks !== undefined ? { maxMarks: computedMaxMarks } : {}),
             updatedBy: c.get("userId"),
-            dueDate: taskFields.dueDate ? new Date(taskFields.dueDate) : null
+            dueDate: taskFields.dueDate ? new Date(taskFields.dueDate) : null,
         })
         .where(eq(tasks.id, task_id))
         .returning();

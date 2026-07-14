@@ -1,9 +1,21 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { APITags } from "@lms/shared/spec/api_tags";
+import { assignmentSpecs } from "@lms/shared/spec/assignment.spec";
+import { authSpecs } from "@lms/shared/spec/auth.spec";
+import { contentSpecs } from "@lms/shared/spec/content.spec";
+import { courseSpecs } from "@lms/shared/spec/course.spec";
+import { generatedSessionSpecs } from "@lms/shared/spec/generated-session.spec";
+import { processSpecs } from "@lms/shared/spec/process.spec";
+import { questionSpecs } from "@lms/shared/spec/question.spec";
+import { tagSpecs } from "@lms/shared/spec/tag.spec";
+import { taskSpecs } from "@lms/shared/spec/task.spec";
+import { userSpecs } from "@lms/shared/spec/user.spec";
 import { Scalar } from "@scalar/hono-api-reference";
 import { handle } from "hono/aws-lambda";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 
+import env from "./config/env";
 import scalarConfig from "./config/scalar.config";
 import { requireAuth } from "./middlewares/auth";
 import { assignmentAPI } from "./modules/assignment";
@@ -16,18 +28,6 @@ import { questionAPI } from "./modules/question";
 import { tagAPI } from "./modules/tag";
 import { taskAPI } from "./modules/task";
 import { userAPI } from "./modules/user";
-import { assignmentSpecs } from "@lms/shared/spec/assignment.spec";
-import { authSpecs } from "@lms/shared/spec/auth.spec";
-import { contentSpecs } from "@lms/shared/spec/content.spec";
-import { courseSpecs } from "@lms/shared/spec/course.spec";
-import { generatedSessionSpecs } from "@lms/shared/spec/generated-session.spec";
-import { processSpecs } from "@lms/shared/spec/process.spec";
-import { questionSpecs } from "@lms/shared/spec/question.spec";
-import { tagSpecs } from "@lms/shared/spec/tag.spec";
-import { taskSpecs } from "@lms/shared/spec/task.spec";
-import { userSpecs } from "@lms/shared/spec/user.spec";
-import env from "./config/env";
-import { APITags } from "@lms/shared/spec/api_tags";
 
 // using SafeOpenAPIHono doesn't matter here because this is just chaining routers together
 const app = new OpenAPIHono();
@@ -53,8 +53,12 @@ app.route(taskSpecs.prefix, taskAPI);
 app.use(`${userSpecs.prefix}/*`, requireAuth);
 app.route(userSpecs.prefix, userAPI);
 
-if (env.NODE_ENV === 'development') {
-    app.doc31("/openapi.json", { openapi: "3.1.0", info: { title: "LMS API", version: "1.0.0" }, tags: Object.values(APITags) });
+if (env.NODE_ENV === "development") {
+    app.doc31("/openapi.json", {
+        openapi: "3.1.0",
+        info: { title: "LMS API", version: "1.0.0" },
+        tags: Object.values(APITags),
+    });
     app.get("/docs", Scalar(scalarConfig));
 }
 

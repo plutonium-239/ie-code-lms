@@ -7,22 +7,18 @@ import {
     updateContentSpec,
 } from "@lms/shared/spec/content.spec";
 import { and, eq, ilike } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents, tags } from "../db/schema/content_questions.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { autoTagContentAsync } from "../utils/ai.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import { z } from "zod";
 
 export const contentAPI = new SafeOpenAPIHono();
 
 function mapContent(content: typeof contents.$inferSelect): z.infer<typeof ContentSchema> {
-    return {
-        ...content,
-        createdAt: content.createdAt.toISOString(),
-        updatedAt: content.updatedAt.toISOString(),
-    }
+    return { ...content, createdAt: content.createdAt.toISOString(), updatedAt: content.updatedAt.toISOString() };
 }
 
 // ── Create Content ──────────────────────────────────────

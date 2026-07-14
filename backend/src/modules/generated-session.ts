@@ -5,13 +5,13 @@ import {
     getAllSessionsSpec,
 } from "@lms/shared/spec/generated-session.spec";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { generatedQuestionSessions, questionOptions, questions } from "../db/schema/content_questions.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { generateQuestions } from "../utils/ai.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import { z } from "zod";
 
 export const generatedSessionAPI = new SafeOpenAPIHono();
 

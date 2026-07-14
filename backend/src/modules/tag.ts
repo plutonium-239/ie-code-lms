@@ -5,16 +5,16 @@ import {
     getTagsByProcessSpec,
     reviewContentTagsSpec,
     updateTagSpec,
-    TagSchema
+    TagSchema,
 } from "@lms/shared/spec/tag.spec";
 import { and, eq, ilike, inArray } from "drizzle-orm";
+import { map, z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents, generatedContentTags, tags } from "../db/schema/content_questions.ts";
 import { contentTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import { map, z } from "zod";
 
 export const tagAPI = new SafeOpenAPIHono();
 
@@ -30,11 +30,7 @@ function generateColorFromName(name: string): string {
 }
 
 function mapTag(tag: typeof tags.$inferSelect): z.infer<typeof TagSchema> {
-    return {
-        ...tag,
-        createdAt: tag.createdAt.toISOString(),
-        updatedAt: tag.updatedAt.toISOString(),
-    }
+    return { ...tag, createdAt: tag.createdAt.toISOString(), updatedAt: tag.updatedAt.toISOString() };
 }
 
 // ── Create Tag ──────────────────────────────────────────
@@ -210,17 +206,17 @@ const acceptContentTagsHandler: SafeRouteHandler<typeof acceptContentTagsSpec> =
     const createdTags =
         tagsToCreate.length > 0
             ? await db
-                .insert(tags)
-                .values(
-                    tagsToCreate.map(gt => ({
-                        name: gt.tagName,
-                        processId: content.processId,
-                        color: generateColorFromName(gt.tagName),  
-                        createdBy: c.get("userId"),
-                        updatedBy: c.get("userId"),
-                    })),
-                )
-                .returning()
+                  .insert(tags)
+                  .values(
+                      tagsToCreate.map(gt => ({
+                          name: gt.tagName,
+                          processId: content.processId,
+                          color: generateColorFromName(gt.tagName),
+                          createdBy: c.get("userId"),
+                          updatedBy: c.get("userId"),
+                      })),
+                  )
+                  .returning()
             : [];
 
     const allTagIds = [...Array.from(existingByName.values()), ...createdTags.map(t => t.id)];

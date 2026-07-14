@@ -9,6 +9,7 @@ import {
     submitAssignmentSpec,
 } from "@lms/shared/spec/assignment.spec";
 import { and, eq, ilike, inArray, max } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents, questionOptions, questions } from "../db/schema/content_questions.ts";
@@ -16,7 +17,6 @@ import { taskQuestions, userProcesses } from "../db/schema/jointables.ts";
 import { assignmentResponses, assignments, tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import { z } from "zod";
 
 export const assignmentAPI = new SafeOpenAPIHono();
 
@@ -31,7 +31,7 @@ function mapAssignment(assignment: typeof assignments.$inferSelect): z.infer<typ
         title: assignment.title ?? undefined,
         maxAttempts: assignment.maxAttempts ?? undefined,
         passingPercentage: assignment.passingPercentage ?? undefined,
-        
+
         dueDate: assignment.dueDate.toISOString(),
         createdAt: assignment.createdAt.toISOString(),
         updatedAt: assignment.updatedAt.toISOString(),
