@@ -58,4 +58,6 @@ dist-ssr
 *.sln
 *.sw?
 
+# Generated API client on vite dev
+src/api
 .svelte-check
