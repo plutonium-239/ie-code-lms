@@ -43,8 +43,8 @@ export const loginSpec = createRoute({
     request: { body: { content: { "application/json": { schema: loginReqSchema } } } },
     responses: {
         200: {
-            content: { "application/json": { schema: z.object({ token: z.string() }) } },
-            description: "Login successful",
+            content: { "application/json": { schema: z.object({ roles: z.record(z.string(), z.string()) }) } },
+            description: "Login successful. JWT is set as an HttpOnly, Secure, SameSite=Strict cookie.",
         },
         401: {
             content: { "application/json": { schema: ErrorSchema } },
@@ -52,7 +52,18 @@ export const loginSpec = createRoute({
         },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
-    description: "Authenticate a user by employee ID and receive a JWT",
+    description:
+        "Authenticate a user by employee ID. JWT is set as an HttpOnly cookie; roles are returned in the body.",
+});
+
+// # logout
+
+export const logoutSpec = createRoute({
+    method: "post",
+    path: "/logout",
+    tags: [APITags.Auth.name],
+    responses: { 204: { description: "Logout successful. Auth cookie cleared." } },
+    description: "Clear the authentication cookie, ending the session.",
 });
 
 // # forgot password
@@ -107,5 +118,5 @@ export const resetPasswordSpec = createRoute({
 
 export const authSpecs = {
     prefix: "/auth",
-    routes: [registerSpec, loginSpec, forgotPasswordSpec, resetPasswordSpec],
+    routes: [registerSpec, loginSpec, logoutSpec, forgotPasswordSpec, resetPasswordSpec],
 } as const satisfies SpecGroup;

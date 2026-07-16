@@ -1,6 +1,7 @@
-import { forgotPasswordSpec, loginSpec, registerSpec, resetPasswordSpec } from "@lms/shared/spec/auth.spec";
+import { forgotPasswordSpec, loginSpec, logoutSpec, registerSpec, resetPasswordSpec } from "@lms/shared/spec/auth.spec";
 import bcrypt from "bcryptjs";
 import { and, eq, gt, sql } from "drizzle-orm";
+import { deleteCookie, setCookie } from "hono/cookie";
 import { SignJWT } from "jose";
 
 import env from "../config/env.ts";
@@ -78,16 +79,33 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
         roles[e.processId] = e.role;
     }
 
-    const token = await new SignJWT({ sub: user.id, roles })
+    const token = await new SignJWT({ sub: user.id })
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt()
         .setExpirationTime(env.JWT_EXPIRY)
         .sign(JWT_SECRET);
 
-    return c.json({ token }, 200);
+    setCookie(c, "auth", token, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "Strict",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 7,
+    });
+
+    return c.json({ roles }, 200);
 };
 
 authAPI.safeOpenapi(loginSpec, loginHandler);
+
+// # ── Logout ────────────────────────────────────────────
+
+const logoutHandler: SafeRouteHandler<typeof logoutSpec> = async c => {
+    deleteCookie(c, "auth", { path: "/" });
+    return c.body(null, 204);
+};
+
+authAPI.safeOpenapi(logoutSpec, logoutHandler);
 
 // # ── Forgot Password ───────────────────────────────────
 

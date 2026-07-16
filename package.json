@@ -7,12 +7,10 @@
     "shared"
   ],
   "scripts": {
-    "dev:frontend": "bun --filter @lms/frontend dev",
-    "dev:backend": "bun --filter @lms/backend dev",
-    "dev": "bun run --parallel dev:*",
+    "dev": "bun run --filter '*' dev",
     "build:backend": "bun run --filter @lms/backend build",
     "build:frontend": "bun run --filter @lms/frontend build",
-    "check": "tsgo --noEmit",
+    "check": "bun run --filter '*' check",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",

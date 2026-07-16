@@ -25,6 +25,10 @@ const envSchema = z.object({
     AWS_S3_BUCKET_NAME: z.string(),
 
     VALKEY_URL: z.url().optional(),
+
+    CORS_ORIGINS: z.string({
+        error: "CORS_ORIGINS needs to be set in the environment. This can be a single origin or a comma separated list.",
+    }),
 });
 
 const _parsedEnv = envSchema.safeParse(process.env);

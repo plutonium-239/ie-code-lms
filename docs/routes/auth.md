@@ -98,12 +98,12 @@ Authenticate an existing user by employee ID and issue a signed JWT.
   - Expiry: `JWT_EXPIRY` (default `"7d"`).
   - Payload claims:
     - `sub`: user `id` (UUID)
-    - `roles`: object mapping process IDs to role strings, e.g. `{ "<processUuid>": "Admin", "<processUuid>": "Trainee" }`.
     - `iat`, `exp`: standard JWT timestamps
   - Algorithm: HS256.
+- `roles`: object mapping process IDs to role strings, e.g. `{ "<processUuid>": "Admin", "<processUuid>": "Trainee" }`.
 
 #### Response contract
-- `200 OK` - `{ token: "<JWT string>" }`
+- `200 OK` - `{ token: "<JWT string>", roles }`
 - `401 Unauthorized` - `{ message: "Invalid employee ID or password" }`
   - If no user exists with the given empId
   - If the user exists but the password hash does not verify
