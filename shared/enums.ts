@@ -25,4 +25,9 @@ export const userRoleValues = ["Admin", "Trainer", "Trainee"] as const;
 export const userPermissionValues = ["Add Users", "Assign Tasks", "Review Tasks", "Add Content", "All"] as const;
 
 // # NON-DB
-export const uploadUseCaseValues = ["course-content", "process-banner", "process-profile-picture", "user-profile-picture"] as const;
+export const uploadUseCaseValues = [
+    "course-content",
+    "process-banner",
+    "process-profile-picture",
+    "user-profile-picture",
+] as const;

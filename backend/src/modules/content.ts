@@ -13,8 +13,8 @@ import { db } from "../db/client.ts";
 import { contents, tags } from "../db/schema/content_questions.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { autoTagContentAsync } from "../utils/ai.ts";
-import { promoteObject } from "../utils/s3.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { promoteObject } from "../utils/s3.ts";
 
 export const contentAPI = new SafeOpenAPIHono();
 

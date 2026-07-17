@@ -14,13 +14,6 @@ const presignedUploadReqSchema = z.object({
     processId: z.uuid().optional(),
 });
 
-const presignedUploadResSchema = z
-    .object({
-        uploadUrl: z.url(),
-        s3Key: z.string(),
-    })
-    .openapi("presignedUpload");
-
 export const presignedUploadSpec = createRoute({
     method: "post",
     path: "/",
@@ -28,7 +21,7 @@ export const presignedUploadSpec = createRoute({
     request: { body: { content: { "application/json": { schema: presignedUploadReqSchema } } } },
     responses: {
         200: {
-            content: { "application/json": { schema: presignedUploadResSchema } },
+            content: { "application/json": { schema: z.object({ uploadUrl: z.url(), s3Key: z.string() }) } },
             description: "Presigned S3 URL and object key for direct upload",
         },
         403: {
@@ -38,14 +31,7 @@ export const presignedUploadSpec = createRoute({
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description:
-        "Request a presigned S3 PUT URL for direct file upload. " +
-            "The uploaded object is tagged `status=unclaimed` (enforced via the signed `x-amz-tagging` header); " +
-            "an S3 lifecycle rule expires untagged-as-claimed objects under the `uploads/` prefix after 1 day. " +
-            "The consuming route (content create, process create/update, user update) promotes the object by " +
-            "retagging it to `status=claimed`. Permission to request a URL depends on the `useCase`.",
+        "Request a presigned S3 PUT URL for direct file upload. See docs/flows/upload-pipeline.md for more info.",
 });
 
-export const uploadSpecs = {
-    prefix: "/upload",
-    routes: [presignedUploadSpec],
-} as const satisfies SpecGroup;
+export const uploadSpecs = { prefix: "/upload", routes: [presignedUploadSpec] } as const satisfies SpecGroup;

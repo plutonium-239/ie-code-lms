@@ -20,8 +20,8 @@ import { contents } from "../db/schema/content_questions.ts";
 import { userProcesses } from "../db/schema/jointables.ts";
 import { assignments, courses, tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, batches, users } from "../db/schema/users_processes.ts";
-import { promoteObject } from "../utils/s3.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { promoteObject } from "../utils/s3.ts";
 
 export const processAPI = new SafeOpenAPIHono();
 
