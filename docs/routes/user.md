@@ -92,7 +92,8 @@ Update the authenticated user's own profile.
 2. Gets the user ID from the JWT context (`c.get("userId")`).
 3. Finds the user by ID.
 4. Applies the provided fields as an update.
-5. Returns the updated user.
+5. Promotes the uploaded S3 object if `profilePicture` is provided (retags `status=unclaimed` → `status=claimed`).
+6. Returns the updated user.
 
 ### How it does it
 
@@ -114,6 +115,7 @@ All fields are optional. Partial updates are supported.
 
 #### Data transformations
 - Only fields present in the request body are written; omitted fields retain their existing values.
+- S3 promotion: if `profilePicture` is provided, the corresponding S3 object is retagged from `status=unclaimed` to `status=claimed` after the DB row is updated (see `docs/flows/upload-pipeline.md`).
 
 #### Response contract
 - `200 OK` - Returns the `UserSchema` object (without `role`, since there is no process context).

@@ -13,7 +13,8 @@ Create a new content item within a process.
 1. Validates the request body.
 2. Verifies the process exists.
 3. Inserts a new row into `contents`.
-4. Returns the created content.
+4. Promotes the uploaded S3 object if `s3Key` is provided (retags `status=unclaimed` → `status=claimed`).
+5. Returns the created content.
 
 ### How it does it
 
@@ -44,6 +45,7 @@ Create a new content item within a process.
 
 #### Data transformations
 - `title` uniqueness is enforced per process by the `contents_process_id_title_key` unique constraint.
+- S3 promotion: if `s3Key` is provided, the corresponding S3 object is retagged from `status=unclaimed` to `status=claimed` after the DB row is inserted (see `docs/flows/upload-pipeline.md`).
 
 #### Response contract
 - `201 Created` - Returns the full `ContentSchema` object.
@@ -109,12 +111,12 @@ Retrieve paginated content items for a specific process, with optional search an
 #### Request body schema
 No request body.
 
-| Param / Query | Type                                                                   | Required | Notes                                                    |
-|:--------------|:-----------------------------------------------------------------------|:---------|:---------------------------------------------------------|
-| `process_id`  | `UUID` (path)                                                          | Yes      | Process to list content for.                             |
-| `page`        | `integer` (query)                                                      | No       | Page number for pagination.                              |
-| `limit`       | `integer` (query)                                                      | No       | Items per page.                                          |
-| `query`       | `string` (query)                                                       | No       | Search filter. Matches titles containing this substring. |
+| Param / Query | Type                                                                                                      | Required | Notes                                                    |
+|:--------------|:----------------------------------------------------------------------------------------------------------|:---------|:---------------------------------------------------------|
+| `process_id`  | `UUID` (path)                                                                                             | Yes      | Process to list content for.                             |
+| `page`        | `integer` (query)                                                                                         | No       | Page number for pagination.                              |
+| `limit`       | `integer` (query)                                                                                         | No       | Items per page.                                          |
+| `query`       | `string` (query)                                                                                          | No       | Search filter. Matches titles containing this substring. |
 | `type`        | `enum('Video' / 'Presentation' / 'PDF' / 'Document' / 'Spreadsheet' / 'Embedded Link' / 'Image')` (query) | No       | Filter by content type.                                  |
 
 #### Database objects touched

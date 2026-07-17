@@ -13,6 +13,7 @@ export const APITags = {
     Tags: { name: "Tags", description: "Tag management for content" },
     GeneratedSessions: { name: "Generated Sessions", description: "AI-generated question sessions" },
     Dashboard: { name: "Dashboard", description: "Aggregated dashboard statistics" },
+    Uploads: { name: "Uploads", description: "Presigned S3 URL issuance for direct file uploads" },
     // Leaderboard: "Leaderboard",
 
     // Secondary — cross-cutting concerns

@@ -13,7 +13,8 @@ Create a new training process.
 1. Validates the request body.
 2. Generates a unique `code` for the process from its name.
 3. Inserts a new row into `processes`.
-4. Returns the created process object.
+4. Promotes any uploaded S3 objects (retags `status=unclaimed` → `status=claimed`).
+5. Returns the created process object.
 
 ### How it does it
 
@@ -25,8 +26,8 @@ Create a new training process.
 | `metaDescription` | `string / null` | Yes      | Can be `null`. Short meta description. |
 | `lineOfBusiness`  | `string[]`      | Yes      | Array of business line names.          |
 | `maxTrainees`     | `integer`       | Yes      | Maximum number of trainees allowed.    |
-| `profilePicture`  | `string` (URL)  | Yes      | URL to the process profile image.      |
-| `bannerImage`     | `string` (URL)  | Yes      | URL to the process banner image.       |
+| `profilePicture`  | `string / null` | Yes      | S3 key of the process profile image.   |
+| `bannerImage`     | `string / null` | Yes      | S3 key of the process banner image.    |
 
 #### Database objects touched
 
@@ -40,7 +41,7 @@ Create a new training process.
 
 #### Data transformations
 - `code` generation: derived automatically from the process name (e.g., slugified name plus a random suffix) and checked for uniqueness against the existing `processes.code` values before insert. Must not exceed 50 characters.
-- Image fields (`profilePicture`, `bannerImage`): stored as the literal URL strings received in the request.
+- S3 promotion: if `profilePicture` or `bannerImage` is provided, the corresponding S3 object is retagged from `status=unclaimed` to `status=claimed` after the DB row is inserted (see `docs/flows/upload-pipeline.md`).
 
 #### Response contract
 - `201 Created` - Returns the full `ProcessSchema` object (includes auto-generated `id`, `code`, `status`, `createdAt`, `updatedAt`).
@@ -57,7 +58,8 @@ Update an existing process by ID.
 1. Validates the `process_id` path parameter and request body.
 2. Finds the process in `processes` by ID.
 3. Applies the provided fields as an update.
-4. Returns the updated process object.
+4. Promotes any newly uploaded S3 objects (retags `status=unclaimed` → `status=claimed`).
+5. Returns the updated process object.
 
 ### How it does it
 
@@ -71,8 +73,8 @@ All fields are optional. Partial updates are supported.
 | `metaDescription` | `string / null`               | No       | Short meta description.       |
 | `lineOfBusiness`  | `string[]`                    | No       | Array of business line names. |
 | `maxTrainees`     | `integer`                     | No       | Maximum trainees allowed.     |
-| `profilePicture`  | `string` (URL)                | No       | Profile image URL.            |
-| `bannerImage`     | `string` (URL)                | No       | Banner image URL.             |
+| `profilePicture`  | `string / null`               | No       | S3 key of the profile image.  |
+| `bannerImage`     | `string / null`               | No       | S3 key of the banner image.   |
 | `status`          | `enum('Active' / 'Inactive')` | No       | Process status.               |
 
 #### Database objects touched
@@ -85,6 +87,7 @@ All fields are optional. Partial updates are supported.
 #### Data transformations
 - Only fields present in the request body are written; omitted fields retain their existing values.
 - The `code` field is never modified by this route.
+- S3 promotion: if `profilePicture` or `bannerImage` is provided, the corresponding S3 object is retagged from `status=unclaimed` to `status=claimed` after the DB row is updated (see `docs/flows/upload-pipeline.md`).
 
 #### Response contract
 - `200 OK` - Returns the full updated `ProcessSchema` object.

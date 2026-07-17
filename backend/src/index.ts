@@ -9,6 +9,7 @@ import { processSpecs } from "@lms/shared/spec/process.spec";
 import { questionSpecs } from "@lms/shared/spec/question.spec";
 import { tagSpecs } from "@lms/shared/spec/tag.spec";
 import { taskSpecs } from "@lms/shared/spec/task.spec";
+import { uploadSpecs } from "@lms/shared/spec/upload.spec";
 import { userSpecs } from "@lms/shared/spec/user.spec";
 import { Scalar } from "@scalar/hono-api-reference";
 import { handle } from "hono/aws-lambda";
@@ -27,6 +28,7 @@ import { processAPI } from "./modules/process";
 import { questionAPI } from "./modules/question";
 import { tagAPI } from "./modules/tag";
 import { taskAPI } from "./modules/task";
+import { uploadAPI } from "./modules/upload";
 import { userAPI } from "./modules/user";
 
 // using SafeOpenAPIHono doesn't matter here because this is just chaining routers together
@@ -52,6 +54,8 @@ app.use(`${generatedSessionSpecs.prefix}/*`, requireAuth);
 app.route(generatedSessionSpecs.prefix, generatedSessionAPI);
 app.use(`${tagSpecs.prefix}/*`, requireAuth);
 app.route(tagSpecs.prefix, tagAPI);
+app.use(`${uploadSpecs.prefix}/*`, requireAuth);
+app.route(uploadSpecs.prefix, uploadAPI);
 app.use(`${taskSpecs.prefix}/*`, requireAuth);
 app.route(taskSpecs.prefix, taskAPI);
 app.use(`${userSpecs.prefix}/*`, requireAuth);

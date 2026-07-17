@@ -10,6 +10,7 @@ import { and, eq, ilike, inArray, or } from "drizzle-orm";
 import { db } from "../db/client.ts";
 import { userProcesses } from "../db/schema/jointables.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
+import { promoteObject } from "../utils/s3.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const userAPI = new SafeOpenAPIHono();
@@ -101,6 +102,8 @@ const updateUserHandler: SafeRouteHandler<typeof updateUserSpec> = async c => {
     if (!existing) return c.json({ message: "User not found" }, 404);
 
     const [updated] = await db.update(users).set(body).where(eq(users.id, userId)).returning();
+
+    if (body.profilePicture) await promoteObject(body.profilePicture);
 
     return c.json(
         {

@@ -13,6 +13,7 @@ import { db } from "../db/client.ts";
 import { contents, tags } from "../db/schema/content_questions.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { autoTagContentAsync } from "../utils/ai.ts";
+import { promoteObject } from "../utils/s3.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const contentAPI = new SafeOpenAPIHono();
@@ -35,6 +36,7 @@ const createContentHandler: SafeRouteHandler<typeof createContentSpec> = async c
         .returning();
 
     if (content.s3Key) {
+        await promoteObject(content.s3Key);
         const processTags = await db.select({ name: tags.name }).from(tags).where(eq(tags.processId, body.processId));
         autoTagContentAsync({
             id: content.id,

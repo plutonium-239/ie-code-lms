@@ -20,6 +20,7 @@ import { contents } from "../db/schema/content_questions.ts";
 import { userProcesses } from "../db/schema/jointables.ts";
 import { assignments, courses, tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, batches, users } from "../db/schema/users_processes.ts";
+import { promoteObject } from "../utils/s3.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const processAPI = new SafeOpenAPIHono();
@@ -74,6 +75,9 @@ const createProcessHandler: SafeRouteHandler<typeof createProcessSpec> = async c
         })
         .returning();
 
+    if (body.profilePicture) await promoteObject(body.profilePicture);
+    if (body.bannerImage) await promoteObject(body.bannerImage);
+
     return c.json(fmtDateReturn(process), 201);
 };
 
@@ -93,6 +97,9 @@ const updateProcessHandler: SafeRouteHandler<typeof updateProcessSpec> = async c
         .set({ ...body, updatedBy: c.get("userId") })
         .where(eq(processes.id, process_id))
         .returning();
+
+    if (body.profilePicture) await promoteObject(body.profilePicture);
+    if (body.bannerImage) await promoteObject(body.bannerImage);
 
     return c.json(fmtDateReturn(updated), 200);
 };
