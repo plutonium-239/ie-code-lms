@@ -10,14 +10,15 @@ import { ErrorSchema } from "./common";
 const presignedUploadReqSchema = z.object({
     filename: z.string(),
     contentType: z.string(),
+    contentLength: z.number().int().positive(),
     useCase: z.enum(uploadUseCaseValues),
     processId: z.uuid().optional(),
 });
 
 export const presignedUploadSpec = createRoute({
     method: "post",
-    path: "/",
-    tags: [APITags.Uploads.name],
+    path: "/upload",
+    tags: [APITags.Assets.name],
     request: { body: { content: { "application/json": { schema: presignedUploadReqSchema } } } },
     responses: {
         200: {
@@ -34,4 +35,4 @@ export const presignedUploadSpec = createRoute({
         "Request a presigned S3 PUT URL for direct file upload. See docs/flows/upload-pipeline.md for more info.",
 });
 
-export const uploadSpecs = { prefix: "/upload", routes: [presignedUploadSpec] } as const satisfies SpecGroup;
+export const assetSpecs = { prefix: "/asset", routes: [presignedUploadSpec] } as const satisfies SpecGroup;
