@@ -68,7 +68,8 @@ Authenticate an existing user by employee ID and issue a signed JWT.
 2. Looks up the user by `empId` in `users`.
 3. Compares the submitted password against the stored hash using a constant-time comparison.
 4. Generates a JWT containing the user's identity and per-process roles.
-5. Returns the JWT in a JSON body.
+5. Sets CloudFront signed cookies for allowing access to S3 content behind cloudfront.
+6. Returns the JWT in a JSON body.
 
 ### How it does it
 
