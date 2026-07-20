@@ -1,9 +1,7 @@
 {
   "extends": "../tsconfig.json",
-  "compilerOptions": {
-    "baseUrl": ".",
-    "paths": { "@lms/shared/*": ["../shared/*"] }
-  },
+  "compilerOptions": { "paths": { "@lms/shared/*": ["../shared/*"] } },
+  "files": [],
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" }
