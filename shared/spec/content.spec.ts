@@ -98,6 +98,7 @@ export const getContentByProcessSpec = createRoute({
                 limit: z.coerce.number().int(),
                 query: z.string(),
                 type: z.enum(contentTypeValues),
+                status: z.enum(publishStatusValues),
             })
             .partial(),
     },

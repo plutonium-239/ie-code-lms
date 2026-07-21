@@ -118,6 +118,7 @@ No request body.
 | `limit`       | `integer` (query)                                                                                         | No       | Items per page.                                          |
 | `query`       | `string` (query)                                                                                          | No       | Search filter. Matches titles containing this substring. |
 | `type`        | `enum('Video' / 'Presentation' / 'PDF' / 'Document' / 'Spreadsheet' / 'Embedded Link' / 'Image')` (query) | No       | Filter by content type.                                  |
+| `status`      | `enum('Draft' / 'Published' / 'Archived' / 'Deleted')` (query)                                            | No       | Filter by publication status.                            |
 
 #### Database objects touched
 
@@ -128,6 +129,7 @@ No request body.
 - Query by `process_id` = `process_id`.
 - If `query` is provided, filter where `title` ILIKE `%query%`.
 - If `type` is provided, filter where `type` = `type`.
+- If `status` is provided, filter where `status` = `status`.
 - Apply `LIMIT` and `OFFSET` based on `page` and `limit`.
 
 #### Data transformations

@@ -86,6 +86,7 @@ const getContentByProcessHandler: SafeRouteHandler<typeof getContentByProcessSpe
         eq(contents.processId, process_id),
         query.query ? ilike(contents.title, `%${query.query}%`) : undefined,
         query.type ? eq(contents.type, query.type) : undefined,
+        query.status ? eq(contents.status, query.status) : undefined,
     );
 
     const page = query.page ?? 1;
