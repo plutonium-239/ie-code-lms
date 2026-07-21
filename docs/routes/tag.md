@@ -157,7 +157,7 @@ No request body.
 - None.
 
 #### Response contract
-- `200 OK` - Returns `TagSchema[]`.
+- `200 OK` - Returns `GeneratedTagSchema[]`.
 - `404 Not Found` - `{ message: "Content not found" }` if the content does not exist.
 
 ---
@@ -190,7 +190,7 @@ Approve or reject a batch of AI-generated staging tags.
 - `action` string maps to `content_tag_status_enum` values: `"approve"` → `"Selected"`, `"reject"` → `"Rejected"`.
 
 #### Response contract
-- `200 OK` - Returns `TagSchema[]` representing the updated generated tags.
+- `200 OK` - Returns `GeneratedTagSchema[]` representing the updated generated tags.
 - `422 Unprocessable Entity` - Zod validation failure, or when number of approves is more than 5.
 
 ---

@@ -78,6 +78,17 @@ export const updateTagSpec = createRoute({
     description: "Update a tag by ID",
 });
 
+export const GeneratedTagSchema = z
+    .object({
+        id: z.uuid(),
+        name: z.string(),
+        contentId: z.uuid(),
+        status: z.string(),
+        createdAt: z.iso.datetime(),
+        updatedAt: z.iso.datetime(),
+    })
+    .openapi("generated_tag");
+
 // # Get Content Tags (Staging)
 
 export const getContentTagsSpec = createRoute({
@@ -86,7 +97,7 @@ export const getContentTagsSpec = createRoute({
     tags: [APITags.Tags.name, APITags.AITagging.name],
     request: { params: z.object({ content_id: z.uuid() }) },
     responses: {
-        200: { content: { "application/json": { schema: TagSchema.array() } }, description: "List of content tags" },
+        200: { content: { "application/json": { schema: GeneratedTagSchema.array() } }, description: "List of content tags" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
     },
     description: "Get AI-generated staging tags for a specific content item",
@@ -105,7 +116,7 @@ export const reviewContentTagsSpec = createRoute({
     request: { body: { content: { "application/json": { schema: reviewContentTagsReqSchema } } } },
     responses: {
         200: {
-            content: { "application/json": { schema: TagSchema.array() } },
+            content: { "application/json": { schema: GeneratedTagSchema.array() } },
             description: "Tags reviewed successfully",
         },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },

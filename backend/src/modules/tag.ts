@@ -6,6 +6,7 @@ import {
     reviewContentTagsSpec,
     updateTagSpec,
     TagSchema,
+    GeneratedTagSchema,
 } from "@lms/shared/spec/tag.spec";
 import { and, eq, ilike, inArray } from "drizzle-orm";
 import { map, z } from "zod";
@@ -31,6 +32,10 @@ function generateColorFromName(name: string): string {
 
 function mapTag(tag: typeof tags.$inferSelect): z.infer<typeof TagSchema> {
     return { ...tag, createdAt: tag.createdAt.toISOString(), updatedAt: tag.updatedAt.toISOString() };
+}
+
+function mapGeneratedTag(gt: typeof generatedContentTags.$inferSelect): z.infer<typeof GeneratedTagSchema> {
+    return { ...gt, name: gt.tagName, createdAt: gt.createdAt.toISOString(), updatedAt: gt.updatedAt.toISOString() };
 }
 
 // ── Create Tag ──────────────────────────────────────────
@@ -121,14 +126,7 @@ const getContentTagsHandler: SafeRouteHandler<typeof getContentTagsSpec> = async
         .where(eq(generatedContentTags.contentId, content_id));
 
     return c.json(
-        generatedTags.map(gt => ({
-            id: gt.id,
-            name: gt.tagName,
-            processId: content.processId,
-            color: generateColorFromName(gt.tagName),
-            createdAt: gt.createdAt.toISOString(),
-            updatedAt: gt.updatedAt.toISOString(),
-        })),
+        generatedTags.map(mapGeneratedTag),
         200,
     );
 };
@@ -155,22 +153,8 @@ const reviewContentTagsHandler: SafeRouteHandler<typeof reviewContentTagsSpec> =
     const tagIds = body.decisions.map(d => d.tagId);
     const updatedTags = await db.select().from(generatedContentTags).where(inArray(generatedContentTags.id, tagIds));
 
-    const contentIds = [...new Set(updatedTags.map(t => t.contentId))];
-    const contentRows = await db
-        .select({ id: contents.id, processId: contents.processId })
-        .from(contents)
-        .where(inArray(contents.id, contentIds));
-    const processIdMap = new Map(contentRows.map(r => [r.id, r.processId]));
-
     return c.json(
-        updatedTags.map(gt => ({
-            id: gt.id,
-            name: gt.tagName,
-            processId: processIdMap.get(gt.contentId) ?? "",
-            color: generateColorFromName(gt.tagName),
-            createdAt: gt.createdAt.toISOString(),
-            updatedAt: gt.updatedAt.toISOString(),
-        })),
+        updatedTags.map(mapGeneratedTag),
         200,
     );
 };
