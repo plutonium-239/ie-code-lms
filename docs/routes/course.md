@@ -319,7 +319,7 @@ No request body.
 
 ---
 
-## `GET /v1/course/enrollments/{process_id}/{user_id}`
+## `GET /v1/course/enrollments/user/{process_id}/{user_id}`
 
 ### Purpose
 Retrieve all course enrollments for a specific user within a process.
@@ -357,6 +357,45 @@ No request body.
 #### Response contract
 - `200 OK` - Returns `EnrollmentSchema[]`.
 - `404 Not Found` - `{ message: "User or process not found" }` if either does not exist.
+
+---
+
+## `GET /v1/course/enrollments/process/{process_id}`
+
+### Purpose
+Retrieve every course enrollment across an entire process (all trainees).
+
+### What the route does
+1. Validates the `process_id` path parameter.
+2. Verifies the process exists.
+2. Verifies that the authenticated user is a trainer/admin of the process. Otherwise returns 403.
+3. Queries `course_enrollments` by `process_id`.
+4. Returns the enrollments.
+
+### How it does it
+
+#### Request body schema
+No request body.
+
+| Param        | Type          | Required | Notes                                |
+|:-------------|:--------------|:---------|:-------------------------------------|
+| `process_id` | `UUID` (path) | Yes      | Process to list all enrollments for. |
+
+#### Database objects touched
+
+**`processes` table**
+- Query by `id` = `process_id` to confirm the process exists.
+
+**`course_enrollments` table**
+- Query by `process_id` = `process_id`.
+
+#### Data transformations
+- None.
+
+#### Response contract
+- `200 OK` - Returns `EnrollmentSchema[]`.
+- `403 Forbidden` - `{ message: "Not authorized to access this resource." }`
+- `404 Not Found` - `{ message: "Process not found" }` if the process does not exist.
 
 ---
 

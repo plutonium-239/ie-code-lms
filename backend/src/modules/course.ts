@@ -10,6 +10,7 @@ import {
     getCourseByIdSpec,
     getEnrollmentByIdSpec,
     getEnrollmentProgressSpec,
+    getEnrollmentsByProcessSpec,
     getMyEnrollmentsSpec,
     startCourseItemSpec,
     submitCourseItemSpec,
@@ -31,6 +32,7 @@ import {
 } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { isTrainerOrAdmin } from "../utils/general.ts";
 
 export const courseAPI = new SafeOpenAPIHono();
 
@@ -381,6 +383,31 @@ const getMyEnrollmentsHandler: SafeRouteHandler<typeof getMyEnrollmentsSpec> = a
 };
 
 courseAPI.safeOpenapi(getMyEnrollmentsSpec, getMyEnrollmentsHandler);
+
+// ── Get All Enrollments For a Process ───────────────────
+
+const getEnrollmentsByProcessHandler: SafeRouteHandler<typeof getEnrollmentsByProcessSpec> = async c => {
+    const { process_id } = c.req.valid("param");
+    const userId = c.get("userId");
+
+    const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
+    if (!process) return c.json({ message: "Process not found" }, 404);
+
+    const [user] = await db.select({ permissions: users.permissions }).from(users).where(eq(users.id, userId)).limit(1);
+    const permissions = user?.permissions ?? [];
+
+    const authorized = permissions.includes("All") || (await isTrainerOrAdmin(userId, process_id));
+    if (!authorized) return c.json({ message: "Not authorized to access this resource." }, 403);
+
+    const enrollments = await db
+        .select()
+        .from(courseEnrollments)
+        .where(eq(courseEnrollments.processId, process_id));
+
+    return c.json(enrollments.map(mapEnrollment), 200);
+};
+
+courseAPI.safeOpenapi(getEnrollmentsByProcessSpec, getEnrollmentsByProcessHandler);
 
 // ── Get Enrollment By ID ────────────────────────────────
 

@@ -10,6 +10,7 @@ export const ProcessSchema = z
     .object({
         id: z.uuid(),
         name: z.string(),
+        code: z.string(),
         description: z.string().nullable(),
         metaDescription: z.string().nullable(),
         lineOfBusiness: z.array(z.string()).nullable(),

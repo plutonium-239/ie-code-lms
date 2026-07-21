@@ -206,7 +206,7 @@ export const checkCourseTitleSpec = createRoute({
 
 export const getMyEnrollmentsSpec = createRoute({
     method: "get",
-    path: "/enrollments/{process_id}/{user_id}",
+    path: "/enrollments/user/{process_id}/{user_id}",
     tags: [APITags.Courses.name, APITags.Enrollments.name],
     request: { params: z.object({ process_id: z.uuid(), user_id: z.uuid() }) },
     responses: {
@@ -214,6 +214,24 @@ export const getMyEnrollmentsSpec = createRoute({
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "User or process not found" },
     },
     description: "Get current user's course enrollments in a process",
+});
+
+// # Get All Enrollments For a Process
+
+export const getEnrollmentsByProcessSpec = createRoute({
+    method: "get",
+    path: "/enrollments/process/{process_id}",
+    tags: [APITags.Courses.name, APITags.Enrollments.name],
+    request: { params: z.object({ process_id: z.uuid() }) },
+    responses: {
+        200: {
+            content: { "application/json": { schema: EnrollmentSchema.array() } },
+            description: "All course enrollments in the process",
+        },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not a trainer/admin of this process" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
+    },
+    description: "Get all course enrollments for a process (all trainees)",
 });
 
 // # Get Enrollment By ID
@@ -334,6 +352,7 @@ export const courseSpecs = {
         assignCourseSpec,
         checkCourseTitleSpec,
         getMyEnrollmentsSpec,
+        getEnrollmentsByProcessSpec,
         getEnrollmentByIdSpec,
         getEnrollmentProgressSpec,
         startCourseItemSpec,
