@@ -1,5 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { APITags } from "@lms/shared/spec/api_tags";
+import { assetSpecs } from "@lms/shared/spec/asset.spec";
 import { assignmentSpecs } from "@lms/shared/spec/assignment.spec";
 import { authSpecs } from "@lms/shared/spec/auth.spec";
 import { contentSpecs } from "@lms/shared/spec/content.spec";
@@ -9,7 +10,6 @@ import { processSpecs } from "@lms/shared/spec/process.spec";
 import { questionSpecs } from "@lms/shared/spec/question.spec";
 import { tagSpecs } from "@lms/shared/spec/tag.spec";
 import { taskSpecs } from "@lms/shared/spec/task.spec";
-import { assetSpecs } from "@lms/shared/spec/asset.spec";
 import { userSpecs } from "@lms/shared/spec/user.spec";
 import { Scalar } from "@scalar/hono-api-reference";
 import { handle } from "hono/aws-lambda";
@@ -19,6 +19,7 @@ import { logger } from "hono/logger";
 import env from "./config/env";
 import scalarConfig from "./config/scalar.config";
 import { requireAuth } from "./middlewares/auth";
+import { assetAPI } from "./modules/asset";
 import { assignmentAPI } from "./modules/assignment";
 import { authAPI } from "./modules/auth";
 import { contentAPI } from "./modules/content";
@@ -28,7 +29,6 @@ import { processAPI } from "./modules/process";
 import { questionAPI } from "./modules/question";
 import { tagAPI } from "./modules/tag";
 import { taskAPI } from "./modules/task";
-import { assetAPI } from "./modules/asset";
 import { userAPI } from "./modules/user";
 
 // using SafeOpenAPIHono doesn't matter here because this is just chaining routers together

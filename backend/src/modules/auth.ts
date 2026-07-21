@@ -1,3 +1,4 @@
+import { getSignedCookies } from "@aws-sdk/cloudfront-signer";
 import { forgotPasswordSpec, loginSpec, logoutSpec, registerSpec, resetPasswordSpec } from "@lms/shared/spec/auth.spec";
 import bcrypt from "bcryptjs";
 import { and, eq, gt, sql } from "drizzle-orm";
@@ -11,7 +12,6 @@ import { users } from "../db/schema/users_processes.ts";
 import { requireAuth } from "../middlewares/auth.ts";
 import { sendMail, sendRegistrationMail } from "../utils/email.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import { getSignedCookies } from "@aws-sdk/cloudfront-signer";
 
 const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET_KEY);
 
@@ -95,38 +95,25 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
     });
 
     const policy = {
-      Statement: [
-        {
-          Resource: "https://d36gk4lyovvr3f.cloudfront.net/*",
-          Condition: {
-            DateLessThan: {
-              "AWS:EpochTime": Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7
+        Statement: [
+            {
+                Resource: "https://d36gk4lyovvr3f.cloudfront.net/*",
+                Condition: { DateLessThan: { "AWS:EpochTime": Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7 } },
             },
-          },
-        },
-      ],
+        ],
     };
 
     console.log(env.AWS_CF_PRIVATE_KEY);
 
     const cookies = getSignedCookies({
-      keyPairId: env.AWS_CF_KEY_PAIR_ID,
-      privateKey: env.AWS_CF_PRIVATE_KEY,
-      policy: JSON.stringify(policy),
+        keyPairId: env.AWS_CF_KEY_PAIR_ID,
+        privateKey: env.AWS_CF_PRIVATE_KEY,
+        policy: JSON.stringify(policy),
     });
 
-    setCookie(c, "CloudFront-Key-Pair-Id", cookies["CloudFront-Key-Pair-Id"], {
-        httpOnly: true,
-        secure: true,
-    });
-    setCookie(c, "CloudFront-Signature", cookies["CloudFront-Signature"], {
-        httpOnly: true,
-        secure: true,
-    });
-    setCookie(c, "CloudFront-Policy", cookies["CloudFront-Policy"], {
-        httpOnly: true,
-        secure: true,
-    });
+    setCookie(c, "CloudFront-Key-Pair-Id", cookies["CloudFront-Key-Pair-Id"], { httpOnly: true, secure: true });
+    setCookie(c, "CloudFront-Signature", cookies["CloudFront-Signature"], { httpOnly: true, secure: true });
+    setCookie(c, "CloudFront-Policy", cookies["CloudFront-Policy"], { httpOnly: true, secure: true });
 
     return c.json({ roles }, 200);
 };
