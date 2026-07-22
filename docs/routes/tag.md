@@ -8,24 +8,30 @@ Content tag base prefix: `/v1/tag/content-generated`
 ## `POST /v1/tag/create`
 
 ### Purpose
-Create a new tag scoped to a process.
+Create multiple new tags scoped to a process.
 
 ### What the route does
 1. Validates the request body.
 2. Verifies the process exists.
-3. Checks that no tag with the same name already exists for this process.
-4. Inserts a new row into `tags`.
-5. Returns the created tag.
+3. Checks that no tags with the same name already exist for this process.
+4. If any are duplicate, throw error.
+5. Inserts new rows into `tags` if all are unique.
+6. Returns the created tag.
 
 ### How it does it
 
 #### Request body schema
-| Field         | Type     | Required | Notes                                                                  |
-|:--------------|:---------|:---------|:-----------------------------------------------------------------------|
-| `name`        | `string` | Yes      | Tag name. Must be unique per process.                                  |
-| `processId`   | `UUID`   | Yes      | The process this tag belongs to.                                       |
-| `color`       | `string` | Yes      | Hex color code. Generate a random color if not provided by the caller. |
-| `description` | `string` | No       | Optional tag description.                                              |
+| Field       | Type       | Required | Notes                             |
+|:------------|:-----------|:---------|:----------------------------------|
+| `tags`      | `NewTag[]` | Yes      | The list of new tags to create.   |
+| `processId` | `UUID`     | Yes      | The process these tags belong to. |
+
+where `NewTag` is:
+| Field         | Type     | Required | Notes                                                    |
+|:--------------|:---------|:---------|:---------------------------------------------------------|
+| `name`        | `string` | Yes      | Tag name. Must be unique per process.                    |
+| `color`       | `string` | Yes      | Hex color code. Generate a random color if not provided. |
+| `description` | `string` | No       | Optional tag description.                                |
 
 #### Database objects touched
 
@@ -33,16 +39,17 @@ Create a new tag scoped to a process.
 - Query by `id` = `processId` to confirm the process exists.
 
 **`tags` table**
-- Query by `name` = `name` AND `process_id` = `processId` to check for duplicates (`tags_process_id_name_key`).
-- Insert a single row with `name`, `process_id`, `color`, `description`, `created_by` from the authenticated user context.
+- For each new tag: 
+	- query by `name` = `name` AND `process_id` = `processId` to check for duplicates (`tags_process_id_name_key`).
+	- Insert a single row with `name`, `process_id`, `color`, `description`, `created_by` from the authenticated user context.
 
 #### Data transformations
 - `color` is generated from the name when omitted.
 
 #### Response contract
-- `201 Created` - Returns the full `TagSchema` object.
+- `201 Created` - Returns the full `TagSchema[]` object.
 - `404 Not Found` - `{ message: "Process not found" }` if the process does not exist.
-- `409 Conflict` - `{ message: "Tag already exists in this process" }` if the name-process combination already exists.
+- `409 Conflict` - `{ message: "Tag already exists in this process" }` if any name-process combination already exists.
 - `422 Unprocessable Entity` - Zod validation failure.
 
 ---

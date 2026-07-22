@@ -9,7 +9,7 @@ import {
     GeneratedTagSchema,
 } from "@lms/shared/spec/tag.spec";
 import { and, eq, ilike, inArray } from "drizzle-orm";
-import { map, z } from "zod";
+import { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents, generatedContentTags, tags } from "../db/schema/content_questions.ts";
@@ -30,7 +30,7 @@ function generateColorFromName(name: string): string {
     return `hsl(${h}, 65%, 50%)`;
 }
 
-function mapTag(tag: typeof tags.$inferSelect): z.infer<typeof TagSchema> {
+export function mapTag(tag: typeof tags.$inferSelect): z.infer<typeof TagSchema> {
     return { ...tag, createdAt: tag.createdAt.toISOString(), updatedAt: tag.updatedAt.toISOString() };
 }
 
@@ -46,31 +46,31 @@ const createTagHandler: SafeRouteHandler<typeof createTagSpec> = async c => {
     const [process] = await db.select().from(processes).where(eq(processes.id, body.processId)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
+    const names = body.tags.map(t => t.name);
     const existing = await db
         .select()
         .from(tags)
-        .where(and(eq(tags.name, body.name), eq(tags.processId, body.processId)))
-        .limit(1);
+        .where(and(eq(tags.processId, body.processId), inArray(tags.name, names)));
 
     if (existing.length > 0) {
         return c.json({ message: "Tag already exists in this process" }, 409);
     }
 
-    const color = body.color ?? generateColorFromName(body.name);
-
-    const [tag] = await db
+    const created = await db
         .insert(tags)
-        .values({
-            name: body.name,
-            processId: body.processId,
-            color,
-            description: body.description,
-            createdBy: c.get("userId"),
-            updatedBy: c.get("userId"),
-        })
+        .values(
+            body.tags.map(t => ({
+                name: t.name,
+                processId: body.processId,
+                color: t.color ?? generateColorFromName(t.name),
+                description: t.description,
+                createdBy: c.get("userId"),
+                updatedBy: c.get("userId"),
+            })),
+        )
         .returning();
 
-    return c.json(mapTag(tag), 201);
+    return c.json(created.map(mapTag), 201);
 };
 
 tagAPI.safeOpenapi(createTagSpec, createTagHandler);
@@ -125,10 +125,7 @@ const getContentTagsHandler: SafeRouteHandler<typeof getContentTagsSpec> = async
         .from(generatedContentTags)
         .where(eq(generatedContentTags.contentId, content_id));
 
-    return c.json(
-        generatedTags.map(mapGeneratedTag),
-        200,
-    );
+    return c.json(generatedTags.map(mapGeneratedTag), 200);
 };
 
 tagAPI.safeOpenapi(getContentTagsSpec, getContentTagsHandler);
@@ -153,10 +150,7 @@ const reviewContentTagsHandler: SafeRouteHandler<typeof reviewContentTagsSpec> =
     const tagIds = body.decisions.map(d => d.tagId);
     const updatedTags = await db.select().from(generatedContentTags).where(inArray(generatedContentTags.id, tagIds));
 
-    return c.json(
-        updatedTags.map(mapGeneratedTag),
-        200,
-    );
+    return c.json(updatedTags.map(mapGeneratedTag), 200);
 };
 
 tagAPI.safeOpenapi(reviewContentTagsSpec, reviewContentTagsHandler);

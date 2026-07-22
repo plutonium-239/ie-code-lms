@@ -19,9 +19,9 @@ export const TagSchema = z
 
 // # Create Tag
 
-const createTagReqSchema = TagSchema.pick({ name: true, processId: true, color: true, description: true }).partial({
-    color: true,
-    description: true,
+const createTagReqSchema = z.object({
+    tags: TagSchema.pick({ name: true, color: true, description: true }).partial({ color: true }).array(),
+    processId: TagSchema.shape.processId,
 });
 
 export const createTagSpec = createRoute({
@@ -30,7 +30,10 @@ export const createTagSpec = createRoute({
     tags: [APITags.Tags.name],
     request: { body: { content: { "application/json": { schema: createTagReqSchema } } } },
     responses: {
-        201: { content: { "application/json": { schema: TagSchema } }, description: "Tag created successfully" },
+        201: {
+            content: { "application/json": { schema: TagSchema.array() } },
+            description: "Tags created successfully",
+        },
         409: {
             content: { "application/json": { schema: ErrorSchema } },
             description: "Tag already exists in this process",
@@ -97,7 +100,10 @@ export const getContentTagsSpec = createRoute({
     tags: [APITags.Tags.name, APITags.AITagging.name],
     request: { params: z.object({ content_id: z.uuid() }) },
     responses: {
-        200: { content: { "application/json": { schema: GeneratedTagSchema.array() } }, description: "List of content tags" },
+        200: {
+            content: { "application/json": { schema: GeneratedTagSchema.array() } },
+            description: "List of content tags",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
     },
     description: "Get AI-generated staging tags for a specific content item",
