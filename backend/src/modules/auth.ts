@@ -113,7 +113,7 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
 
     setCookie(c, "CloudFront-Key-Pair-Id", cookies["CloudFront-Key-Pair-Id"], { httpOnly: true, secure: true });
     setCookie(c, "CloudFront-Signature", cookies["CloudFront-Signature"], { httpOnly: true, secure: true });
-    setCookie(c, "CloudFront-Policy", cookies["CloudFront-Policy"], { httpOnly: true, secure: true });
+    setCookie(c, "CloudFront-Policy", cookies["CloudFront-Policy"]!, { httpOnly: true, secure: true });
 
     return c.json({ roles }, 200);
 };

@@ -1,6 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { RouteConfig, RouteHandler } from "@hono/zod-openapi";
-import type { Env, Schema, TypedResponse } from "hono";
+import type { Context, ContextVariableMap, Env, Schema, TypedResponse } from "hono";
 import { z } from "zod";
 
 type ParseStatus<T> = T extends number ? T : T extends `${infer N extends number}` ? N : any;
@@ -22,9 +22,21 @@ type JsonDataForStatus<R extends RouteConfig, Status> = Status extends keyof R["
         : unknown
     : unknown;
 
+// Env whose Variables resolve to the module-augmented ContextVariableMap,
+// matching what bare Context (Context<any>) uses internally via IsAny.
+// This ensures SafeContext is assignable to Context<any, any, {}> so that
+// helpers like setCookie(c, ...) and deleteCookie(c, ...) type-check.
+type AppEnv = { Variables: ContextVariableMap & Record<string, any> };
+
 // A context where c.json() is overloaded per documented status code,
 // constraining its data argument to z.infer<ResponseSchema> for that status.
-type SafeContext<R extends RouteConfig> = Omit<Parameters<RouteHandler<R>>[0], "json"> & {
+// get/set/var are overridden to use ContextVariableMap instead of the route's
+// Env (which resolves Variables to `object | undefined`, breaking assignability
+// to bare Context).
+type SafeContext<R extends RouteConfig> = Omit<Parameters<RouteHandler<R>>[0], "json" | "get" | "set" | "var"> & {
+    get: Context<AppEnv>["get"];
+    set: Context<AppEnv>["set"];
+    var: Context<AppEnv>["var"];
     json: <Status extends keyof R["responses"] & (string | number)>(
         data: JsonDataForStatus<R, Status>,
         status: Status extends `${infer N extends number}` ? N : Status,

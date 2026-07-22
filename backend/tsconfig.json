@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": { "paths": { "@lms/shared/*": ["../shared/*"] } },
-  "include": ["../shared/html.d.ts"]
+  "include": ["src/**/*.ts", "../shared/html.d.ts"]
 }

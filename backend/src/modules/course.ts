@@ -31,8 +31,8 @@ import {
     tasks,
 } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 import { isTrainerOrAdmin } from "../utils/general.ts";
+import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const courseAPI = new SafeOpenAPIHono();
 
@@ -399,10 +399,7 @@ const getEnrollmentsByProcessHandler: SafeRouteHandler<typeof getEnrollmentsByPr
     const authorized = permissions.includes("All") || (await isTrainerOrAdmin(userId, process_id));
     if (!authorized) return c.json({ message: "Not authorized to access this resource." }, 403);
 
-    const enrollments = await db
-        .select()
-        .from(courseEnrollments)
-        .where(eq(courseEnrollments.processId, process_id));
+    const enrollments = await db.select().from(courseEnrollments).where(eq(courseEnrollments.processId, process_id));
 
     return c.json(enrollments.map(mapEnrollment), 200);
 };

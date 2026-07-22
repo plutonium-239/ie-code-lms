@@ -228,7 +228,10 @@ export const getEnrollmentsByProcessSpec = createRoute({
             content: { "application/json": { schema: EnrollmentSchema.array() } },
             description: "All course enrollments in the process",
         },
-        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not a trainer/admin of this process" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
     description: "Get all course enrollments for a process (all trainees)",
@@ -272,7 +275,7 @@ const enrollmentProgressItemSchema = ItemSchema.extend({ progress: EnrollmentIte
 
 const enrollmentProgressModuleSchema = ModuleSchema.extend({ items: z.array(enrollmentProgressItemSchema) });
 
-const enrollmentProgressResponseSchema = z.object({
+export const enrollmentProgressResponseSchema = z.object({
     enrollment: EnrollmentSchema,
     modules: z.array(enrollmentProgressModuleSchema),
 });
