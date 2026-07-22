@@ -4,6 +4,7 @@ import { contentTypeValues, difficultyLevelValues, publishStatusValues, taggingS
 import { APITags } from "./api_tags";
 import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
+import { TagSchema } from "./tag.spec";
 
 // Shared Content Schema
 export const ContentSchema = z
@@ -20,6 +21,7 @@ export const ContentSchema = z
         s3Key: z.string().nullish(),
         processId: z.uuid(),
         status: z.enum(publishStatusValues),
+        tags: z.array(TagSchema).default([]),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
     })

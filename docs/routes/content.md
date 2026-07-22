@@ -132,8 +132,12 @@ No request body.
 - If `status` is provided, filter where `status` = `status`.
 - Apply `LIMIT` and `OFFSET` based on `page` and `limit`.
 
+**`content_tags` join table + `tags` table**
+- For each content item, query `content_tags` by `content_id` and join `tags` to populate the `tags` array.
+
 #### Data transformations
 - Pagination offset calculated as `(page - 1) * limit`.
+- Each content item's `tags` array is populated from the joined `tags` rows.
 
 #### Response contract
 - `200 OK` - Returns `ContentSchema[]`.
@@ -165,8 +169,11 @@ No request body.
 **`contents` table**
 - Query by `id` = `content_id`.
 
+**`content_tags` join table + `tags` table**
+- Query `content_tags` by `content_id` and join `tags` to populate the `tags` array.
+
 #### Data transformations
-- None.
+- The content item's `tags` array is populated from the joined `tags` rows.
 
 #### Response contract
 - `200 OK` - Returns the full `ContentSchema` object.
