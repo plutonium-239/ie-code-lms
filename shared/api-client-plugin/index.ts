@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, writeFileSync } from "fs";
+import { readdirSync, writeFileSync } from "fs";
 import { resolve } from "path";
 
 import type { RouteConfig } from "@hono/zod-openapi";
@@ -215,7 +215,6 @@ export function apiClientPlugin(opts: { output: string; specDir: string }): Plug
         try {
             const groups = await loadSpecGroups();
             const generated = generateClient(groups);
-            mkdirSync(opts.output, {recursive: true})
             writeFileSync(opts.output, generated);
             server.config.logger.info(`[api-client] Generated ${opts.output}`);
         } finally {
