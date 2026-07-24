@@ -215,7 +215,7 @@ export function apiClientPlugin(opts: { output: string; specDir: string }): Plug
         try {
             const groups = await loadSpecGroups();
             const generated = generateClient(groups);
-            mkdirSync(opts.output)
+            mkdirSync(opts.output, {recursive: true})
             writeFileSync(opts.output, generated);
             server.config.logger.info(`[api-client] Generated ${opts.output}`);
         } finally {
