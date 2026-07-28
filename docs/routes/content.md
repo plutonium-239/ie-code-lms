@@ -19,17 +19,17 @@ Create a new content item within a process.
 ### How it does it
 
 #### Request body schema
-| Field             | Type                                                                                              | Required | Notes                                      |
-|:------------------|:--------------------------------------------------------------------------------------------------|:---------|:-------------------------------------------|
-| `title`           | `string`                                                                                          | Yes      | Content title. Must be unique per process. |
-| `type`            | `enum('Video' / 'Presentation' / 'PDF' / 'Document' / 'Spreadsheet' / 'Embedded Link' / 'Image')` | Yes      | Content type.                              |
-| `difficultyLevel` | `enum('Beginner' / 'Intermediate' / 'Advanced')`                                                  | Yes      | Difficulty classification.                 |
-| `processId`       | `UUID`                                                                                            | Yes      | The process this content belongs to.       |
-| `description`     | `string`                                                                                          | No       | Optional description.                      |
-| `duration`        | `integer`                                                                                         | No       | Estimated time for the learner in minutes. |
-| `url`             | `string`                                                                                          | No       | External link URL.                         |
-| `videoLength`     | `integer`                                                                                         | No       | Video length in seconds.                   |
-| `s3Key`           | `string`                                                                                          | No       | S3 key of the uploaded file.               |
+| Field             | Type                                                                                  | Required | Notes                                      |
+|:------------------|:--------------------------------------------------------------------------------------|:---------|:-------------------------------------------|
+| `title`           | `string`                                                                              | Yes      | Content title. Must be unique per process. |
+| `type`            | `enum('Video'/'Presentation'/'PDF'/'Document'/'Spreadsheet'/'Embedded Link'/'Image')` | Yes      | Content type.                              |
+| `difficultyLevel` | `enum('Beginner' / 'Intermediate' / 'Advanced')`                                      | Yes      | Difficulty classification.                 |
+| `processId`       | `UUID`                                                                                | Yes      | The process this content belongs to.       |
+| `description`     | `string`                                                                              | No       | Optional description.                      |
+| `duration`        | `integer`                                                                             | No       | Estimated time for the learner in minutes. |
+| `url`             | `string`                                                                              | No       | External link URL.                         |
+| `videoLength`     | `integer`                                                                             | No       | Video length in seconds.                   |
+| `s3Key`           | `string`                                                                              | No       | S3 key of the uploaded file.               |
 
 #### Database objects touched
 
