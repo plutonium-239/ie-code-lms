@@ -4,7 +4,8 @@
   "workspaces": [
     "frontend",
     "backend",
-    "shared"
+    "shared",
+    "ai"
   ],
   "scripts": {
     "dev": "bun run --filter '*' dev",
@@ -16,6 +17,9 @@
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "quality": "bun run lint && bun run fmt:check"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@typescript/native-preview": "^7.0.0-dev.20260707.2",

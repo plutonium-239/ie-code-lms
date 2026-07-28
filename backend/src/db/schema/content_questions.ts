@@ -55,6 +55,7 @@ export const contents = pgTable(
         difficultyLevel: difficultyLevelEnum("difficulty_level").notNull(),
         url: text(),
         s3Key: text("s3_key"),
+        extractedTextS3Key: text("extracted_text_s3_key"),
         status: publishStatusEnum().default("Draft").notNull(),
         taggingStatus: taggingStatusEnum("tagging_status").default("Untagged").notNull(),
         createdBy: uuid("created_by").notNull(),
