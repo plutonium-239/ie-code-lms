@@ -143,6 +143,7 @@ CREATE TABLE contents (
     difficulty_level difficulty_level_enum NOT NULL,
     url TEXT,
     s3_key TEXT,
+    extracted_text_s3_key TEXT,
 
     status publish_status_enum DEFAULT 'Draft' NOT NULL,
     tagging_status tagging_status_enum DEFAULT 'Untagged' NOT NULL,

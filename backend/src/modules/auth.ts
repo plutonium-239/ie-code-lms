@@ -103,8 +103,6 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
         ],
     };
 
-    console.log(env.AWS_CF_PRIVATE_KEY);
-
     const cookies = getSignedCookies({
         keyPairId: env.AWS_CF_KEY_PAIR_ID,
         privateKey: env.AWS_CF_PRIVATE_KEY,

@@ -1,0 +1,4 @@
+-- Add extracted_text_s3_key column to contents table
+-- Allows the AI service to cache extracted text in S3 and reuse it across
+-- auto-tagging and question generation calls without re-extracting.
+ALTER TABLE contents ADD COLUMN IF NOT EXISTS extracted_text_s3_key TEXT;

@@ -19,6 +19,7 @@ export const ContentSchema = z
         description: z.string().nullish(),
         url: z.string().nullish(),
         s3Key: z.string().nullish(),
+        extractedTextS3Key: z.string().nullish(),
         processId: z.uuid(),
         status: z.enum(publishStatusValues),
         tags: z.array(TagSchema).default([]),

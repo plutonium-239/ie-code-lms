@@ -20,11 +20,7 @@ function findSpecExportName(module: Record<string, unknown>, route: RouteConfig)
     return null;
 }
 
-type RouteEntry = {
-    specName: string;
-    route: RouteConfig;
-    prefix: string;
-};
+type RouteEntry = { specName: string; route: RouteConfig; prefix: string };
 
 type TreeNode = {
     routes: Map<string, RouteEntry>; // key: "$method" for param-only, or route name for leaf
@@ -63,12 +59,7 @@ function buildTree(routes: RouteEntry[]): TreeNode {
     return root;
 }
 
-function generateRouteFn(
-    specName: string,
-    route: RouteConfig,
-    prefix: string,
-    indent: string,
-): string {
+function generateRouteFn(specName: string, route: RouteConfig, prefix: string, indent: string): string {
     const method = route.method.toLowerCase();
 
     const inputParts: string[] = [];
@@ -79,7 +70,9 @@ function generateRouteFn(
         inputParts.push(`query: z.input<(typeof ${specName})["request"]["query"]>`);
     }
     if ((route.request as any)?.body?.content?.["application/json"]?.schema) {
-        inputParts.push(`json: z.input<(typeof ${specName})["request"]["body"]["content"]["application/json"]["schema"]>`);
+        inputParts.push(
+            `json: z.input<(typeof ${specName})["request"]["body"]["content"]["application/json"]["schema"]>`,
+        );
     }
     const inputType = inputParts.length > 0 ? `{ ${inputParts.join("; ")} }` : `{}`;
 
@@ -215,10 +208,7 @@ export function apiClientPlugin(opts: { output: string; specDir: string }): Plug
 
         if (!server) {
             const { createServer } = await import("vite");
-            tempServer = await createServer({
-                server: { middlewareMode: true },
-                logLevel: "silent",
-            });
+            tempServer = await createServer({ server: { middlewareMode: true }, logLevel: "silent" });
             server = tempServer;
         }
 
