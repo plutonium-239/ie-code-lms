@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "dev": "bun run --filter '*' dev",
-    "build:backend": "bun run --filter @lms/backend build",
+    "build:backend": "bun run --filter @lms/backend build:bun",
     "build:frontend": "bun run --filter @lms/frontend build",
     "check": "bun run --cwd backend check && bun run --cwd frontend check",
     "lint": "oxlint",
