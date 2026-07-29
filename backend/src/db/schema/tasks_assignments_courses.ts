@@ -114,6 +114,7 @@ export const courseItems = pgTable(
         type: assignmentTypeEnum().notNull(),
         contentId: uuid("content_id"),
         taskId: uuid("task_id"),
+        isPractice: boolean("is_practice"),
     },
     table => [
         foreignKey({
@@ -142,6 +143,16 @@ export const courseItems = pgTable(
                     isNotNull(table.taskId),
                     isNull(table.contentId),
                 ),
+            )!,
+        ),
+        check(
+            "chk_item_quiz_mode",
+            or(
+                and(
+                    eq(table.type, "Content" as (typeof assignmentTypeEnum.enumValues)[number]),
+                    isNull(table.isPractice),
+                ),
+                eq(table.type, "Task" as (typeof assignmentTypeEnum.enumValues)[number]),
             )!,
         ),
     ],
@@ -253,6 +264,7 @@ export const assignments = pgTable(
         dueDate: timestamp("due_date", { withTimezone: true, mode: "date" }).notNull(),
         maxAttempts: integer("max_attempts").default(3).notNull(),
         passingPercentage: integer("passing_percentage"),
+        isPractice: boolean("is_practice"),
         reassignedIndex: integer().default(0).notNull(),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
@@ -299,8 +311,18 @@ export const assignments = pgTable(
                 ),
             )!,
         ),
+        check(
+            "chk_assignment_quiz_mode",
+            or(
+                and(
+                    eq(table.type, "Content" as (typeof assignmentTypeEnum.enumValues)[number]),
+                    isNull(table.isPractice),
+                ),
+                eq(table.type, "Task" as (typeof assignmentTypeEnum.enumValues)[number]),
+            )!,
+        ),
         uniqueIndex("assignments_task_assignee_reassigned_key")
-            .on(table.taskId, table.assigneeId, table.reassignedIndex)
+            .on(table.taskId, table.assigneeId, table.reassignedIndex, table.isPractice)
             .where(isNotNull(table.taskId)),
         uniqueIndex("assignments_content_assignee_reassigned_key")
             .on(table.contentId, table.assigneeId, table.reassignedIndex)

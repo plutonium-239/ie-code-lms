@@ -1,0 +1,40 @@
+-- Add is_practice boolean to course_items and assignments.
+-- is_practice only applies to Task-type items (Content items must have NULL is_practice).
+-- false = Test mode (default), true = Practice mode.
+-- The task partial unique index is widened to include is_practice so a trainee can be
+-- assigned the same task in both Test and Practice modes.
+BEGIN;
+
+ALTER TABLE course_items
+	ADD COLUMN is_practice BOOLEAN;
+
+UPDATE course_items
+	SET is_practice = false
+	WHERE type = 'Task';
+
+ALTER TABLE course_items
+	ADD CONSTRAINT chk_item_quiz_mode CHECK (
+		(type = 'Content' AND is_practice IS NULL) OR (type = 'Task')
+	);
+
+ALTER TABLE assignments
+	ADD COLUMN is_practice BOOLEAN;
+
+UPDATE assignments
+	SET is_practice = false
+	WHERE type = 'Task';
+
+ALTER TABLE assignments
+	ADD CONSTRAINT chk_assignment_quiz_mode CHECK (
+		(type = 'Content' AND is_practice IS NULL) OR (type = 'Task')
+	);
+
+-- Drop and recreate the task partial unique index to include is_practice.
+-- The content index is unchanged (content always has is_practice = NULL).
+DROP INDEX IF EXISTS assignments_task_assignee_reassigned_key;
+
+CREATE UNIQUE INDEX assignments_task_assignee_reassigned_key
+	ON assignments (task_id, assignee_id, reassigned_index, is_practice)
+	WHERE task_id IS NOT NULL;
+
+COMMIT;

@@ -290,11 +290,16 @@ CREATE TABLE course_items (
     type assignment_type_enum NOT NULL,
     content_id UUID REFERENCES contents(id) ON DELETE SET NULL,
     task_id UUID REFERENCES tasks(id) ON DELETE SET NULL,
+    is_practice BOOLEAN,
     -- is_required BOOLEAN DEFAULT true,
     -- Polymorphic check
     CONSTRAINT chk_item_reference CHECK (
         (type = 'Content' AND content_id IS NOT NULL AND task_id IS NULL) OR
         (type = 'Task' AND task_id IS NOT NULL AND content_id IS NULL)
+    ),
+    -- is_practice only applies to Task items
+    CONSTRAINT chk_item_quiz_mode CHECK (
+        (type = 'Content' AND is_practice IS NULL) OR (type = 'Task')
     )
 );
 
@@ -346,6 +351,7 @@ CREATE TABLE assignments (
     due_date TIMESTAMP WITH TIME ZONE NOT NULL,
     max_attempts INT DEFAULT 3 NOT NULL,
     passing_percentage INTEGER, -- out of 100. disallowed decimals.
+    is_practice BOOLEAN,
     reassigned_index INTEGER DEFAULT 0 NOT NULL,
        
     created_by UUID NOT NULL REFERENCES users(id),
@@ -357,14 +363,22 @@ CREATE TABLE assignments (
     CONSTRAINT chk_assignment_reference CHECK (
         (type = 'Content' AND content_id IS NOT NULL AND task_id IS NULL) OR
         (type = 'Task' AND task_id IS NOT NULL AND content_id IS NULL)
+    ),
+    -- quiz_mode only applies to Task items
+    CONSTRAINT chk_assignment_quiz_mode CHECK (
+        (type = 'Content' AND is_practice IS NULL) OR (type = 'Task')
     )
 );
 
 -- Partial Unique Indexes for Assignments
--- CREATE UNIQUE INDEX idx_assignment_task_assignee 
---     ON assignments(task_id, assignee_id) WHERE task_id IS NOT NULL AND status != 'Deleted';
--- CREATE UNIQUE INDEX idx_assignment_content_assignee 
---     ON assignments(content_id, assignee_id) WHERE content_id IS NOT NULL AND status != 'Deleted';
+-- Task index includes quiz_mode so a trainee can be assigned the same task in Test and Practice modes.
+CREATE UNIQUE INDEX assignments_task_assignee_reassigned_key
+	ON assignments (task_id, assignee_id, reassigned_index, is_practice)
+	WHERE task_id IS NOT NULL;
+
+CREATE UNIQUE INDEX assignments_content_assignee_reassigned_key
+	ON assignments (content_id, assignee_id, reassigned_index)
+	WHERE content_id IS NOT NULL;
 
 
 -- 10. ASSIGNMENT RESPONSES (Quiz/Standalone Responses)
