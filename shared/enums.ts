@@ -12,7 +12,6 @@ export const contentTypeValues = [
     "Image",
 ] as const;
 export const difficultyLevelValues = ["Beginner", "Intermediate", "Advanced"] as const;
-export const enrollmentStatusValues = ["Pending", "Completed", "In Progress", "Failed", "Archived"] as const;
 export const priorityValues = ["Low", "Medium", "High"] as const;
 export const processStatusValues = ["Active", "Inactive"] as const;
 export const progressStatusValues = ["Locked", "Pending", "In Progress", "Completed", "Failed"] as const;
