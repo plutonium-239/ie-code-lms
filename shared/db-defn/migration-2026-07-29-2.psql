@@ -1,0 +1,23 @@
+-- Migration to replace unique constraints on course_enrollments and add uniqueness to assignments
+-- so that reassigned rows (with incremented reassigned_index) don't conflict with the original.
+BEGIN;
+
+-- course_enrollments: widen the unique constraint to include reassigned_index
+ALTER TABLE course_enrollments
+	DROP CONSTRAINT course_enrollments_course_id_trainee_id_key;
+
+ALTER TABLE course_enrollments
+	ADD CONSTRAINT course_enrollments_course_id_trainee_id_reassigned_key
+	UNIQUE (course_id, trainee_id, reassigned_index);
+
+-- assignments: add partial unique indexes for task-type and content-type assignments
+-- (PostgreSQL treats NULLs as distinct in unique indexes, so we need one per type)
+CREATE UNIQUE INDEX assignments_task_assignee_reassigned_key
+	ON assignments (task_id, assignee_id, reassigned_index)
+	WHERE task_id IS NOT NULL;
+
+CREATE UNIQUE INDEX assignments_content_assignee_reassigned_key
+	ON assignments (content_id, assignee_id, reassigned_index)
+	WHERE content_id IS NOT NULL;
+
+COMMIT;

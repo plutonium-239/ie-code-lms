@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
     boolean,
     check,
@@ -10,6 +10,7 @@ import {
     text,
     timestamp,
     unique,
+    uniqueIndex,
     uuid,
     varchar,
 } from "drizzle-orm/pg-core";
@@ -130,7 +131,18 @@ export const courseItems = pgTable(
         ),
         check(
             "chk_item_reference",
-            sql`((type = 'Content'::assignment_type_enum) AND (content_id IS NOT NULL) AND (task_id IS NULL)) OR ((type = 'Task'::assignment_type_enum) AND (task_id IS NOT NULL) AND (content_id IS NULL))`,
+            or(
+                and(
+                    eq(table.type, "Content" as (typeof assignmentTypeEnum.enumValues)[number]),
+                    isNotNull(table.contentId),
+                    isNull(table.taskId),
+                ),
+                and(
+                    eq(table.type, "Task" as (typeof assignmentTypeEnum.enumValues)[number]),
+                    isNotNull(table.taskId),
+                    isNull(table.contentId),
+                ),
+            )!,
         ),
     ],
 );
@@ -180,7 +192,11 @@ export const courseEnrollments = pgTable(
             foreignColumns: [users.id],
             name: "course_enrollments_updated_by_fkey",
         }),
-        unique("course_enrollments_course_id_trainee_id_key").on(table.courseId, table.traineeId),
+        unique("course_enrollments_course_id_trainee_id_reassigned_key").on(
+            table.courseId,
+            table.traineeId,
+            table.reassignedIndex,
+        ),
     ],
 );
 
@@ -270,8 +286,25 @@ export const assignments = pgTable(
         foreignKey({ columns: [table.updatedBy], foreignColumns: [users.id], name: "assignments_updated_by_fkey" }),
         check(
             "chk_assignment_reference",
-            sql`((type = 'Content'::assignment_type_enum) AND (content_id IS NOT NULL) AND (task_id IS NULL)) OR ((type = 'Task'::assignment_type_enum) AND (task_id IS NOT NULL) AND (content_id IS NULL))`,
+            or(
+                and(
+                    eq(table.type, "Content" as (typeof assignmentTypeEnum.enumValues)[number]),
+                    isNotNull(table.contentId),
+                    isNull(table.taskId),
+                ),
+                and(
+                    eq(table.type, "Task" as (typeof assignmentTypeEnum.enumValues)[number]),
+                    isNotNull(table.taskId),
+                    isNull(table.contentId),
+                ),
+            )!,
         ),
+        uniqueIndex("assignments_task_assignee_reassigned_key")
+            .on(table.taskId, table.assigneeId, table.reassignedIndex)
+            .where(isNotNull(table.taskId)),
+        uniqueIndex("assignments_content_assignee_reassigned_key")
+            .on(table.contentId, table.assigneeId, table.reassignedIndex)
+            .where(isNotNull(table.contentId)),
     ],
 );
 
