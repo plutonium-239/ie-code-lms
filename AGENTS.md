@@ -149,9 +149,10 @@ app.route(processSpecs.prefix, processAPI);
 
 The `/auth` group is special — it is **not** behind a global `requireAuth`. Individual endpoints inside `auth.ts` opt into auth as needed (e.g. `authAPI.use("/register", requireAuth)` makes register admin-only, while login/forgot-password/reset-password remain public).
 
-The `requireAuth` middleware (`middlewares/auth.ts`) verifies a Bearer JWT (signed with `jose`, HS256) and sets two context variables:
+The `requireAuth` middleware (`middlewares/auth.ts`) verifies a Bearer JWT (signed with `jose`, HS256) and sets:
 - `c.get("userId")` — the user's UUID (`sub` claim)
-- `c.get("roles")` — a `Record<processId, role>` map from the JWT payload (roles are **per-process**, not global)
+
+To check a user's per-process role (e.g. for a 403 gate), query the `user_processes` join table or check `users.permissions` for the global `"All"` permission — see `isTrainerOrAdmin` in `backend/src/utils/general.ts`. Roles are **per-process**, not global.
 
 OpenAPI docs (Scalar) are served at `/docs` and `/openapi.json` **only when `NODE_ENV === "development"`**.
 
@@ -181,6 +182,17 @@ An optional **Valkey/Redis** cache layer plugs into Drizzle's cache API. It is e
   - `autoTagContent` / `autoTagContentAsync` — fire-and-forget tagging of newly created content that has an `s3Key`. Called from the content create handler.
   - `generateQuestions` — used by the generated-session module to create AI question sets.
 - **Email** (`utils/email.ts`): nodemailer over gmail. `sendRegistrationMail` uses the HTML template in `shared/registration-email.template.html` (imported as a raw string via `shared/html.d.ts`). Email failures are caught and logged — they never fail the request.
+
+### 7. Backend Environment Variables (`backend/src/config/env.ts`)
+
+Zod-validated; the app **exits with code 1** on startup if any required env var is missing/invalid. `backend/.env` is gitignored. Required vars:
+
+- `DATABASE_URL`, `CLOUDFRONT_BASE_URL`, `AI_SERVICE_URL` (URLs)
+- `JWT_SECRET_KEY` (string), `JWT_EXPIRY` (default `7d`)
+- `SMTP_EMAIL_USER`, `SMTP_EMAIL_PASSWORD`, `SMTP_HOST` (default gmail), `SMTP_PORT` (default 587)
+- `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`
+- `VALKEY_URL` (optional — enables caching)
+- `NODE_ENV` (`development` | `production` | `test`), `PORT` (default 3080)
 
 ### 8. Frontend Typed API Client (`shared/api-client-plugin`)
 
@@ -213,16 +225,22 @@ client.process.batchCreate.$post({ param: { process_id }, json: { ... } })
 
 See `shared/api-client-plugin/README.md` for implementation details.
 
-### 9. Environment Variables (`backend/src/config/env.ts`)
-
-Zod-validated; the app **exits with code 1** on startup if any required env var is missing/invalid. `backend/.env` is gitignored. Required vars:
-
-- `DATABASE_URL`, `CLOUDFRONT_BASE_URL`, `AI_SERVICE_URL` (URLs)
-- `JWT_SECRET_KEY` (string), `JWT_EXPIRY` (default `7d`)
-- `SMTP_EMAIL_USER`, `SMTP_EMAIL_PASSWORD`, `SMTP_HOST` (default gmail), `SMTP_PORT` (default 587)
-- `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`
-- `VALKEY_URL` (optional — enables caching)
-- `NODE_ENV` (`development` | `production` | `test`), `PORT` (default 3080)
+### 9. Frontend Guidelines
+- Do not use `<div>`s or `<button>`s with an `onClick` for navigation. Use `<a>` with `href` in all possible cases. If that is not feasible, use `<button>`s and not `<div>`s. This is Svelte not JSX.
+- Prefer to never use `$effect`s - `$derived` can do almost everything. Using/over-using `$effect` is usually a sign the frontend architecture is not well planned. Once again, this is Svelte not JSX.
+- **Never redefine API response types locally.** Always derive them from the shared Zod schemas: `import type { XSchema } from "@lms/shared/spec/..."` + `import type { z } from "zod"` + `type X = z.infer<typeof XSchema>`. If a response schema isn't exported from its spec, export it.
+- **sv-router file-based routing**: a leaf file `foo.svelte` (route `/foo`) and a directory `foo/[id].svelte` (route `/foo/:id`) **cannot coexist** — the leaf file claims the `/foo` key and hides the directory. Use `foo/index.svelte` for the list + `foo/[id].svelte` for the detail.
+- **sv-router hooks** (`hooks.ts` at a route level): must `export default { beforeLoad, afterLoad, ... } satisfies Hooks` — a **default export**, not named exports.
+- **sv-router hook ordering**: ancestor `beforeLoad` runs before nested `beforeLoad` (root bootstraps auth before any nested hook). `afterLoad` hooks fire with `void` (not awaited sequentially) — nested `afterLoad` can't rely on ancestor `afterLoad` completing.
+- **`navigate()` with params**: use `navigate("/route/:param", { params: { param } })` — the literal template + params object. Do NOT wrap with `navigate(p(...))`; `navigate` needs the literal path for its type signature.
+- **Root route guard**: the root `beforeLoad` guard (in `src/routes/hooks.ts`) redirects any unauthenticated-scoped path to `/processes`. When adding a new top-level route namespace, update `isProcessRoute` to match it, or every route in that namespace bounces to `/processes`.
+- **Svelte file documentation comments**: Comment intent (not implementation) inside `<script>` blocks and the markup. Apply these rules:
+    - **Group related declarations under one comment** rather than annotating each. Use a single header like `// Form input fields` above a run of simple states, not a per-line comment.
+    - **Comment only what isn't obvious from the code.** Skip per-state restatements of the variable's type or name. Do comment error/action flags (`formErrors`, `formSubmitting`), non-trivial `$derived`s, `$effect`s, and any function doing multi-step logic (data fetching, mutations, lifecycle hydration). The comment should explain *why*, not restate *what*.
+    - **One line per comment — no hard wrapping.** Svelte files are soft-wrapped in editors; let the comment sit on a single line regardless of length. The only exception is a genuine multi-sentence function docstring where line breaks carry meaning.
+    - **Drop unhelpful implementation restatements** like "converted to number on submit" or "null means no replacement was picked". The code already says that.
+    - **In-HTML comments** use the format `<!-- : <comment> -->` (note the colon-space after `<!--`). Use them sparingly — only as visual anchors for large element groups whose role is easy to lose context of (e.g. `<!-- : Form actions: cancel + submit -->` above a row of phase-driven buttons). Do **not** annotate small/individual components like a Button, TextInput, or a single form field; the label text is self-documenting.
+- **Typecheck/Linting/Formatting order**: `bun run fmt` followed by `bun run check` followed by `bun run lint`
 
 ## Conventions & Style
 
@@ -270,8 +288,6 @@ There is **no automated test suite**. The project relies on:
 - `bun run check` (tsgo typecheck) + `bun run lint` (oxlint) for static analysis
 - `SafeOpenAPIHono` runtime response validation as a form of contract testing
 - Manual testing via the dev server
-- `backend/scripts/test-cache.ts` — a manual integration script for cache behavior (not a unit test)
-- `backend/scripts/make-test-admin.ts` — seeds a test admin (`empId: TESTADMIN01`, password `@dmin`)
 
 If you add tests, follow the Bun test runner convention (`bun test`).
 
@@ -287,4 +303,4 @@ If you add tests, follow the Bun test runner convention (`bun test`).
 8. **`docs/` is the ground truth** for the route shapes and how they behave. When implementing a new domain, read the corresponding `docs/routes/<domain>.md` first for the exact method, path, query params, body shape, and response contract. (`shared/migrating-routes.md` is outdated — do not reference it.)
 9. **The generated API client** (`frontend/src/api/api-client.ts`) is gitignored and regenerated by the Vite plugin on dev server start. Do not commit it. Do not edit it manually. If types seem stale, restart the dev server or touch any `*.spec.ts` file.
 10. **The `*Specs` prefix must match** the backend's mount in `index.ts`. Since `index.ts` reads the prefix from `*Specs`, they cannot drift — but if you add a new spec file, you must add its `*Specs` export and wire it in both `index.ts` and (if applicable) the frontend.
-11. **Route name derivation** in the plugin joins all non-param path segments (e.g. `/batch/create/{process_id}` → `batchCreate`). If two routes in the same group produce the same name, the plugin throws an error at generation time — this is an API design issue, not a plugin bug.
+11. **Route name derivation** in the plugin builds a nested object tree from non-param path segments, camelCasing each segment (e.g. `/enrollments/user/{process_id}/{user_id}` → `client.<group>.enrollments.user.$get`). Segments that share a prefix become nested objects: `/enrollments/user/...` and `/enrollments/process/...` produce `enrollments: { user: {...}, process: {...} }`. If two routes in the same group collide on the same final key, the last one wins silently — keep route paths distinct.
