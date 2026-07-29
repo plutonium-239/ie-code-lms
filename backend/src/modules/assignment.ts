@@ -5,6 +5,7 @@ import {
     getAssignmentByIdSpec,
     getAssignmentsByProcessSpec,
     getAssignmentsByUserSpec,
+    reassignAssignmentSpec,
     startAssignmentSpec,
     submitAssignmentSpec,
 } from "@lms/shared/spec/assignment.spec";
@@ -320,7 +321,7 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
 
     const [updated] = await db
         .update(assignments)
-        .set({ status: "Completed", updatedBy: c.get("userId") })
+        .set({ status: passed ? "Completed" : "Failed", updatedBy: c.get("userId") })
         .where(eq(assignments.id, assignment_id))
         .returning();
 
@@ -329,31 +330,87 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
 
 assignmentAPI.safeOpenapi(submitAssignmentSpec, submitAssignmentHandler);
 
-// ── Assign Trainees ─────────────────────────────────────
+// ── Reassign Assignment ────────────────────────────────
 
-const assignTraineesHandler: SafeRouteHandler<typeof assignTraineesSpec> = async c => {
+const reassignAssignmentHandler: SafeRouteHandler<typeof reassignAssignmentSpec> = async c => {
     const { assignment_id } = c.req.valid("param");
-    const body = c.req.valid("json");
 
     const [original] = await db.select().from(assignments).where(eq(assignments.id, assignment_id)).limit(1);
     if (!original) return c.json({ message: "Assignment not found" }, 404);
 
+    if (original.type !== "Task" || !original.taskId) {
+        return c.json({ message: "Only task assignments can be reassigned" }, 422);
+    }
+    if (original.status !== "Failed") {
+        return c.json({ message: "Assignment must be in Failed status to be reassigned" }, 422);
+    }
+
+    await db
+        .insert(assignments)
+        .values({
+            assigneeId: original.assigneeId,
+            processId: original.processId,
+            type: original.type,
+            taskId: original.taskId,
+            contentId: original.contentId,
+            title: original.title,
+            maxAttempts: original.maxAttempts,
+            passingPercentage: original.passingPercentage,
+            dueDate: original.dueDate,
+            reassignedIndex: original.reassignedIndex + 1,
+            createdBy: c.get("userId"),
+            updatedBy: c.get("userId"),
+        });
+
+    return c.body(null, 201);
+};
+
+assignmentAPI.safeOpenapi(reassignAssignmentSpec, reassignAssignmentHandler);
+
+// ── Assign Trainees ─────────────────────────────────────
+
+const assignTraineesHandler: SafeRouteHandler<typeof assignTraineesSpec> = async c => {
+    const body = c.req.valid("json");
+
+    // Find a representative assignment by the referring task or content id
+    const refCondition = body.taskId
+        ? eq(assignments.taskId, body.taskId)
+        : body.contentId
+          ? eq(assignments.contentId, body.contentId)
+          : undefined;
+    if (!refCondition) return c.json({ message: "Content/Task not found" }, 404);
+
+    const [original] = await db.select().from(assignments).where(refCondition).limit(1);
+    if (!original) return c.json({ message: "Content/Task not found" }, 404);
+
+    // Verify each trainee exists and is enrolled in the process
     const enrolledRows = await db
         .select({ userId: userProcesses.userId })
         .from(userProcesses)
         .where(and(eq(userProcesses.processId, original.processId), inArray(userProcesses.userId, body.traineeIds)));
     const enrolledIds = new Set(enrolledRows.map(r => r.userId));
-
     for (const tid of body.traineeIds) {
         if (!enrolledIds.has(tid)) {
             return c.json({ message: `Trainee ${tid} is not enrolled in this process` }, 404);
         }
     }
 
+    // Exclude trainees already assigned to this content/task
+    const existingRows = await db
+        .select({ assigneeId: assignments.assigneeId })
+        .from(assignments)
+        .where(and(refCondition, inArray(assignments.assigneeId, body.traineeIds)));
+    const alreadyAssigned = new Set(existingRows.map(r => r.assigneeId));
+    const newTraineeIds = body.traineeIds.filter(tid => !alreadyAssigned.has(tid));
+
+    if (newTraineeIds.length === 0) {
+        return c.body(null, 201);
+    }
+
     await db
         .insert(assignments)
         .values(
-            body.traineeIds.map(traineeId => ({
+            newTraineeIds.map(traineeId => ({
                 assigneeId: traineeId,
                 processId: original.processId,
                 type: original.type,

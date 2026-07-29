@@ -344,6 +344,21 @@ export const submitCourseItemSpec = createRoute({
     description: "Submit answers for a course item or mark content as completed",
 });
 
+// # Ressign Enrollment
+
+export const reassignEnrollmentSpec = createRoute({
+    method: "post",
+    path: "/reassign/{enrollment_id}",
+    tags: [APITags.Courses.name, APITags.Enrollments.name],
+    request: { params: z.object({ enrollment_id: z.uuid() }) },
+    responses: {
+        201: { description: "Reassigned successfully" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment not found" },
+        422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+    },
+    description: "Reassign an existing course enrollment to its assignee (after failure)",
+});
+
 export const courseSpecs = {
     prefix: "/course",
     routes: [
@@ -360,5 +375,6 @@ export const courseSpecs = {
         getEnrollmentProgressSpec,
         startCourseItemSpec,
         submitCourseItemSpec,
+        reassignEnrollmentSpec,
     ],
 } as const satisfies SpecGroup;
