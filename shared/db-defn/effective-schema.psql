@@ -304,10 +304,12 @@ CREATE TABLE course_enrollments (
     course_id UUID NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
     trainee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
-    created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID NOT NULL REFERENCES users(id),
     status assignment_status_enum DEFAULT 'Pending' NOT NULL,
     due_date TIMESTAMP WITH TIME ZONE NOT NULL,
+    reassigned_index INTEGER DEFAULT 0 NOT NULL,
+
+    created_by UUID NOT NULL REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     UNIQUE (course_id, trainee_id)
@@ -344,6 +346,7 @@ CREATE TABLE assignments (
     due_date TIMESTAMP WITH TIME ZONE NOT NULL,
     max_attempts INT DEFAULT 3 NOT NULL,
     passing_percentage INTEGER, -- out of 100. disallowed decimals.
+    reassigned_index INTEGER DEFAULT 0 NOT NULL,
        
     created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID NOT NULL REFERENCES users(id),
