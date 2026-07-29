@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+    /* Brand / Accent */
+    --color-primary: #86d4d3;
+    --color-on-primary: #003737;
+    --color-primary-container: #006666;
+    --color-on-primary-container: #93e1e0;
+    --color-primary-fixed: #a2f0ef;
+    --color-primary-fixed-dim: #86d4d3;
+    --color-secondary: #d4bbff;
+    --color-on-secondary: #40008c;
+    --color-secondary-container: #7a01fd;
+    --color-on-secondary-container: #e3d1ff;
+    --color-tertiary: #7bd0ff;
+    --color-on-tertiary: #00354a;
+    --color-tertiary-container: #006286;
+    --color-on-tertiary-container: #a0dbff;
+
+    /* Surface / Elevation */
+    --color-bg: #0b1326;
+    --color-surface: #0b1326;
+    --color-surface-dim: #0b1326;
+    --color-surface-bright: #31394d;
+    --color-surface-container-lowest: #060e20;
+    --color-surface-container-low: #131b2e;
+    --color-surface-container: #171f33;
+    --color-surface-container-high: #222a3d;
+    --color-surface-container-highest: #2d3449;
+    --color-surface-variant: #2d3449;
+
+    /* Text */
+    --color-fg: #dae2fd;
+    --color-fg-on-surface: #dae2fd;
+    --color-on-surface: #f7f8fc;
+    --color-on-surface-variant: #bec9c8;
+    --color-muted: #bec9c8;
+
+    /* Outlines */
+    --color-outline: #9aa3a2;
+    --color-outline-variant: #47505d;
+    --color-border: #47505d;
+
+    /* Semantic */
+    --color-error: #ffb4ab;
+    --color-on-error: #690005;
+    --color-error-container: #93000a;
+    --color-on-error-container: #ffdad6;
+
+    /* Typography */
+    --font-display: "Outfit", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-body: "Hubot Sans", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Shape */
+    --radius-xs: 2px;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+
+    /* Layout */
+    --spacing-sidebar-w: 240px;
+    --spacing-header-h: 64px;
+}
+
+@layer base {
+    html,
+    body {
+        background: var(--color-bg);
+        color: var(--color-fg);
+        font-family: var(--font-body);
+        font-size: 16px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    *,
+    ::before,
+    ::after {
+        @apply transition-all duration-300;
+    }
+
+    /* Disable transitions on the root elements so first-paint layout
+       (UA-default margin/padding/font) doesn't animate into the styled state. */
+    html,
+    body,
+    #app {
+        transition: none;
+    }
+}
