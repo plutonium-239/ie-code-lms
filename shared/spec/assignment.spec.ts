@@ -169,20 +169,36 @@ export const submitAssignmentSpec = createRoute({
     description: "Submit answers for an assignment",
 });
 
+// # Ressign Assignment
+
+export const reassignAssignmentSpec = createRoute({
+    method: "post",
+    path: "/reassign/{assignment_id}",
+    tags: [APITags.Assignments.name],
+    request: { params: z.object({ assignment_id: z.uuid() }) },
+    responses: {
+        201: { description: "Reassigned successfully" },
+        404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
+        422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+    },
+    description: "Reassign an existing assignment to its assignee (after failure)",
+});
+
 // # Assign Trainees
 
-const assignTraineesReqSchema = z.object({
-    traineeIds: z.array(z.uuid()).min(1, "At least one trainee ID is required"),
-});
+const assignTraineesReqSchema = z
+    .object({
+        taskId: z.uuid().optional(),
+        contentId: z.uuid().optional(),
+        traineeIds: z.array(z.uuid()).min(1, "At least one trainee ID is required"),
+    })
+    .refine(a => !!a.taskId !== !!a.contentId);
 
 export const assignTraineesSpec = createRoute({
     method: "post",
-    path: "/assign/{assignment_id}",
+    path: "/assign/",
     tags: [APITags.Assignments.name],
-    request: {
-        params: z.object({ assignment_id: z.uuid() }),
-        body: { content: { "application/json": { schema: assignTraineesReqSchema } } },
-    },
+    request: { body: { content: { "application/json": { schema: assignTraineesReqSchema } } } },
     responses: {
         201: { description: "Trainees assigned successfully" },
         404: {
@@ -203,6 +219,7 @@ export const assignmentSpecs = {
         getAssignmentByIdSpec,
         startAssignmentSpec,
         submitAssignmentSpec,
+        reassignAssignmentSpec,
         assignTraineesSpec,
     ],
 } as const satisfies SpecGroup;

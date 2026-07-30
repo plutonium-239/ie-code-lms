@@ -76,14 +76,14 @@ Retrieve paginated assignments for a specific user within a process, with option
 #### Request body schema
 No request body.
 
-| Param / Query | Type                                                                             | Required | Notes                                                              |
-|:--------------|:---------------------------------------------------------------------------------|:---------|:-------------------------------------------------------------------|
-| `process_id`  | `UUID` (path)                                                                    | Yes      | Process context.                                                   |
-| `user_id`     | `UUID` (path)                                                                    | Yes      | User to list assignments for.                                      |
-| `status`      | `enum('Pending' / 'In Progress' / 'Completed' / 'Archived' / 'Deleted')` (query) | No       | Filter by assignment status.                                       |
-| `query`       | `string` (query)                                                                 | No       | Search filter. Matches assignment title containing this substring. |
-| `page`        | `integer` (query)                                                                | No       | Page number for pagination.                                        |
-| `limit`       | `integer` (query)                                                                | No       | Items per page.                                                    |
+| Param / Query | Type                                                                            | Required | Notes                                                              |
+|:--------------|:--------------------------------------------------------------------------------|:---------|:-------------------------------------------------------------------|
+| `process_id`  | `UUID` (path)                                                                   | Yes      | Process context.                                                   |
+| `user_id`     | `UUID` (path)                                                                   | Yes      | User to list assignments for.                                      |
+| `status`      | `enum('Pending' / 'In Progress' / 'Completed' / 'Archived' / 'Failed')` (query) | No       | Filter by assignment status.                                       |
+| `query`       | `string` (query)                                                                | No       | Search filter. Matches assignment title containing this substring. |
+| `page`        | `integer` (query)                                                               | No       | Page number for pagination.                                        |
+| `limit`       | `integer` (query)                                                               | No       | Items per page.                                                    |
 
 #### Database objects touched
 
@@ -290,24 +290,61 @@ Submit answers for a task-type assignment and record the response.
 
 ---
 
-## `POST /v1/assignment/assign/{assignment_id}`
+## `POST /v1/assignment/reassign/{assignment_id}`
 
 ### Purpose
-Assign additional trainees to an existing assignment.
+Re-assign an existing (task) assignment to its assignee.
 
 ### What the route does
-1. Validates the `assignment_id` path parameter and request body.
+1. Validates the path parameter `assignment_id`.
 2. Finds the assignment by ID.
-3. Verifies each trainee ID exists and is linked to the assignment's process.
-4. Creates a new assignment row for each trainee with the same content/task reference.
+3. Verifies the assignment is of type `"Task"` and is in `"Failed"` status.
+4. Creates a new assignment row for the assignee with the same content/task reference and other assignment parameters.
 5. Returns success.
 
 ### How it does it
 
 #### Request body schema
-| Field        | Type     | Required | Notes                    |
-|:-------------|:---------|:---------|:-------------------------|
-| `traineeIds` | `UUID[]` | Yes      | At least one trainee ID. |
+No request body.
+
+#### Database objects touched
+
+**`assignments` table**
+- Query by `id` = `assignment_id` to get the original assignment details.
+- Insert a new row copying everything from the old assignment and incrementing `reassigned_index` by 1.
+
+#### Data transformations
+- The only transformation is the incrementing of the `reassigned_index`.
+
+#### Response contract
+- `201 Created` - Empty body. Successfully reassigned.
+- `404 Not Found` - `{ message: "Assignment not found" }` if the assignment does not exist.
+- `422 Unprocessable Entity` - Zod validation failure.
+
+---
+
+## `POST /v1/assignment/assign`
+
+### Purpose
+Assign additional trainees to an existing assignment.
+
+### What the route does
+1. Validates the request body - both `contentId` and `taskId` should not be present.
+2. Finds the assignment by the referring content ID or task ID.
+3. Verifies each trainee ID exists and is linked to the assignment's process, and is not already assigned.
+4. Creates a new assignment row for each trainee with the same content/task reference and other assignment parameters.
+5. Returns success.
+
+### How it does it
+
+#### Request body schema
+| Field        | Type     | Required | Notes                                                     |
+|:-------------|:---------|:---------|:----------------------------------------------------------|
+| `taskId`     | `UUID`   | No       | The ID of the task in the assignment being reassigned.    |
+| `contentId`  | `UUID`   | No       | The ID of the content in the assignment being reassigned. |
+| `traineeIds` | `UUID[]` | Yes      | At least one trainee ID.                                  |
+
+`taskId` XOR `contentId` must be true. (only one must be present)
 
 #### Database objects touched
 
@@ -332,5 +369,5 @@ Assign additional trainees to an existing assignment.
 
 #### Response contract
 - `201 Created` - Empty body. Trainees successfully assigned.
-- `404 Not Found` - `{ message: "Assignment not found" }` if the assignment does not exist, or `{ message: "Trainee <id> is not enrolled in this process" }` if a trainee is not in the process.
+- `404 Not Found` - `{ message: "Assignment not found" }` if the assignment does not exist, or `{ message: "Trainee <id> is not enrolled in this process" }` if a trainee is not in the process, or `{message: "Content/Task not found"}` if the content/task is not found.
 - `422 Unprocessable Entity` - Zod validation failure.

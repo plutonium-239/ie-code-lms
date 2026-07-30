@@ -165,13 +165,13 @@ Update an existing course, including optionally replacing all modules and items.
 #### Request body schema
 All fields are optional. Partial updates are supported.
 
-| Field         | Type                                                   | Required | Notes                                        |
-|:--------------|:-------------------------------------------------------|:---------|:---------------------------------------------|
-| `title`       | `string`                                               | No       | Course title.                                |
-| `description` | `string`                                               | No       | Course description.                          |
-| `thumbnail`   | `string`                                               | No       | Thumbnail image URL.                         |
-| `status`      | `enum('Draft' / 'Published' / 'Archived' / 'Deleted')` | No       | Publication status.                          |
-| `modules`     | `ModuleSchema[]`                                       | No       | If provided, replaces all modules and items. |
+| Field         | Type                                       | Required | Notes                                        |
+|:--------------|:-------------------------------------------|:---------|:---------------------------------------------|
+| `title`       | `string`                                   | No       | Course title.                                |
+| `description` | `string`                                   | No       | Course description.                          |
+| `thumbnail`   | `string`                                   | No       | Thumbnail image URL.                         |
+| `status`      | `enum('Draft' / 'Published' / 'Archived')` | No       | Publication status.                          |
+| `modules`     | `ModuleSchema[]`                           | No       | If provided, replaces all modules and items. |
 
 #### Database objects touched
 
@@ -584,3 +584,36 @@ For content-type items, no body is required (or an empty body).
 - `200 OK` - Returns the updated `EnrollmentItemProgressSchema` object.
 - `404 Not Found` - `{ message: "Enrollment or item not found" }` if either does not exist.
 - `422 Unprocessable Entity` - If the item is not in `"In Progress"` status, or task-type answers are missing/invalid.
+
+---
+
+## `POST /v1/course/reassign/{enrollment_id}`
+
+### Purpose
+Re-assign an existing course to its assignee.
+
+### What the route does
+1. Validates the `enrollment_id` path parameter.
+2. Finds the enrollment by ID.
+3. Verifies the item's progress status is `"Failed"`.
+4. Creates a new course enrollment row for the assignee with the same course id and other enrollment parameters.
+5. Returns success.
+
+### How it does it
+
+#### Request body schema
+No request body.
+
+#### Database objects touched
+
+**`course_enrollments` table**
+- Query by `id` = `enrollment_id` to get the original enrollment details.
+- Insert a new row copying everything from the previous enrollment and incrementing `reassigned_index` by 1.
+
+#### Data transformations
+- The only transformation is the incrementing of the `reassigned_index`.
+
+#### Response contract
+- `201 Created` - Empty body. Sucessfully reassigned.
+- `404 Not Found` - `{ message: "Enrollment not found" }` if the enrollment does not exist.
+- `422 Unprocessable Entity` - Zod validation failure.

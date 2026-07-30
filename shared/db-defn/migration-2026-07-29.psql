@@ -1,0 +1,10 @@
+-- Migration to add reassigned_index to assignments and course_enrollments tables
+BEGIN;
+
+ALTER TABLE assignments 
+	ADD COLUMN reassigned_index INTEGER DEFAULT 0 NOT NULL;
+
+ALTER TABLE course_enrollments
+	ADD COLUMN reassigned_index INTEGER DEFAULT 0 NOT NULL;
+
+COMMIT;

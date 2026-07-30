@@ -12,6 +12,7 @@ import {
     getEnrollmentProgressSpec,
     getEnrollmentsByProcessSpec,
     getMyEnrollmentsSpec,
+    reassignEnrollmentSpec,
     startCourseItemSpec,
     submitCourseItemSpec,
     updateCourseSpec,
@@ -719,6 +720,14 @@ const submitCourseItemHandler: SafeRouteHandler<typeof submitCourseItemSpec> = a
             .where(eq(enrollmentItemProgress.id, progress.id))
             .returning();
 
+        // If any course item fails, the trainee should not be able to progress
+        if (!passed) {
+            await db
+                .update(courseEnrollments)
+                .set({ status: "Failed", updatedBy: c.get("userId") })
+                .where(eq(courseEnrollments.id, enrollment_id));
+        }
+
         return c.json(mapItemProgress(updated), 200);
     }
 
@@ -726,3 +735,36 @@ const submitCourseItemHandler: SafeRouteHandler<typeof submitCourseItemSpec> = a
 };
 
 courseAPI.safeOpenapi(submitCourseItemSpec, submitCourseItemHandler);
+
+// ── Reassign Enrollment ─────────────────────────────────
+
+const reassignEnrollmentHandler: SafeRouteHandler<typeof reassignEnrollmentSpec> = async c => {
+    const { enrollment_id } = c.req.valid("param");
+
+    const [original] = await db
+        .select()
+        .from(courseEnrollments)
+        .where(eq(courseEnrollments.id, enrollment_id))
+        .limit(1);
+    if (!original) return c.json({ message: "Enrollment not found" }, 404);
+
+    if (original.status !== "Failed") {
+        return c.json({ message: "Enrollment must be in Failed status to be reassigned" }, 422);
+    }
+
+    await db
+        .insert(courseEnrollments)
+        .values({
+            courseId: original.courseId,
+            traineeId: original.traineeId,
+            processId: original.processId,
+            dueDate: original.dueDate,
+            reassignedIndex: original.reassignedIndex + 1,
+            createdBy: c.get("userId"),
+            updatedBy: c.get("userId"),
+        });
+
+    return c.body(null, 201);
+};
+
+courseAPI.safeOpenapi(reassignEnrollmentSpec, reassignEnrollmentHandler);
