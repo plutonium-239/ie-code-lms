@@ -94,6 +94,7 @@ async function getCourseStructure(courseId: string) {
             type: item.type,
             contentId: item.contentId ?? undefined,
             taskId: item.taskId ?? undefined,
+            isPractice: item.isPractice,
         })),
     }));
 
@@ -186,6 +187,7 @@ const createCourseHandler: SafeRouteHandler<typeof createCourseSpec> = async c =
                             type: item.type,
                             contentId: item.contentId ?? null,
                             taskId: item.taskId ?? null,
+                            isPractice: item.type === "Task" ? (item.isPractice ?? false) : null,
                         })),
                     );
             }
@@ -281,6 +283,7 @@ const updateCourseHandler: SafeRouteHandler<typeof updateCourseSpec> = async c =
                             type: item.type,
                             contentId: item.contentId ?? null,
                             taskId: item.taskId ?? null,
+                            isPractice: item.type === "Task" ? (item.isPractice ?? false) : null,
                         })),
                     );
             }
@@ -495,6 +498,7 @@ const getEnrollmentProgressHandler: SafeRouteHandler<typeof getEnrollmentProgres
                     type: item.type,
                     contentId: item.contentId ?? undefined,
                     taskId: item.taskId ?? undefined,
+                    isPractice: item.isPractice,
                     progress: progress ? mapItemProgress(progress) : null,
                 };
             }),

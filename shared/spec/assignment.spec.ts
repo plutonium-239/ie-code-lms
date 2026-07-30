@@ -18,6 +18,7 @@ export const AssignmentSchema = z
         status: z.enum(assignmentStatusValues),
         maxAttempts: z.number().int().optional(),
         passingPercentage: z.number().int().optional(),
+        isPractice: z.boolean().nullable(),
         dueDate: z.iso.datetime(),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
@@ -34,10 +35,11 @@ const createAssignmentReqSchema = AssignmentSchema.pick({
     title: true,
     maxAttempts: true,
     passingPercentage: true,
+    isPractice: true,
     dueDate: true,
 })
     .extend({ assigneeIds: z.uuid().array().min(1) })
-    .partial({ title: true, maxAttempts: true, passingPercentage: true })
+    .partial({ title: true, maxAttempts: true, passingPercentage: true, isPractice: true })
     .refine(
         data =>
             (data.type === "Content" && data.contentId && !data.taskId) ||

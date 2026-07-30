@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { analyticsSpecs } from "@lms/shared/spec/analytics.spec";
 import { APITags } from "@lms/shared/spec/api_tags";
 import { assetSpecs } from "@lms/shared/spec/asset.spec";
 import { assignmentSpecs } from "@lms/shared/spec/assignment.spec";
@@ -19,6 +20,7 @@ import { logger } from "hono/logger";
 import env from "./config/env";
 import scalarConfig from "./config/scalar.config";
 import { requireAuth } from "./middlewares/auth";
+import { analyticsAPI } from "./modules/analytics";
 import { assetAPI } from "./modules/asset";
 import { assignmentAPI } from "./modules/assignment";
 import { authAPI } from "./modules/auth";
@@ -40,6 +42,8 @@ app.use(logger()).use(
 );
 
 app.route(authSpecs.prefix, authAPI);
+app.use(`${analyticsSpecs.prefix}/*`, requireAuth);
+app.route(analyticsSpecs.prefix, analyticsAPI);
 app.use(`${assignmentSpecs.prefix}/*`, requireAuth);
 app.route(assignmentSpecs.prefix, assignmentAPI);
 app.use(`${processSpecs.prefix}/*`, requireAuth);
