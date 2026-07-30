@@ -12,6 +12,7 @@ export const ItemSchema = z.object({
     type: z.enum(assignmentTypeValues),
     contentId: z.uuid().optional(),
     taskId: z.uuid().optional(),
+    isPractice: z.boolean().nullable(),
 });
 
 export const ModuleSchema = z.object({
@@ -66,6 +67,7 @@ const createModuleReqSchema = z.object({
             type: z.enum(assignmentTypeValues),
             contentId: z.uuid().optional(),
             taskId: z.uuid().optional(),
+            isPractice: z.boolean().optional(),
         }),
     ),
 });

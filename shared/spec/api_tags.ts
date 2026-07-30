@@ -13,6 +13,10 @@ export const APITags = {
     Tags: { name: "Tags", description: "Tag management for content" },
     GeneratedSessions: { name: "Generated Sessions", description: "AI-generated question sessions" },
     Dashboard: { name: "Dashboard", description: "Aggregated dashboard statistics" },
+    Analytics: {
+        name: "Analytics",
+        description: "Process and trainee analytics: summary, bottlenecks, attempts, and pacing",
+    },
     Assets: {
         name: "Assets",
         description: "S3 interface: Uploads through presigned URLs and downloads after checking access",
