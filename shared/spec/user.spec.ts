@@ -20,7 +20,7 @@ export const UserSchema = z
     .openapi("user");
 
 // User schema with role (for process-scoped responses)
-const UserWithRoleSchema = UserSchema.extend({ role: z.enum(userRoleValues) }).openapi("userWithRole");
+export const UserWithRoleSchema = UserSchema.extend({ role: z.enum(userRoleValues) }).openapi("userWithRole");
 
 // # Get Users By Process
 

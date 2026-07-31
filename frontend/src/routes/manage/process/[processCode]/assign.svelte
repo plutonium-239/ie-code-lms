@@ -29,8 +29,8 @@
 	let activeStatus = $state("all");
 
 	let showCreateForm = $state(false);
-	// The representative assignment id + its already-assigned ids, for the Add Trainees modal
-	let addingTo = $state<{ id: string; assignedIds: string[] } | null>(null);
+	// The ref id + type + already-assigned ids, for the Add Trainees modal
+	let addingTo = $state<{ refId: string; type: AssignmentType; assignedIds: string[] } | null>(null);
 
 	const typeFilters = [{ value: "all", label: "All" }, ...assignmentTypeValues.map(v => ({ value: v, label: v }))];
 	const statusFilters = [{ value: "all", label: "All" }, ...["Pending", "In Progress", "Completed"].map(v => ({ value: v, label: v }))];
@@ -47,7 +47,7 @@
 			representativeId: string;
 		}>();
 		for (const a of items) {
-			if (a.status === "Archived" || a.status === "Deleted") continue;
+			if (a.status === "Archived") continue;
 			const key = a.taskId ?? a.contentId ?? a.id;
 			const existing = map.get(key);
 			if (existing) {
@@ -199,7 +199,7 @@
 					<div class="flex items-center gap-2 pt-3 border-t border-outline-variant">
 						<Button
 							variant="secondary"
-							onclick={() => (addingTo = { id: g.representativeId, assignedIds: g.assigneeIds })}>
+							onclick={() => (addingTo = { refId: g.key, type: g.type, assignedIds: g.assigneeIds })}>
 							Add trainees
 						</Button>
 					</div>
@@ -218,7 +218,8 @@
 
 {#if addingTo}
 	<AddTraineesForm
-		assignmentId={addingTo.id}
+		refId={addingTo.refId}
+		type={addingTo.type}
 		processId={process.id}
 		alreadyAssignedIds={addingTo.assignedIds}
 		onClose={() => (addingTo = null)}

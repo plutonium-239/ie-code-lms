@@ -6,18 +6,21 @@
 	import { untrack } from "svelte";
 	import type { UserWithRoleSchema } from "@lms/shared/spec/user.spec";
 	import type { z } from "zod";
+	import { assignmentTypeValues } from "@lms/shared/enums";
 
 	type User = z.infer<typeof UserWithRoleSchema>;
+	type AssignmentType = (typeof assignmentTypeValues)[number];
 
 	type Props = {
-		assignmentId: string;
+		refId: string;
+		type: AssignmentType;
 		processId: string;
 		alreadyAssignedIds: string[];
 		onClose: () => void;
 		onSaved: () => Promise<void>;
 	};
 
-	let { assignmentId, processId, alreadyAssignedIds, onClose, onSaved }: Props = $props();
+	let { refId, type, processId, alreadyAssignedIds, onClose, onSaved }: Props = $props();
 
 	let selectedIds = $state<string[]>([]);
 	let users = $state<User[]>([]);
@@ -53,8 +56,10 @@
 		submitting = true;
 		try {
 			const res = await client.assignment.assign.$post({
-				param: { assignment_id: assignmentId },
-				json: { traineeIds: selectedIds },
+				json: {
+					...(type === "Content" ? { contentId: refId } : { taskId: refId }),
+					traineeIds: selectedIds,
+				},
 			});
 			if (res.status === 201) {
 				toast.success({ description: `Added ${selectedIds.length} trainee${selectedIds.length === 1 ? "" : "s"}.` });
