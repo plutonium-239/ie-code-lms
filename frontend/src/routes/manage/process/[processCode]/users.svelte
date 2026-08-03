@@ -5,6 +5,7 @@
 	import Button from "@/lib/components/Button.svelte";
 	import Avatar from "@/lib/components/Avatar.svelte";
 	import { getProcessContext } from "@/lib/process/ProcessContext.svelte";
+	import AddUserForm from "@/lib/user/AddUserForm.svelte";
 	import { client } from "@/api/api-client";
 	import { userRoleValues } from "@lms/shared/enums";
 	import type { UserWithRoleSchema } from "@lms/shared/spec/user.spec";
@@ -24,6 +25,7 @@
 
 	let searchValue = $state("");
 	let activeRole = $state("all");
+	let showAddUser = $state(false);
 
 	const roleFilters = [{ value: "all", label: "All" }, ...userRoleValues.map(v => ({ value: v, label: v }))];
 
@@ -111,6 +113,7 @@
 			<Button variant="secondary" onclick={handleRefresh} disabled={refreshing}>
 				{refreshing ? "Refreshing…" : "Refresh"}
 			</Button>
+			<Button onclick={() => (showAddUser = true)}>Add User</Button>
 		</div>
 	</div>
 
@@ -183,5 +186,9 @@
 				{/each}
 			</div>
 		</div>
+	{/if}
+
+	{#if showAddUser}
+		<AddUserForm processId={process.id} onClose={() => (showAddUser = false)} onSaved={fetchUsers} />
 	{/if}
 </div>

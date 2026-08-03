@@ -25,9 +25,7 @@
 </script>
 
 <span
-	class="inline-flex items-center text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap {styles[
-		status
-	]}"
+	class="inline-flex items-center w-fit text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap {styles[status]}"
 	data-status={status}>
 	{label ?? DISPLAY[status]}
 </span>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import PageHeader from "@/lib/components/PageHeader.svelte";
+	import SlidingDisplay from "@/lib/components/SlidingDisplay.svelte";
 	import StatusBadge from "@/lib/components/StatusBadge.svelte";
 	import Button from "@/lib/components/Button.svelte";
 	import TagDisplay from "@/lib/components/TagDisplay.svelte";
@@ -12,6 +13,7 @@
 	import type { ContentSchema } from "@lms/shared/spec/content.spec";
 	import type { GeneratedTagSchema } from "@lms/shared/spec/tag.spec";
 	import type { z } from "zod";
+    import { Check, ChevronDown, Fullscreen, Sparkles, X } from "@lucide/svelte";
 
 	type Content = z.infer<typeof ContentSchema>;
 	type GeneratedTag = z.infer<typeof GeneratedTagSchema>;
@@ -28,6 +30,7 @@
 	let reviewing = $state(false);
 	let publishing = $state(false);
 	let showEditForm = $state(false);
+	let fullscreenContent = $state(false);
 
 	// Fetch content when the route param changes
 	$effect(() => {
@@ -60,18 +63,25 @@
 	async function fetchGeneratedTags() {
 		try {
 			const res = await client.tag.contentGenerated.$get({ param: { content_id: contentId } });
-			if (res.status === 200) generatedTags = res.data;
+			if (res.status === 200) {
+				generatedTags = res.data;
+				tagDecisions = Object.fromEntries(res.data.map(t => [t.id, t.status !== "Rejected"]));
+				reselecting = false;
+			}
 		} catch {
 			// Non-critical — the preview just shows no tags.
 		}
 	}
 
-	// Counts of generated tags per review status, shown in the review summary
-	const tagCounts = $derived({
-		pending: generatedTags.filter(t => t.status === "Pending").length,
-		selected: generatedTags.filter(t => t.status === "Selected").length,
-		rejected: generatedTags.filter(t => t.status === "Rejected").length,
-	});
+	// Local review decision per generated tag (true = accepted). Pending tags count as accepted by default; toggles are applied to the API in one batch on finalize.
+	let tagDecisions = $state<Record<string, boolean>>({});
+	let reviewOpen = $state(true);
+	// Set when the user clicks Re-select on already-finalized tags, showing the finalize action again
+	let reselecting = $state(false);
+
+	// Counts of accepted/rejected tags from the local decisions, shown in the review summary
+	const acceptedCount = $derived(generatedTags.filter(t => tagDecisions[t.id] ?? true).length);
+	const rejectedCount = $derived(generatedTags.length - acceptedCount);
 
 	// Whether the content is publish-eligible: a Draft with at least one Selected tag and not still waiting on AI tagging approval
 	const readyToPublish = $derived(
@@ -103,31 +113,26 @@
 		return m ? `${h}h ${m}m` : `${h}h`;
 	}
 
-	// Approve or reject a single generated tag via the API; merges the returned updated tag back into the list
-	async function handleReview(tagId: string, action: "approve" | "reject") {
-		reviewing = true;
-		try {
-			const res = await client.tag.contentGenerated.review.$put({
-				json: { decisions: [{ tagId, action }] },
-			});
-			if (res.status === 200) {
-				const updated = res.data;
-				generatedTags = generatedTags.map(t => updated.find(u => u.id === t.id) ?? t);
-				toast.success({ description: action === "approve" ? "Tag approved." : "Tag rejected." });
-			} else {
-				toast.error({ description: "Failed to review tag." });
-			}
-		} catch {
-			toast.error({ description: "Unable to reach the server." });
-		} finally {
-			reviewing = false;
-		}
+	// Toggle a generated tag between accepted/rejected locally; nothing hits the API until finalize
+	function toggleTag(tagId: string) {
+		tagDecisions[tagId] = !(tagDecisions[tagId] ?? true);
 	}
 
-	// Finalize the reviewed tags (commit Selected ones to the content) and reload the content
-	async function handleAcceptTags() {
+	// Send any changed decisions as one batch review, then finalize (commit Selected tags to the content) and reload
+	async function handleFinalize() {
 		reviewing = true;
 		try {
+			const decisions = generatedTags
+				.filter(t => (tagDecisions[t.id] ?? true) !== (t.status === "Selected"))
+				.map(t => ({ tagId: t.id, action: (tagDecisions[t.id] ?? true) ? ("approve" as const) : ("reject" as const) }));
+			if (decisions.length > 0) {
+				const res = await client.tag.contentGenerated.review.$put({ json: { decisions } });
+				if (res.status !== 200) {
+					toast.error({ description: "Failed to review tags." });
+					return;
+				}
+				generatedTags = res.data;
+			}
 			const res = await client.tag.contentGenerated.accept.$patch({ param: { content_id: contentId } });
 			if (res.status === 200) {
 				toast.success({ description: "Tags finalized." });
@@ -181,7 +186,7 @@
 	<title>{content ? content.title : "Content"} — {process.name}</title>
 </svelte:head>
 
-<div class="px-8 py-10 flex flex-col flex-nowrap h-full w-full">
+<div class="px-8 py-10 flex flex-col flex-nowrap h-full w-full gap-4">
 	<!-- <a href={backHref} class="text-sm text-primary hover:underline no-underline mb-6 inline-block">
 		← Back to Content Library
 	</a> -->
@@ -201,19 +206,19 @@
 	{:else if content}
 		<!-- <PageHeader title={content.title} subtitle={content.description ?? "No description provided."} divider={false} /> -->
 
-		<div class="bg-surface-container rounded-md p-4 mb-8 grid grid-cols-[1fr_0fr_1fr] divide-x gap-2 divide-on-surface-variant">
-			<div>
+		<div class="flex flex-wrap gap-2">
+			<div class="grow bg-surface-container rounded-md p-4">
 				<h1 class="font-display text-4xl font-extrabold tracking-[-0.03em] leading-[1.05] text-primary mb-4">{content.title}</h1>
 				<h2 class="font-display text-base text-fg mb-3">{content.description ?? "No description provided."}</h2>
 			</div>
 
 			<!-- : status/difficulty/tags -->
-			<div class="items-center px-4 grid grid-cols-[0fr_0fr] whitespace-nowrap gap-x-8 gap-y-3">
+			<div class="grow bg-surface-container rounded-md p-4 items-center px-4 grid grid-cols-[0fr_1fr] whitespace-nowrap gap-x-8 gap-y-3">
 				<span>Status: </span>
 				<StatusBadge status={statusValue(content.status)} label={content.status} />
 
 				<span>Difficulty: </span>
-				<span class="text-sm font-semibold px-2 py-0.5 rounded-full {DIFFICULTY_STYLES[content.difficultyLevel] ?? ""}">
+				<span class="text-sm w-fit font-semibold px-2 py-0.5 rounded-full {DIFFICULTY_STYLES[content.difficultyLevel] ?? ""}">
 					{content.difficultyLevel}
 				</span>
 
@@ -223,17 +228,11 @@
 
 				<span>Est. duration: </span>
 				<span class="text-sm text-on-surface-variant">{formatDuration(content.duration)}</span>
-				{#if content.tags.length > 0}
-					<div class="flex flex-wrap items-center gap-2 mb-8">
-						<span class="text-sm font-bold uppercase tracking-wider text-on-surface-variant mr-1">Tags:</span>
-						<TagDisplay tags={content.tags} size="md" />
-					</div>
-				{/if}
 			</div>
 
 			<!-- : Publish readiness + action -->
 			{#if content.status === "Draft"}
-				<div class="bg-surface-container px-4 rounded-md sticky bottom-2 flex items-center justify-between">
+				<div class="grow bg-surface-container rounded-md p-4 sticky bottom-2 flex items-center justify-between">
 					<div>
 						<h2 class="font-display text-xl font-semibold text-fg mb-1">Publish</h2>
 						<p class="text-sm text-on-surface-variant">
@@ -262,87 +261,113 @@
 			{/if}
 		</div>
 
-
-		<!-- : Content viewer fills available vertical space; tall viewport keeps the material readable without opening a new tab -->
-		<div class="grow rounded-md overflow-hidden border border-outline">
-			<ContentViewer {content} />
-		</div>
-
-		{#if showTopicReview}
-			<!-- AI-suggested topics review -->
-			<div class="bg-surface-container rounded-md p-6 mb-8">
-				<div class="flex items-center justify-between mb-4">
-					<h2 class="font-display text-base font-semibold text-fg">AI-Suggested Topics</h2>
-					<div class="flex items-center gap-3 text-xs text-on-surface-variant">
-						<span class="flex items-center gap-1">
-							<span class="w-2 h-2 rounded-full bg-tertiary"></span>
-							{tagCounts.selected} accepted
-						</span>
-						<span class="flex items-center gap-1">
-							<span class="w-2 h-2 rounded-full bg-error"></span>
-							{tagCounts.rejected} rejected
-						</span>
-						<span class="flex items-center gap-1">
-							<span class="w-2 h-2 rounded-full bg-surface-container-highest"></span>
-							{tagCounts.pending} pending
-						</span>
-					</div>
-				</div>
-
-				{#if generatedTags.length === 0}
-					<p class="text-sm text-on-surface-variant">
-						No AI-suggested topics available for this content.
-					</p>
-				{:else}
-					<div class="flex flex-wrap gap-2 mb-4">
-						{#each generatedTags as tag (tag.id)}
-							<div
-								class="inline-flex items-center gap-2 text-xs font-medium px-2.5 py-1 rounded-full border border-outline-variant
-								{tag.status === 'Selected'
-									? 'bg-tertiary-container text-on-tertiary-container'
-									: tag.status === 'Rejected'
-										? 'bg-error-container text-on-error-container opacity-70'
-										: 'bg-surface-container-high text-on-surface-variant'}"
-							>
-								{tag.name}
-								{#if tag.status === "Pending"}
-									<button
-										type="button"
-										class="text-on-surface-variant hover:text-tertiary cursor-pointer"
-										onclick={() => handleReview(tag.id, "approve")}
-										disabled={reviewing}
-										aria-label="Approve {tag.name}"
-									>
-										<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-											<polyline points="20 6 9 17 4 12" />
-										</svg>
-									</button>
-									<button
-										type="button"
-										class="text-on-surface-variant hover:text-error cursor-pointer"
-										onclick={() => handleReview(tag.id, "reject")}
-										disabled={reviewing}
-										aria-label="Reject {tag.name}"
-									>
-										<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-											<path d="M18 6 6 18M6 6l12 12" />
-										</svg>
-									</button>
-								{/if}
-							</div>
-						{/each}
-					</div>
-
-					{#if tagCounts.selected > 0 && content.taggingStatus !== "Approved"}
-						<Button variant="secondary" onclick={handleAcceptTags} disabled={reviewing}>
-							{reviewing ? "Finalizing…" : "Finalize selected tags"}
-						</Button>
-					{/if}
-				{/if}
+		{#if content.tags.length > 0}
+			<div class="bg-surface-container rounded-md p-4 flex items-center gap-2">
+				<span>Tags:</span>
+				<TagDisplay tags={content.tags} size="md" />
 			</div>
 		{/if}
 
-		
+
+		{#if showTopicReview}
+			<!-- : AI-suggested tags review: tags start accepted; clicking a tag toggles its state locally, finalize commits the batch -->
+			<div class="bg-surface-container rounded-md p-6">
+				<button
+					type="button"
+					class="flex w-full items-center justify-between cursor-pointer"
+					onclick={() => (reviewOpen = !reviewOpen)}
+					aria-expanded={reviewOpen}
+				>
+					<h2 class="font-display text-base font-semibold text-fg inline-flex items-baseline gap-4">Suggested Tags <Sparkles size=18/></h2>
+					<div class="flex items-center gap-3 text-xs text-on-surface-variant">
+						<span class="flex items-center gap-1">
+							<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+							{acceptedCount} accepted
+						</span>
+						<span class="flex items-center gap-1">
+							<span class="w-2 h-2 rounded-full bg-error"></span>
+							{rejectedCount} rejected
+						</span>
+						<ChevronDown size={16} class="transition-transform {reviewOpen ? '' : '-rotate-90'}" />
+					</div>
+				</button>
+
+				<SlidingDisplay expanded={reviewOpen} orientation="vertical">
+					{#if generatedTags.length === 0}
+						<p class="text-sm text-on-surface-variant mt-4">
+							No Suggested Tags available for this content.
+						</p>
+					{:else}
+						<div class="flex flex-wrap justify-center gap-2 my-4">
+							{#each generatedTags as tag (tag.id)}
+								{@const accepted = tagDecisions[tag.id] ?? true}
+								<button
+									type="button"
+									class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border cursor-pointer transition-colors
+									{accepted
+										? 'bg-tertiary-container text-on-tertiary-container border-transparent'
+										: 'bg-error-container text-on-error-container border-transparent opacity-70'}"
+									onclick={() => toggleTag(tag.id)}
+									disabled={reviewing}
+									aria-pressed={accepted}
+									aria-label="{accepted ? 'Reject' : 'Accept'} {tag.name}"
+								>
+									{tag.name}
+									{#if accepted}
+										<Check size={12} />
+									{:else}
+										<X size={12} />
+									{/if}
+								</button>
+							{/each}
+						</div>
+
+						<div class="flex items-center gap-3">
+							{#if content.taggingStatus === "Approved" && !reselecting}
+								<Button variant="secondary" onclick={() => (reselecting = true)}>Re-select</Button>
+							{:else}
+								<Button variant="secondary" onclick={handleFinalize} disabled={reviewing || acceptedCount < 5}>
+									{reviewing ? "Finalizing…" : "Finalize tags"}
+								</Button>
+								{#if acceptedCount < 5}
+									<span class="text-xs text-on-surface-variant">Accept at least 5 tags to finalize.</span>
+								{/if}
+							{/if}
+						</div>
+					{/if}
+				</SlidingDisplay>
+			</div>
+		{/if}
+
+		<!-- : Content viewer fills available vertical space; tall viewport keeps the material readable without opening a new tab -->
+		<div class="flex flex-col bg-surface-container overflow-hidden transition-all [interpolate-size:allow-keywords] [view-transition-name:fullscreen-viewer] {
+			fullscreenContent ?
+			"fixed inset-0 w-screen h-screen p-0 gap-2"
+			:
+			"grow min-h-2/3 rounded-md gap-4 p-4"
+			}"
+		>
+			<div class="text-lg flex items-center justify-between {fullscreenContent && "px-4 pt-2"}">
+				<h2>Content Viewer</h2>
+				<span class="text-primary font-semibold">{content.title}</span>
+				<Button variant="primary" type="button" disabled={false} onclick={() => {
+					if (!document.startViewTransition) {
+						fullscreenContent = !fullscreenContent;
+						return;
+					}
+					document.startViewTransition(() => {
+						fullscreenContent = !fullscreenContent;
+					});
+				}}>
+					<Fullscreen/>
+					{fullscreenContent ? "Close fullscreen view" : "Open in fullscreen"}
+				</Button>
+			</div>
+			<div class="border border-outline grow">
+				<ContentViewer {content} />
+			</div>
+		</div>
+
 	{:else}
 		<div class="bg-surface-container rounded-md p-10 text-center">
 			<p class="text-sm text-on-surface-variant">Content not found.</p>

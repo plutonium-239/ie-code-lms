@@ -1,55 +1,72 @@
 @import "tailwindcss";
 
 @theme {
+    /* Base palette — single source of truth */
+    --base-text: light-dark(hsl(251, 88%, 10%), hsl(250, 88%, 90%));
+    --base-background: light-dark(hsl(251, 87%, 94%), hsl(251, 88%, 7%));
+    --base-primary: light-dark(hsl(250, 86%, 26%), hsl(250, 87%, 74%));
+    --base-secondary: light-dark(hsl(201, 92%, 63%), hsl(201, 90%, 38%));
+    --base-accent: light-dark(hsl(183, 60%, 50%), hsl(183, 100%, 50%));
+
     /* Brand / Accent */
-    --color-primary: #86d4d3;
-    --color-on-primary: #003737;
-    --color-primary-container: #006666;
-    --color-on-primary-container: #93e1e0;
-    --color-primary-fixed: #a2f0ef;
-    --color-primary-fixed-dim: #86d4d3;
-    --color-secondary: #d4bbff;
-    --color-on-secondary: #40008c;
-    --color-secondary-container: #7a01fd;
-    --color-on-secondary-container: #e3d1ff;
-    --color-tertiary: #7bd0ff;
-    --color-on-tertiary: #00354a;
-    --color-tertiary-container: #006286;
-    --color-on-tertiary-container: #a0dbff;
+    --color-primary: var(--base-primary);
+    --color-on-primary: hsl(from var(--base-primary) h calc(s * 0.4) calc(l * 0.12));
+    --color-primary-container: hsl(from var(--base-primary) h calc(s * 0.55) calc(l * 0.4));
+    --color-on-primary-container: hsl(from var(--base-primary) h calc(s * 0.9) calc(l * 1.2));
+    --color-primary-fixed: hsl(from var(--base-primary) h calc(s * 1) calc(l * 1.05));
+    --color-primary-fixed-dim: var(--base-primary);
+    --color-secondary: var(--base-secondary);
+    --color-on-secondary: hsl(from var(--base-secondary) h calc(s * 0.5) calc(l * 2.5));
+    --color-secondary-container: hsl(from var(--base-secondary) h s calc(l * 0.7));
+    --color-on-secondary-container: hsl(from var(--base-secondary) h calc(s * 0.8) calc(l * 2.3));
+    --color-tertiary: var(--base-accent);
+    --color-on-tertiary: hsl(from var(--base-accent) h calc(s * 0.8) calc(l * 0.15));
+    --color-tertiary-container: hsl(from var(--base-accent) h calc(s * 0.8) calc(l * 0.35));
+    --color-on-tertiary-container: hsl(from var(--base-accent) h calc(s * 0.6) calc(l * 1.8));
 
     /* Surface / Elevation */
-    --color-bg: #0b1326;
-    --color-surface: #0b1326;
-    --color-surface-dim: #0b1326;
-    --color-surface-bright: #31394d;
-    --color-surface-container-lowest: #060e20;
-    --color-surface-container-low: #131b2e;
-    --color-surface-container: #171f33;
-    --color-surface-container-high: #222a3d;
-    --color-surface-container-highest: #2d3449;
-    --color-surface-variant: #2d3449;
+    --color-bg: var(--base-background);
+    --color-surface: var(--base-background);
+    --color-surface-dim: hsl(from var(--base-background) h calc(s * 0.9) calc(l * 0.8));
+    --color-surface-bright: hsl(from var(--base-background) h calc(s * 0.7) calc(l * 4));
+    --color-surface-container-lowest: hsl(from var(--base-background) h s calc(l * 0.6));
+    --color-surface-container-low: hsl(from var(--base-background) h calc(s * 0.8) calc(l * 1.5));
+    --color-surface-container: hsl(from var(--base-background) h calc(s * 0.7) calc(l * 2));
+    --color-surface-container-high: hsl(from var(--base-background) h calc(s * 0.6) calc(l * 2.8));
+    --color-surface-container-highest: hsl(from var(--base-background) h calc(s * 0.5) calc(l * 3.6));
+    --color-surface-variant: hsl(from var(--base-background) h calc(s * 0.5) calc(l * 3.6));
 
     /* Text */
-    --color-fg: #dae2fd;
-    --color-fg-on-surface: #dae2fd;
-    --color-on-surface: #f7f8fc;
-    --color-on-surface-variant: #bec9c8;
-    --color-muted: #bec9c8;
+    --color-fg: var(--base-text);
+    --color-fg-on-surface: var(--base-text);
+    --color-on-surface: hsl(from var(--base-text) h calc(s * 0.5) calc(l * 1.1));
+    --color-on-surface-variant: hsl(from var(--base-text) h calc(s * 0.25) calc(l * 0.75));
+    --color-muted: hsl(from var(--base-text) h calc(s * 0.2) calc(l * 0.7));
 
     /* Outlines */
-    --color-outline: #9aa3a2;
-    --color-outline-variant: #47505d;
-    --color-border: #47505d;
+    --color-outline: hsl(from var(--base-text) h calc(s * 0.15) calc(l * 0.55));
+    --color-outline-variant: hsl(from var(--base-text) h calc(s * 0.3) calc(l * 0.3));
+    --color-border: hsl(from var(--base-text) h calc(s * 0.3) calc(l * 0.3));
 
     /* Semantic */
-    --color-error: #ffb4ab;
-    --color-on-error: #690005;
-    --color-error-container: #93000a;
-    --color-on-error-container: #ffdad6;
+    --color-error: hsl(335, 85%, 65%);
+    --color-on-error: hsl(335, 85%, 12%);
+    --color-error-container: hsl(335, 80%, 32%);
+    --color-on-error-container: hsl(335, 75%, 90%);
+    --color-success: hsl(160, 85%, 55%);
+    --color-on-success: hsl(160, 85%, 12%);
+    --color-success-container: hsl(160, 80%, 30%);
+    --color-on-success-container: hsl(160, 70%, 88%);
+    --color-warning: hsl(40, 95%, 60%);
+    --color-on-warning: hsl(40, 95%, 12%);
+    --color-warning-container: hsl(40, 90%, 32%);
+    --color-on-warning-container: hsl(40, 85%, 90%);
 
     /* Typography */
-    --font-display: "Outfit", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-    --font-body: "Hubot Sans", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-display:
+        "Space Grotesk", "Outfit", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --font-body:
+        "Mozilla Text", "Hubot Sans", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
     /* Shape */
@@ -79,6 +96,15 @@
     ::before,
     ::after {
         @apply transition-all duration-300;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        @apply font-display font-semibold;
     }
 
     /* Disable transitions on the root elements so first-paint layout

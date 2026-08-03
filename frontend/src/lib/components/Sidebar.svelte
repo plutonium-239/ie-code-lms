@@ -111,7 +111,7 @@
 </script>
 
 <aside
-	class="w-[max(250px,20vh)] shrink-0 bg-surface-dim h-screen flex flex-col border-r border-outline-variant"
+	class="w-[max(250px,20vh)] shrink-0 bg-surface h-screen flex flex-col border-r border-outline-variant"
 >
 	<!-- Product name -->
 	<div class="px-5 py-5 border-b border-outline-variant">
@@ -167,7 +167,7 @@
 				{@const Icon = link.svg}
 				<a
 					href={link.href}
-					{@attach isActiveLink()}
+					{@attach isActiveLink({startsWith: true})}
 					class="flex items-center gap-3 px-5 py-2.5 text-base font-normal leading-[1.43] text-fg no-underline transition-colors border-l-3 border-l-transparent hover:bg-fg/8 hover:text-on-surface [&.is-active]:bg-primary/14 [&.is-active]:border-l-primary [&.is-active]:text-primary [&.is-active]:font-semibold"
 				>
 					<Icon size=20 class="shrink-0" />

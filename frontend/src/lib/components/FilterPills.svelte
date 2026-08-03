@@ -21,7 +21,7 @@
 	let activeOption = $derived(options.filter(o => o.value === active)[0])
 </script>
 
-<div class="flex rounded-lg overflow-clip text-sm">
+<div class="flex rounded-xs overflow-clip text-sm">
 	<button 
 		class="inline-flex divide-x cursor-pointer text-on-surface divide-bg bg-surface-variant group" aria-label={ariaLabel}
 		onclick={() => {expanded = !expanded}} 

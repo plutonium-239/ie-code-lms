@@ -3,6 +3,11 @@
 	import type { QuestionSchema } from "@lms/shared/spec/question.spec";
 	import type { z } from "zod";
 	import { publishStatusValues } from "@lms/shared/enums";
+    import { Check, CheckCheck, ChevronRight, ChevronsRight, Copy, PenLine, Plane, Rocket, Send, Star, StarHalf, Stars, Trash, type LucideIcon } from "@lucide/svelte";
+    import Tooltip from "../components/Tooltip.svelte";
+    import Button from "../components/Button.svelte";
+    import SlidingDisplay from "../components/SlidingDisplay.svelte";
+    import { untrack } from "svelte";
 
 	type Question = z.infer<typeof QuestionSchema>;
 	type Status = (typeof publishStatusValues)[number];
@@ -18,15 +23,29 @@
 	let { questions, actioningId, onEditQuestion, onDuplicate, onChangeStatus }: Props = $props();
 
 	// Expand state is internal — only one row previews at a time, and it resets when this component unmounts
-	let expandedId = $state<string | null>(null);
+	// let expandedId = $state<string | null>(null);
+	// initially map all question ids to false
+	let expandedIdMap = $state<Record<string, boolean>>(Object.fromEntries(untrack(() => questions).map(q => [q.id, false])));
 
-	const DIFFICULTY_STYLES: Record<string, string> = {
-		Beginner: "bg-primary-container text-on-primary-container",
-		Intermediate: "bg-tertiary-container text-on-tertiary-container",
+	const STATUS_ROW_STYLES: Record<Question['status'], string> = {
+		Draft: "bg-warning-container/20 hover:bg-warning-container-high/50 text-on-warning-container",
+		Published: "bg-success-container/20 hover:bg-success-container-high/50 text-on-success-container",
+		Archived: "bg-error-container/20 hover:bg-error-container-high/50 text-on-error-container",
+		Deleted: ""
+	};
+	const DIFFICULTY_STYLES: Record<Question['difficulty'], string> = {
+		Beginner: "bg-success-container text-on-success-container",
+		Intermediate: "bg-warning-container text-on-warning-container",
 		Advanced: "bg-error-container text-on-error-container",
 	};
+	const DIFFICULTY_ICONS: Record<Question['difficulty'], LucideIcon> = {
+		Beginner: Send,
+		Intermediate: Plane,
+		Advanced: Rocket,
+	};
 
-	function statusValue(s: string): "completed" | "in-progress" | "overdue" | "pending" {
+	// This function exists to reuse the StatusBadge component (to decide the color/variant of the badge, the label is set explicitly)
+	function statusValue(s: Question["status"]): "completed" | "in-progress" | "overdue" | "pending" {
 		if (s === "Published") return "completed";
 		if (s === "Draft") return "in-progress";
 		if (s === "Archived") return "overdue";
@@ -36,53 +55,39 @@
 	function isAI(q: Question): boolean {
 		return q.generatedSessionId !== null;
 	}
-
-	function correctOptions(q: Question): string {
-		return q.options.filter(o => o.isCorrect).map(o => o.text).join(", ");
-	}
-
-	function toggleExpand(id: string) {
-		expandedId = expandedId === id ? null : id;
-	}
 </script>
 
-<div class="bg-surface-container border border-outline-variant rounded-md overflow-x-auto">
+<div class="bg-surface-container border-y border-outline-variant overflow-x-auto">
 	<table class="w-full text-sm">
 		<thead>
 			<tr class="text-left text-xs uppercase tracking-wider text-on-surface-variant border-b border-outline-variant">
-				<th class="py-3 px-4 font-semibold w-10"></th>
-				<th class="py-3 px-4 font-semibold">Question</th>
-				<th class="py-3 px-4 font-semibold">Type</th>
-				<th class="py-3 px-4 font-semibold">Difficulty</th>
-				<th class="py-3 px-4 font-semibold">Marks</th>
-				<th class="py-3 px-4 font-semibold">State</th>
-				<th class="py-3 px-4 font-semibold text-right">Actions</th>
+				<th class="py-3 px-3 font-semibold w-5"></th>
+				<th class="py-3 px-3 font-semibold">Question</th>
+				<th class="py-3 px-3 font-semibold">Type</th>
+				<th class="py-3 px-3 font-semibold">Difficulty</th>
+				<th class="py-3 px-3 font-semibold">Marks</th>
+				<th class="py-3 px-3 font-semibold">State</th>
+				<th class="py-3 px-3 font-semibold text-right">Actions</th>
 			</tr>
 		</thead>
 		<tbody>
 			{#each questions as q (q.id)}
-				<tr class="border-b border-outline-variant last:border-b-0 hover:bg-surface-container-high/50 transition-colors">
-					<td class="py-3 px-4 align-top">
+				{@const Icon = DIFFICULTY_ICONS[q.difficulty]}
+				<tr class="border-b border-outline-variant nth-last-[2]:border-b-0 transition-colors cursor-pointer group z-0 hover:bg-surface-container-high duration-75"
+					onclick={() => {console.log(q.id); expandedIdMap[q.id] = !expandedIdMap[q.id]}}
+
+				>
+					<td class="align-center">
 						<button
 							type="button"
-							class="text-on-surface-variant hover:text-primary cursor-pointer"
-							onclick={() => toggleExpand(q.id)}
-							aria-label={expandedId === q.id ? "Collapse" : "Preview"}
+							class="py-3 pl-3 {expandedIdMap[q.id] ? "text-tertiary" : "text-on-surface-variant"} group-hover:text-tertiary "
+							onclick={() => {console.log(q.id); expandedIdMap[q.id] = !expandedIdMap[q.id]}}
+							aria-label={expandedIdMap[q.id] ? "Collapse" : "Preview"}
 						>
-							<svg
-								width="16"
-								height="16"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								class="transition-transform {expandedId === q.id ? 'rotate-90' : ''}"
-							>
-								<polyline points="9 18 15 12 9 6" />
-							</svg>
+							<ChevronRight size=18 class="transition-transform {expandedIdMap[q.id] ? 'rotate-90' : ''}" />
 						</button>
 					</td>
-					<td class="py-3 px-4 align-top max-w-md">
+					<td class="py-3 px-4 align-center max-w-xl">
 						<div class="flex items-start gap-2">
 							{#if isAI(q)}
 								<span
@@ -94,128 +99,161 @@
 							<span class="text-on-surface line-clamp-2">{q.text}</span>
 						</div>
 					</td>
-					<td class="py-3 px-4 align-top text-on-surface-variant">{q.type}</td>
-					<td class="py-3 px-4 align-top">
-						<span class="text-xs font-semibold px-2 py-0.5 rounded-full {DIFFICULTY_STYLES[q.difficulty] ?? ""}">
+					<td class="py-3 px-4 align-center font-mono text-on-surface-variant w-10">{q.type.slice(0,3).toUpperCase()}</td>
+					<td class="py-3 px-4 w-10">
+						<!-- <span class="text-xs font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 {DIFFICULTY_STYLES[q.difficulty]}">
+							<Icon size=14 fill="currentColor" fill-opacity={0} />
 							{q.difficulty}
-						</span>
+						</span> -->
+						<div class="flex flex-nowrap gap-0.5 justify-center align-middle h-full">
+							<div class="rounded-xs {DIFFICULTY_STYLES[q.difficulty]} w-3 h-1">
+								
+							</div>
+							<div class="rounded-xs {DIFFICULTY_STYLES[q.difficulty]} w-3 h-1 {q.difficulty === 'Beginner' ? "bg-surface-variant!" : ""}">
+								
+							</div>
+							<div class="rounded-xs {DIFFICULTY_STYLES[q.difficulty]} w-3 h-1 {q.difficulty !== 'Advanced' ? "bg-surface-variant!" : ""}">
+								
+							</div>
+						</div>
 					</td>
-					<td class="py-3 px-4 align-top text-on-surface-variant">{q.maxMarks ?? "—"}</td>
-					<td class="py-3 px-4 align-top">
+					<td class="py-3 px-4 align-center text-on-surface-variant w-10">{q.maxMarks ?? "—"}</td>
+					<td class="py-3 px-4 align-center w-20">
 						<StatusBadge status={statusValue(q.status)} label={q.status} />
 					</td>
-					<td class="py-3 px-4 align-top">
+					<td class="py-3 px-4 align-center max-w-60 z-10">
 						<div class="flex items-center justify-end gap-1">
-							<button
-								type="button"
-								class="text-on-surface-variant hover:text-primary cursor-pointer p-1.5 rounded"
-								onclick={() => onEditQuestion(q)}
-								aria-label="Edit question"
-								disabled={actioningId === q.id}
-							>
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-									<path d="M12 20h9" />
-									<path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
-								</svg>
-							</button>
-							<button
-								type="button"
-								class="text-on-surface-variant hover:text-tertiary cursor-pointer p-1.5 rounded"
-								onclick={() => onDuplicate(q)}
-								aria-label="Duplicate question"
-								disabled={actioningId === q.id}
-							>
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-									<rect x="9" y="9" width="13" height="13" rx="2" />
-									<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-								</svg>
-							</button>
-							{#if q.status !== "Published"}
-								<button
-									type="button"
-									class="text-on-surface-variant hover:text-primary cursor-pointer p-1.5 rounded disabled:opacity-40"
-									onclick={() => onChangeStatus(q, "Published")}
-									aria-label="Publish question"
+							<Tooltip tooltipText="Edit" position="top">
+								<Button
+									variant="ghost"
+									class="hover:text-primary p-1.5!"
+									onclick={() => onEditQuestion(q)}
+									disabled={actioningId === q.id}
+									aria-label="Edit question"
+								>
+									<PenLine size=16 />
+								</Button>
+							</Tooltip>
+							<Tooltip tooltipText="Duplicate" position="top">
+								<Button
+									variant="ghost"
+									class="hover:text-tertiary p-1.5!"
+									onclick={() => onDuplicate(q)}
+									aria-label="Duplicate question"
 									disabled={actioningId === q.id}
 								>
-									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-										<polyline points="5 12 10 17 19 7" />
-									</svg>
-								</button>
+									<Copy size=16 />
+								</Button>
+							</Tooltip>
+							{#if q.status !== "Published"}
+								<Tooltip tooltipText="Publish" position="top">
+									<Button
+										variant="ghost"
+										class="hover:text-success p-1.5! disabled:opacity-40"
+										onclick={() => onChangeStatus(q, "Published")}
+										aria-label="Publish question"
+										disabled={actioningId === q.id}
+									>
+										<CheckCheck size=16 />
+									</Button>
+								</Tooltip>
 							{/if}
 							{#if q.status !== "Archived"}
-								<button
-									type="button"
-									class="text-on-surface-variant hover:text-error cursor-pointer p-1.5 rounded disabled:opacity-40"
-									onclick={() => onChangeStatus(q, "Archived")}
-									aria-label="Archive question"
-									disabled={actioningId === q.id}
-								>
-									<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-										<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-									</svg>
-								</button>
+								<Tooltip tooltipText="Archive" position="top">
+									<Button
+										variant="ghost"
+										class="hover:text-error p-1.5! disabled:opacity-40"
+										onclick={() => onChangeStatus(q, "Archived")}
+										aria-label="Archive question"
+										disabled={actioningId === q.id}
+									>
+										<Trash size=16 />
+									</Button>
+								</Tooltip>
 							{/if}
 						</div>
 					</td>
 				</tr>
-				{#if expandedId === q.id}
-					<tr class="bg-surface-container-low/60">
-						<td></td>
-						<td colspan="6" class="py-4 px-4">
-							<div class="space-y-3">
-								<div>
-									<p class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant mb-1">Question</p>
-									<p class="text-sm text-on-surface whitespace-pre-wrap">{q.text}</p>
-								</div>
-								{#if q.type === "Objective" && q.options.length > 0}
-									<div>
-										<p class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant mb-1.5">Options</p>
-										<ul class="space-y-1">
-											{#each q.options as opt}
-												<li class="flex items-center gap-2 text-sm">
-													<span class="w-4 h-4 rounded-full border flex items-center justify-center {opt.isCorrect ? 'bg-primary border-primary' : 'border-outline-variant'}">
-														{#if opt.isCorrect}
-															<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3">
-																<polyline points="20 6 9 17 4 12" />
-															</svg>
-														{/if}
-													</span>
-													<span class={opt.isCorrect ? "text-fg font-medium" : "text-on-surface-variant"}>{opt.text}</span>
-												</li>
-											{/each}
-										</ul>
-									</div>
-									{#if correctOptions(q)}
-										<p class="text-xs text-on-surface-variant">
-											<span class="font-semibold">Correct answer:</span> {correctOptions(q)}
-										</p>
-									{/if}
-								{:else if q.type === "Subjective"}
-									<p class="text-xs text-on-surface-variant">
-										<span class="font-semibold">Type:</span> Subjective — graded against the guideline.
-									</p>
-								{/if}
-								{#if q.correctAnswerNote}
-									<p class="text-xs text-on-surface-variant">
-										<span class="font-semibold">Note:</span> {q.correctAnswerNote}
-									</p>
-								{/if}
-								{#if q.subjectiveGuideline}
-									<p class="text-xs text-on-surface-variant">
-										<span class="font-semibold">Guideline:</span> {q.subjectiveGuideline}
-									</p>
-								{/if}
-								<div class="flex flex-wrap items-center gap-3 text-xs text-on-surface-variant pt-1">
-									<span>{isAI(q) ? "AI-generated" : "Manually created"}</span>
-									<span>·</span>
-									<span>Updated {new Date(q.updatedAt).toLocaleDateString()}</span>
-								</div>
-							</div>
-						</td>
-					</tr>
-				{/if}
+				<tr class="bg-surface-variant">
+					<td></td>
+					<td colspan=6>
+						<SlidingDisplay orientation="vertical" expanded={expandedIdMap[q.id]} >
+							{@render questionDetail(q)}
+						</SlidingDisplay>
+					</td>
+				</tr>
 			{/each}
 		</tbody>
 	</table>
 </div>
+
+<!-- : Question Detail snippet (defined separately to avoid 10 level indentation) -->
+{#snippet questionDetail(q: Question)}
+	{#snippet smallcapsHeader(text: string)}
+		<p class="text-sm font-semibold [font-variant:small-caps] tracking-wider text-fg-on-surface mb-1.5">{text}</p>
+	{/snippet}
+
+	<div class="py-4 px-4 grid grid-cols-2 gap-3">
+		<div class="col-span-2">
+			<!-- <p class="text-sm font-semibold uppercase tracking-wider text-on-surface-variant mb-1">Question</p> -->
+			{@render smallcapsHeader("Question")}
+			<p class="text-base text-on-surface whitespace-pre-wrap">{q.text}</p>
+		</div>
+		{#if q.type === "Objective"}
+			<div>
+				<!-- <p class="text-sm font-semibold uppercase tracking-wider text-on-surface-variant mb-1.5">Options</p> -->
+				{@render smallcapsHeader("Options")}
+				<ul class="space-y-1">
+					{#each q.options as opt}
+						<li class="flex items-center gap-2 text-sm">
+							<span class="shrink-0 w-4 h-4 rounded-full border flex items-center justify-center {opt.isCorrect ? 'bg-primary border-primary' : 'border-outline'}">
+								{#if opt.isCorrect}
+									<Check strokeWidth=3 class="mt-px text-on-primary" />
+								{/if}
+							</span>
+							<span class={opt.isCorrect ? "text-primary font-semibold" : "text-fg"}>{opt.text}</span>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{:else if q.type === "Subjective"}
+			<p class="text-sm text-on-surface-variant">
+				<!-- <span class="font-semibold">Type:</span> -->
+				{@render smallcapsHeader("Type")}
+				Subjective — graded against the guideline.
+			</p>
+		{/if}
+		<div class="col-start-2 col-end-2 grid grid-cols-subgrid gap-4">
+			{#if q.type === "Objective"}
+				<p class="text-sm text-on-surface-variant">
+					<!-- <span class="font-semibold text-fg">Correct answer:</span> -->
+					{@render smallcapsHeader("Correct Answer")}
+					{q.options.filter(o => o.isCorrect).map(o => o.text).join(", ")}
+				</p>
+			{/if}
+			{#if q.correctAnswerNote}
+				<p class="text-sm text-on-surface-variant">
+					<!-- <span class="font-semibold text-fg">Note:</span> -->
+					{@render smallcapsHeader("Note")}
+					{q.correctAnswerNote}
+				</p>
+			{/if}
+			{#if q.subjectiveGuideline}
+				<p class="text-sm text-on-surface-variant">
+					<!-- <span class="font-semibold">Guideline:</span> -->
+					{@render smallcapsHeader("Guideline")}
+					{q.subjectiveGuideline}
+				</p>
+			{/if}
+		</div>
+		<div class="flex flex-wrap items-center gap-3 text-xs text-on-surface-variant pt-1">
+			{#if isAI(q)}
+			<span>AI-generated</span>
+			{:else}
+			<span>Manually created</span>
+			{/if}
+			<span>·</span>
+			<span>Updated {new Date(q.updatedAt).toLocaleDateString()}</span>
+		</div>
+	</div>
+{/snippet}
