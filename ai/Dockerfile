@@ -2,14 +2,21 @@
 # Build context is ./ai.
 ARG PYTHON_VERSION=3.12
 
-# ffmpeg: 76 MB static release build instead of the 140 MB BtbN gpl one. extractor.py
-# only ever runs `-vn -acodec pcm_s16le -f wav`, i.e. demux + audio decode + native PCM
-# encode, so no GPL encoder is needed. Genuinely static (BtbN's is not), already stripped.
+# ffmpeg: the **lgpl** BtbN build (111 MB binary) rather than gpl (140 MB).
+# extractor.py only ever runs `-vn -acodec pcm_s16le -f wav` — demux + audio decode +
+# native PCM encode — and every codec on that path is native LGPL code. The GPL
+# encoders (x264/x265) that account for the 29 MB difference were never reachable.
+#
+# Host matters: johnvansickle.com ships a smaller 76 MB static build, but it serves an
+# HTML page instead of the tarball to GitHub runner IPs, which surfaced only as an
+# opaque `xz: File format not recognized`. GitHub releases are reachable from Actions.
 FROM alpine:3 AS ffmpeg
+ARG FFMPEG_URL=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-lgpl.tar.xz
 RUN apk add --no-cache curl tar xz \
- && curl -fsSL --retry 3 https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz \
-    | tar -xJ -C /tmp \
- && mv /tmp/ffmpeg-*/ffmpeg /ffmpeg
+ && curl -fsSL --retry 3 --retry-all-errors -o /tmp/ff.tar.xz "$FFMPEG_URL" \
+ && { xz -t /tmp/ff.tar.xz || { echo "ERROR: $FFMPEG_URL returned a non-xz payload:"; head -c 300 /tmp/ff.tar.xz; exit 1; }; } \
+ && tar -xJf /tmp/ff.tar.xz -C /tmp \
+ && mv /tmp/ffmpeg-*/bin/ffmpeg /ffmpeg
 
 FROM public.ecr.aws/lambda/python:${PYTHON_VERSION} AS deps
 COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /usr/local/bin/uv
