@@ -143,12 +143,6 @@ jobs:
         uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-          # Runs `uv cache prune --ci` before saving. Defaults to false, so
-          # without this the cache is uploaded with pre-built wheels and other
-          # entries that are cheap to re-fetch but expensive to store — the
-          # `--ci` mode strips exactly those, keeping the saved cache small and
-          # the restore fast.
-          prune-cache: true
 
       # --locked audits exactly what uv.lock pins and fails if the lockfile is
       # stale, so a drifted lockfile is caught here rather than at deploy time.
