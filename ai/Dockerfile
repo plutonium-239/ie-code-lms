@@ -7,9 +7,10 @@ ARG PYTHON_VERSION=3.12
 # native PCM encode — and every codec on that path is native LGPL code. The GPL
 # encoders (x264/x265) that account for the 29 MB difference were never reachable.
 #
-# Host matters: johnvansickle.com ships a smaller 76 MB static build, but it serves an
-# HTML page instead of the tarball to GitHub runner IPs, which surfaced only as an
-# opaque `xz: File format not recognized`. GitHub releases are reachable from Actions.
+# Host matters: johnvansickle.com ships a smaller 76 MB static build but intermittently
+# serves an HTML page instead of the tarball to GitHub runner IPs, which surfaces only
+# as an opaque `xz: File format not recognized`. GitHub releases are reliable from
+# Actions, and the `xz -t` check below turns any future bad payload into a clear error.
 FROM alpine:3 AS ffmpeg
 ARG FFMPEG_URL=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-lgpl.tar.xz
 RUN apk add --no-cache curl tar xz \
@@ -22,15 +23,17 @@ FROM public.ecr.aws/lambda/python:${PYTHON_VERSION} AS deps
 COPY --from=ghcr.io/astral-sh/uv:0.12 /uv /usr/local/bin/uv
 # uv.lock pins the exact resolution; --locked fails rather than silently re-resolving.
 COPY pyproject.toml uv.lock ./
-# Cache mount reuses uv's wheel cache across builds without shipping it in the image.
+# The uv cache mount is a different filesystem from /deps, so uv cannot hardlink and
+# warns on every build before falling back to copying. Say so up front instead.
+ENV UV_LINK_MODE=copy
+# NOTE: no __pycache__ prune here. uv does not byte-compile unless asked
+# (--compile-bytecode), so there is nothing to delete — and the Lambda Python base
+# image is minimal with no findutils, so a `find` call fails with "command not found".
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv export --locked --no-dev --no-emit-project -o /tmp/req.txt \
- && uv pip install --target /deps -r /tmp/req.txt \
- && find /deps -name '__pycache__' -type d -prune -exec rm -rf {} +
+    uv export --locked --no-dev --no-emit-project -q -o /tmp/req.txt \
+ && uv pip install --target /deps -r /tmp/req.txt
 
 FROM public.ecr.aws/lambda/python:${PYTHON_VERSION}
-# No PYTHONDONTWRITEBYTECODE: /var/task is read-only at runtime, so Python cannot
-# write .pyc there anyway — the variable was a no-op.
 ENV PYTHONUNBUFFERED=1
 COPY --from=ffmpeg /ffmpeg /usr/local/bin/ffmpeg
 COPY --from=deps   /deps   ${LAMBDA_TASK_ROOT}
