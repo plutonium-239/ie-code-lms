@@ -1,0 +1,166 @@
+name: 🚀 Initial Workflow Run
+
+# ==============================================================================
+# THE ONLY WORKFLOW YOU LAUNCH BY HAND.
+#
+# Everything else under .github/workflows/deploy-*.yml is declared with
+# `on: workflow_call` and nothing else, which means GitHub gives them no
+# "Run workflow" button and refuses to start them via the API or the CLI. They
+# can only ever be entered through the `uses:` calls below.
+#
+# BRANCH SELECTION: use the "Use workflow from" dropdown that GitHub shows next
+# to the Run workflow button. That ref is what gets checked out, and reusable
+# workflows always execute at the same commit as their caller — so whichever
+# branch you pick here is the branch every selected service is built from. A
+# separate `branch` input would be redundant and could disagree with the ref
+# this file was actually loaded from.
+#
+# ENVIRONMENT: `dev` and `prod` are GitHub Environments. Choosing one here makes
+# the called workflow's job bind to that environment, so it reads that
+# environment's secrets and variables. Attach required reviewers to the `prod`
+# environment if you want a human approval gate before a production deploy.
+# ==============================================================================
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy to'
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - prod
+
+      deploy_frontend:
+        description: 'Deploy FrontEnd  (Svelte SPA → S3 + CloudFront)'
+        type: boolean
+        default: false
+
+      deploy_backend:
+        description: 'Deploy BackEnd   (Hono → ECR → Lambda)'
+        type: boolean
+        default: false
+
+      deploy_ai:
+        description: 'Deploy AI        (FastAPI → ECR → Lambda)'
+        type: boolean
+        default: false
+
+# Never let two deploys to the same environment overlap — the second would race
+# the first on `lambda update-function-code` / the S3 sync. Queued rather than
+# cancelled so an in-flight deploy is always allowed to finish cleanly.
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Validates the request and writes a plan into the run summary, so the run
+  # page itself records what was asked for, by whom, from which ref.
+  # ---------------------------------------------------------------------------
+  plan:
+    name: Validate & plan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require at least one service
+        if: ${{ !inputs.deploy_frontend && !inputs.deploy_backend && !inputs.deploy_ai }}
+        run: |
+          echo "::error::No service selected. Tick at least one of deploy_frontend / deploy_backend / deploy_ai."
+          exit 1
+
+      - name: Write deployment plan
+        run: |
+          {
+            echo "## Deployment plan"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Environment | \`${{ inputs.environment }}\` |"
+            echo "| Ref         | \`${{ github.ref_name }}\` |"
+            echo "| Commit      | \`${{ github.sha }}\` |"
+            echo "| Actor       | @${{ github.actor }} |"
+            echo ""
+            echo "### Services"
+            echo ""
+            echo "- FrontEnd: ${{ inputs.deploy_frontend && '✅ deploying' || '⏭️ skipped' }}"
+            echo "- BackEnd:  ${{ inputs.deploy_backend  && '✅ deploying' || '⏭️ skipped' }}"
+            echo "- AI:       ${{ inputs.deploy_ai       && '✅ deploying' || '⏭️ skipped' }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # The three service pipelines. They `need: plan` so a bad request never starts
+  # a build, but they do not depend on each other — ticking all three runs all
+  # three in parallel.
+  #
+  # `secrets: inherit` is required, not a shortcut: the dev/prod split lives in
+  # GitHub Environments, and environment secrets can only be resolved by the job
+  # that declares `environment:`. That job is inside the called workflow, so the
+  # caller has no way to name those secrets explicitly — it passes its whole
+  # secret context through and the callee's environment binding layers the
+  # environment-scoped values on top.
+  # ---------------------------------------------------------------------------
+  frontend:
+    name: FrontEnd
+    needs: plan
+    if: ${{ inputs.deploy_frontend }}
+    uses: ./.github/workflows/deploy-frontend.yml
+    with:
+      environment: ${{ inputs.environment }}
+    secrets: inherit
+
+  backend:
+    name: BackEnd
+    needs: plan
+    if: ${{ inputs.deploy_backend }}
+    uses: ./.github/workflows/deploy-backend.yml
+    with:
+      environment: ${{ inputs.environment }}
+    secrets: inherit
+
+  ai:
+    name: AI
+    needs: plan
+    if: ${{ inputs.deploy_ai }}
+    uses: ./.github/workflows/deploy-ai.yml
+    with:
+      environment: ${{ inputs.environment }}
+    secrets: inherit
+
+  # ---------------------------------------------------------------------------
+  # Single place to look for "did the whole thing work". Runs even when a
+  # service fails, and fails itself if any selected service did not succeed —
+  # without this, a skipped-vs-failed job is easy to misread at a glance.
+  # ---------------------------------------------------------------------------
+  report:
+    name: Report
+    needs: [plan, frontend, backend, ai]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarise
+        env:
+          FRONTEND: ${{ needs.frontend.result }}
+          BACKEND: ${{ needs.backend.result }}
+          AI: ${{ needs.ai.result }}
+        run: |
+          {
+            echo "## Result — \`${{ inputs.environment }}\` @ \`${{ github.ref_name }}\`"
+            echo ""
+            echo "| Service | Result |"
+            echo "|---|---|"
+            echo "| FrontEnd | $FRONTEND |"
+            echo "| BackEnd  | $BACKEND |"
+            echo "| AI       | $AI |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for r in "$FRONTEND" "$BACKEND" "$AI"; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "::error::A selected service did not succeed."; exit 1 ;;
+            esac
+          done

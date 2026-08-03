@@ -1,4 +1,4 @@
-import registrationEmailTemplate from "@lms/shared/registration-email.template.html";
+import registrationEmailTemplate from "@lms/shared/registration-email.template.html" with { type: "text" };
 import nodemailer from "nodemailer";
 
 import env from "../config/env.ts";
