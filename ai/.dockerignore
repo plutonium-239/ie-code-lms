@@ -1,5 +1,5 @@
 # Build context for the AI image is ./ai (see .github/workflows/deploy-ai.yml).
-# Only app/, lambda_handler.py and pyproject.toml are needed in the image.
+# Only app/, lambda_handler.py, pyproject.toml and uv.lock are needed.
 
 .venv
 **/__pycache__

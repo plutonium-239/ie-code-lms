@@ -73,6 +73,12 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      # context is ./ai here but `.` for the backend, and that asymmetry is
+      # deliberate: the backend is a Bun workspace package that imports
+      # @lms/shared, so its build needs the repo root (root package.json +
+      # bun.lock + shared/) in the context. The AI service shares nothing — its
+      # pyproject.toml, uv.lock and app/ all live under ai/ — so a narrower
+      # context is both correct and a smaller upload to the builder.
       - name: Build image (no push)
         uses: docker/build-push-action@v7
         with:

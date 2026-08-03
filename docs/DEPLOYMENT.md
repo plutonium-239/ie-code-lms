@@ -184,23 +184,16 @@ Two consequences to be aware of, since nothing else is guarding them:
 
 | Ecosystem | Directory | Covers |
 |---|---|---|
-| `npm` | `/` | the whole Bun workspace via root `bun.lock` |
-| `pip` | `/ai` | `ai/pyproject.toml` |
+| `bun` | `/` | the whole Bun workspace via root `bun.lock` |
+| `uv` | `/ai` | `ai/pyproject.toml` + `ai/uv.lock` |
 | `docker` | `/backend`, `/ai` | base image tags |
 | `github-actions` | `/` | the actions in these workflows |
 
-Two things worth knowing:
+`bun` and `uv` are both first-class Dependabot ecosystems, so each reads its own
+lockfile directly — no `npm`/`pip` shims involved.
 
-- **Bun uses `package-ecosystem: npm`.** Dependabot handles Bun inside its
-  `npm_and_yarn` source and reads `bun.lock` plus every workspace manifest from
-  the single `/` entry. There is no `bun` ecosystem value.
-- **Bun support is version updates only.** Dependabot *security* updates (the
-  automatic PRs raised from Dependabot alerts) do not yet support Bun. The
-  `bun audit` gate in `security.yml` is what covers that gap — do not assume
-  alerts will auto-PR.
-
-Also enable **Settings → Advanced Security → Dependabot alerts** so you at least
-get notified of Bun advisories even though the auto-PR does not fire.
+Also enable **Settings → Advanced Security → Dependabot alerts** for notification
+coverage alongside the `bun audit` / `uv audit` gates in `security.yml`.
 
 ---
 
@@ -425,16 +418,23 @@ Apply all of the following to **both** distributions:
 |---|---|---|
 | Secrets | gitleaks over full git history | **yes** |
 | JS dependencies | `bun audit` | **yes at CRITICAL**; HIGH is reported only |
-| Python dependencies | `pip-audit` on `ai/pyproject.toml` | no — advisory |
+| Python dependencies | `uv audit` on `ai/uv.lock` | no — advisory |
 
 The JS gate is deliberately set at CRITICAL so an actively-exploited dependency
 blocks the build without failing on a pre-existing HIGH backlog. Tighten it to
 HIGH once that backlog is triaged.
 
-The Python scan is advisory because PyPI advisories carry no consistent severity
-rating — there is no equivalent of "CRITICAL only" to gate on, so making it
-blocking means any advisory at all stops the build. Drop the `continue-on-error`
-in that job if you want the stricter behaviour.
+The Python scan uses `uv audit` (uv's own OSV-backed scanner) against
+`ai/uv.lock`, so it audits the exact resolution that ships. It is advisory
+because `uv audit` exits 1 on *any* finding and PyPI/OSV advisories carry no
+consistent severity rating — there is no "CRITICAL only" threshold to gate on, so
+blocking would mean one unfixable advisory stops every build. Drop the
+`continue-on-error` in that job to make it strict, or accept individual IDs with
+`--ignore-until-fixed <ID>`, which automatically un-ignores them once a fix ships.
+
+It currently reports 2 findings in `pypdf2 3.0.1` (CVE-2023-36464). PyPDF2 is
+**discontinued** — one advisory has no fix version at all — so the real remedy is
+migrating `pypdf2` → `pypdf` in `ai/pyproject.toml`.
 
 ### Image scanning — inside the deploy workflows, **prod only**
 
@@ -462,24 +462,36 @@ to `0` in the "Enforce CRITICAL/HIGH gate" step; the report still uploads.
 
 Build context is the **repo root**, because `@lms/backend` imports the
 `@lms/shared` workspace — the workflow passes `context: .` with
-`file: backend/Dockerfile`.
+`file: backend/Dockerfile`. (The AI image uses `context: ./ai` because that
+service shares nothing; the asymmetry is deliberate.)
 
-Bun bundles the entire app into one minified ESM file, so the final image is the
-AWS Lambda Node.js base plus a single `.mjs`: no `node_modules`, no source tree,
-no package manager. That is both the smallest and the fastest-cold-starting
-shape for this app.
+**The runtime is Bun, not Node.** Bun has no Lambda runtime interface client, so
+the image uses the **AWS Lambda Web Adapter**: it is copied to
+`/opt/extensions/lambda-adapter`, registers as an external extension, ships its
+own RIC, and translates each Lambda invocation into an ordinary HTTP request
+against `$PORT`. The adapter binary is statically linked (verified: `ELF 64-bit,
+statically linked, stripped`), so it runs unchanged on the musl/Alpine Bun base.
 
-`--external pg-native` is required: `pg` (via `drizzle-orm/node-postgres`) has a
-`require('./native')` branch ending at the optional `pg-native` C++ binding. It
-is never installed and never reached at runtime — it sits behind a lazy getter
-inside a `MODULE_NOT_FOUND` try/catch — but the bundler still resolves it
-statically and fails the build without the flag.
+This works because `backend/src/index.ts` ends in `export default app`, and Bun
+serves any default export exposing `fetch()`. `ENV PORT=8080` lines Bun's
+listening port up with the adapter's default (`AWS_LWA_PORT`, falling back to
+`PORT`). The `export const handler = handle(app)` in that file is **unused** under
+this runtime — it was for the Node/zip deploy and can be removed once nothing
+else depends on it.
 
-One more line worth knowing about: the final stage deletes `npm`, `npx` and
-`corepack` from the base image. Nothing at runtime invokes them — the CMD is the
-Lambda runtime interface client calling `index.handler` — but they ship their own
-transitive dependencies, which Trivy flags and which would otherwise have to be
-triaged in `.trivyignore` for no reason.
+Two consequences worth knowing:
+
+- The final image is `oven/bun:1.3-alpine` (~110 MB) plus one 1.6 MB bundle,
+  which is *smaller* than the AWS Lambda Node.js base image would have been.
+- The build runs the repo's own `bun run build:backend`, so a local build and a
+  CI build cannot drift apart.
+
+`--external pg-native` is **not** needed, and is not used. It is required with
+esbuild, which errors on the unresolvable `require('pg-native')` reached through
+`pg`'s `require('./native')` branch. Bun's bundler instead replaces the
+unresolvable module with a stub that throws only *if invoked* — and it never is,
+because it sits behind the lazily-evaluated `pg.native` getter. Verified by
+building both with and without the flag; both succeed.
 
 ### `ai/Dockerfile`
 
@@ -519,6 +531,12 @@ dependencies, and to maximize backward compatibility during automatic runtime
 updates, we recommend that you always include the SDK modules your code uses."*
 An 80 MB saving is not worth having `boto3.client("s3")` silently change version
 under you during a base image refresh.
+
+Dependencies install from **`ai/uv.lock`**, not from `pyproject.toml` directly:
+the build runs `uv export --locked` (which fails if the lockfile is stale) and
+installs the resulting fully hash-pinned requirements. So the image, `uv audit`
+in `security.yml`, and Dependabot's `uv` ecosystem all read the same lockfile.
+**`ai/uv.lock` must be committed** — the build fails without it.
 
 ### Build caching
 

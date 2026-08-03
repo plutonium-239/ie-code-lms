@@ -119,16 +119,21 @@ jobs:
           if-no-files-found: warn
 
   # ---------------------------------------------------------------------------
-  # Python dependency scan for the AI service. pip-audit resolves pyproject.toml
-  # against the PyPI advisory database + OSV.
+  # Python dependency scan for the AI service, via `uv audit` — uv's own OSV-backed
+  # scanner. It reads ai/uv.lock directly, so it audits the exact resolution that
+  # ships rather than a re-resolved approximation, and it needs no extra tool.
   #
-  # ADVISORY, not blocking. Unlike npm/OSV data for JS, PyPI advisories carry no
-  # consistent severity rating, so there is no equivalent of "CRITICAL only" to
-  # gate on — making it blocking would mean any advisory at all stops the build.
-  # Remove `continue-on-error` below if you want that stricter behaviour.
+  # ADVISORY, not blocking. `uv audit` exits 1 on ANY finding, and PyPI/OSV
+  # advisories carry no consistent severity rating — so there is no "CRITICAL
+  # only" threshold to gate on the way there is for `bun audit`. Making this
+  # blocking would mean a single advisory with no available fix stops every build.
+  # Drop `continue-on-error` below to make it strict, or accept individual IDs
+  # with `--ignore-until-fixed <ID>` (which un-ignores them once a fix ships).
+  #
+  # NOTE: `uv audit` is still marked experimental, hence --preview-features.
   # ---------------------------------------------------------------------------
   dependency-scan-python:
-    name: Dependencies (pip-audit)
+    name: Dependencies (uv audit)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -139,21 +144,38 @@ jobs:
         with:
           enable-cache: true
 
-      # pip-audit wants a fully-pinned list, so resolve pyproject.toml into one
-      # first. This also documents the exact transitive tree that ships.
-      - name: Resolve dependency tree
-        run: uv pip compile ai/pyproject.toml -o /tmp/ai-requirements.txt
-
-      - name: Audit report
+      # --locked audits exactly what uv.lock pins and fails if the lockfile is
+      # stale, so a drifted lockfile is caught here rather than at deploy time.
+      # --python-version/--python-platform describe the Lambda runtime (Python
+      # 3.12 on Amazon Linux 2023, glibc 2.34) rather than the runner, so
+      # platform-specific advisories match what actually ships.
+      - name: Audit report (advisory)
         continue-on-error: true
         run: |
-          uvx pip-audit -r /tmp/ai-requirements.txt --desc \
-            | tee /tmp/pip-audit.txt
+          AUDIT=(uv audit --directory ai --locked
+                 --preview-features audit-command,json-output
+                 --python-version 3.12 --python-platform x86_64-manylinux_2_34)
+
+          "${AUDIT[@]}" --output-format json > uv-audit.json || true
+          "${AUDIT[@]}" > uv-audit.txt 2>&1 || true
+
+          COUNT=$(jq -r '.summary.vulnerabilities // 0' uv-audit.json 2>/dev/null || echo unknown)
 
           {
-            echo "### Python dependency audit (advisory)"
+            echo "### Python dependency audit — $COUNT finding(s) (advisory)"
             echo ""
             echo '```'
-            cat /tmp/pip-audit.txt
+            cat uv-audit.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: uv-audit-${{ github.sha }}
+          path: |
+            uv-audit.json
+            uv-audit.txt
+          retention-days: 30
+          if-no-files-found: warn

@@ -2,19 +2,11 @@ version: 2
 
 updates:
   # ---------------------------------------------------------------------------
-  # JS/TS — the whole Bun workspace.
-  #
-  # Ecosystem is `npm`, not `bun`: Dependabot handles Bun inside its
-  # npm_and_yarn source, and it reads the root bun.lock plus every workspace
-  # manifest (frontend, backend, shared, ai) from this single "/" entry. There
-  # is no separate `bun` ecosystem value.
-  #
-  # CAVEAT: Bun support currently covers VERSION updates only — Dependabot
-  # security updates (the automatic PRs raised from Dependabot alerts) do not
-  # yet support Bun. The `bun audit` gate in security.yml is what covers that
-  # gap in the meantime.
+  # JS/TS — the whole Bun workspace. `bun` is a first-class Dependabot
+  # ecosystem, so it reads the root bun.lock plus every workspace manifest
+  # (frontend, backend, shared, ai) from this single "/" entry.
   # ---------------------------------------------------------------------------
-  - package-ecosystem: npm
+  - package-ecosystem: bun
     directory: "/"
     schedule:
       interval: weekly
@@ -28,11 +20,10 @@ updates:
           - patch
 
   # ---------------------------------------------------------------------------
-  # Python — the AI service. `pip` reads PEP 621 dependencies from
-  # ai/pyproject.toml (there is no uv.lock committed; if you add one, switch
-  # this entry to `package-ecosystem: uv`).
+  # Python — the AI service. `uv` reads ai/pyproject.toml together with the
+  # committed ai/uv.lock, so bumps update the lockfile the image builds from.
   # ---------------------------------------------------------------------------
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: "/ai"
     schedule:
       interval: weekly
@@ -45,8 +36,9 @@ updates:
 
   # ---------------------------------------------------------------------------
   # Base images. One entry per Dockerfile — Dependabot scans a single directory
-  # per entry, it does not recurse. Keeps the Lambda Node.js / Python bases and
-  # the pinned uv and Bun tags current, which is where most image CVEs come from.
+  # per entry, it does not recurse. Keeps the Bun / Lambda Python bases and the
+  # pinned uv and Lambda Web Adapter tags current, which is where most image
+  # CVEs come from.
   # ---------------------------------------------------------------------------
   - package-ecosystem: docker
     directory: "/backend"

@@ -103,9 +103,16 @@ jobs:
       # cache header. Vite content-hashes these filenames, so a changed file is
       # a new URL and can safely be cached forever at the edge and in browsers.
       #
-      # Pass 2 uploads index.html with no-cache. It is the only file with a
+      # Pass 2 uploads index.html with `no-cache`. It is the only file with a
       # stable name, so it must be revalidated every time — otherwise browsers
       # keep serving an old document that references deleted asset hashes.
+      #
+      # `no-cache` NOT `no-store`: no-cache still lets the browser and CloudFront
+      # store the file, they just have to revalidate before reuse — so an
+      # unchanged index.html costs a 304 instead of a full transfer. no-store
+      # forbids storing at all, which makes every load a full download and, per
+      # MDN, also disables the browser's back/forward cache. Same freshness,
+      # strictly worse performance.
       #
       # Uploading the assets first means index.html never goes live pointing at
       # files that have not landed yet. --delete on the first pass only, so the
@@ -124,7 +131,7 @@ jobs:
           BUCKET: ${{ secrets.S3_BUCKET_FRONTEND }}
         run: |
           aws s3 cp frontend/dist/index.html "s3://$BUCKET/index.html" \
-            --cache-control "no-cache,no-store,must-revalidate" \
+            --cache-control "no-cache" \
             --content-type "text/html"
 
       # index.html is no-cache, but CloudFront may still hold a copy from before

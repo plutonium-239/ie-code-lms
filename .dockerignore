@@ -40,6 +40,7 @@ docs/
 ai/app/
 ai/lambda_handler.py
 ai/pyproject.toml
+ai/uv.lock
 ai/Dockerfile
 frontend/src/
 frontend/public/
