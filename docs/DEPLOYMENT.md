@@ -347,9 +347,25 @@ function fails on cold start with no useful HTTP response — check CloudWatch.
 | `AWS_CF_PRIVATE_KEY` | yes | PEM body; newlines must survive — see below |
 | `VALKEY_URL` | no | optional cache |
 | `CORS_ORIGINS` | yes | comma-separated; must include the frontend origin |
-| `NODE_ENV` | no | already `production` in the image |
+| `NODE_ENV` | recommended | set `development` on the **dev** function, `production` on prod — see below |
 
-Two of these need care:
+Three of these need care:
+
+- **`NODE_ENV` should be set per function, not baked into the image.** A Lambda
+  function's environment variables **override** the image's `ENV`, so the same
+  image can serve both environments: set `NODE_ENV=development` on the dev
+  function and `production` on the prod one, and nothing needs rebuilding.
+
+  This matters because `NODE_ENV` is not cosmetic here — `src/index.ts` only
+  mounts `/openapi.json` and the `/docs` Scalar UI when
+  `env.NODE_ENV === "development"`. So the dev function gets browsable API docs
+  and prod does not.
+
+  The Dockerfile still ships `ENV NODE_ENV=production` as a **fail-safe**, not as
+  the intended source of truth: the Zod schema defaults `NODE_ENV` to
+  `development`, so a function with the variable unset would publish its API
+  docs. Defaulting the image to `production` means the failure mode of
+  forgetting is "docs hidden", not "docs public".
 
 - **`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` are also in the Zod schema,
   but do not set them as Lambda environment variables.** Lambda reserves those

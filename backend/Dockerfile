@@ -22,8 +22,16 @@ FROM oven/bun:${BUN_VERSION}-alpine
 # Lambda invocation into a plain HTTP request against $PORT. The binary is
 # statically linked, so it runs on this musl/Alpine base unchanged.
 COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt/extensions/lambda-adapter
-# LWA listens for the app on AWS_LWA_PORT (default 8080) and falls back to PORT;
-# Bun's default-export server reads PORT. Setting PORT satisfies both.
+# PORT: LWA looks for the app on AWS_LWA_PORT (default 8080), falling back to
+# PORT; Bun's default-export server reads PORT. Setting PORT satisfies both.
+#
+# NODE_ENV: set per Lambda function, not here — a function's environment
+# variables override an image's ENV, so the dev function can carry
+# NODE_ENV=development while both environments run the identical image. This
+# `production` value is only the fail-safe default: NODE_ENV gates /docs and
+# /openapi.json in src/index.ts, and the Zod schema defaults to "development",
+# so an unset variable would publish the API docs. Defaulting to production
+# means forgetting to set it hides docs rather than exposing them.
 ENV NODE_ENV=production PORT=8080
 WORKDIR /var/task
 COPY --from=build /src/backend/dist/index.js .
