@@ -14,7 +14,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lock
 COPY shared/  shared/
 COPY backend/ backend/
 # The repo's own script, so local and CI builds cannot drift apart.
-RUN bun run build:backend
+RUN bun run --cwd backend build:bun
 
 FROM oven/bun:${BUN_VERSION}-alpine
 # Bun has no Lambda runtime interface client. The Lambda Web Adapter is one:
