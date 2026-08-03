@@ -1,0 +1,69 @@
+version: 2
+
+updates:
+  # ---------------------------------------------------------------------------
+  # JS/TS — the whole Bun workspace.
+  #
+  # Ecosystem is `npm`, not `bun`: Dependabot handles Bun inside its
+  # npm_and_yarn source, and it reads the root bun.lock plus every workspace
+  # manifest (frontend, backend, shared, ai) from this single "/" entry. There
+  # is no separate `bun` ecosystem value.
+  #
+  # CAVEAT: Bun support currently covers VERSION updates only — Dependabot
+  # security updates (the automatic PRs raised from Dependabot alerts) do not
+  # yet support Bun. The `bun audit` gate in security.yml is what covers that
+  # gap in the meantime.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      # Routine bumps arrive as one PR instead of twenty. Majors stay
+      # individual so each breaking change is reviewed on its own.
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # ---------------------------------------------------------------------------
+  # Python — the AI service. `pip` reads PEP 621 dependencies from
+  # ai/pyproject.toml (there is no uv.lock committed; if you add one, switch
+  # this entry to `package-ecosystem: uv`).
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: pip
+    directory: "/ai"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # ---------------------------------------------------------------------------
+  # Base images. One entry per Dockerfile — Dependabot scans a single directory
+  # per entry, it does not recurse. Keeps the Lambda Node.js / Python bases and
+  # the pinned uv and Bun tags current, which is where most image CVEs come from.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: docker
+    directory: "/backend"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: "/ai"
+    schedule:
+      interval: weekly
+
+  # ---------------------------------------------------------------------------
+  # The actions used by the workflows (checkout, buildx, build-push-action,
+  # configure-aws-credentials, cache, upload-artifact, setup-bun, setup-uv).
+  # build-check.yml's actionlint job is what verifies these bumps are safe.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly

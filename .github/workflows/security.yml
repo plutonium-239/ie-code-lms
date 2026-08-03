@@ -1,0 +1,159 @@
+name: Security Scans
+
+# ==============================================================================
+# Repo-level security gates. These run independently of a deploy — on every push
+# to main, on a weekly schedule, and on demand — so dependency and secret issues
+# surface long before initial-workflow-run.yml is ever dispatched.
+#
+# Container/image scanning is NOT here: the image only exists at deploy time, so
+# Trivy lives inside deploy-backend.yml and deploy-ai.yml.
+#
+# This is the one non-deploy workflow that keeps `workflow_dispatch`, because
+# running an ad-hoc scan is harmless and useful. It does not touch AWS and holds
+# no deploy permissions.
+# ==============================================================================
+
+on:
+  # Every branch, not just main. Deploys are dispatched from ANY branch —
+  # including to prod — so a scan restricted to main would never have looked at
+  # the code most releases actually ship. The two jobs here are short and the
+  # concurrency group below collapses rapid pushes, so the cost is small.
+  push:
+  schedule:
+    # Weekly sweep so newly-published advisories against an unchanged tree are
+    # still caught. 06:00 UTC Monday.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+# Superseded pushes on the same branch are pointless — only the tip matters.
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Fails if an AWS key, JWT secret, DB URL, SMTP credential, OpenAI/Sarvam API
+  # key, etc. exists anywhere in the git history of the checkout.
+  # ---------------------------------------------------------------------------
+  secret-scan:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v7
+        with:
+          # Full history so gitleaks scans every commit, not just the tip — a
+          # secret that was committed and later removed is still leaked.
+          fetch-depth: 0
+
+      # The gitleaks binary directly rather than gitleaks-action, which requires
+      # a paid licence key on organisation-owned repos.
+      - name: Gitleaks secret scan
+        run: |
+          VERSION=8.21.2
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" \
+            | tar -xz gitleaks
+          ./gitleaks detect --source . --redact --verbose --exit-code 1
+
+  # ---------------------------------------------------------------------------
+  # JS/TS dependency (SCA) scan across the whole Bun workspace — frontend,
+  # backend and shared in one pass, since they share the root bun.lock.
+  #
+  # Two steps on purpose:
+  #   1. Full report at HIGH, informational, never blocks — visibility.
+  #   2. A hard gate at CRITICAL only, so an actively-exploited dependency stops
+  #      the build without failing on the pre-existing HIGH backlog.
+  # Tighten the gate to include HIGH once that backlog is triaged.
+  # ---------------------------------------------------------------------------
+  dependency-scan-js:
+    name: Dependencies (bun audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Audit report (HIGH, informational)
+        continue-on-error: true
+        run: bun audit --audit-level=high
+
+      # Gated via the JSON output rather than a severity flag so the threshold
+      # is explicit and independent of `bun audit`'s CLI surface. The JSON is
+      # npm-audit-shaped: .metadata.vulnerabilities.{critical,high,...}
+      - name: Audit gate (fail on CRITICAL)
+        run: |
+          bun audit --json > audit.json || true
+
+          CRITICAL=$(jq -r '.metadata.vulnerabilities.critical // 0' audit.json)
+          HIGH=$(jq -r '.metadata.vulnerabilities.high // 0' audit.json)
+
+          {
+            echo "### JS dependency audit"
+            echo ""
+            echo "- CRITICAL: **$CRITICAL**"
+            echo "- HIGH: **$HIGH** (informational)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$CRITICAL" -gt 0 ]; then
+            echo "::error::$CRITICAL critical vulnerability/ies in the dependency tree."
+            exit 1
+          fi
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bun-audit-${{ github.sha }}
+          path: audit.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ---------------------------------------------------------------------------
+  # Python dependency scan for the AI service. pip-audit resolves pyproject.toml
+  # against the PyPI advisory database + OSV.
+  #
+  # ADVISORY, not blocking. Unlike npm/OSV data for JS, PyPI advisories carry no
+  # consistent severity rating, so there is no equivalent of "CRITICAL only" to
+  # gate on — making it blocking would mean any advisory at all stops the build.
+  # Remove `continue-on-error` below if you want that stricter behaviour.
+  # ---------------------------------------------------------------------------
+  dependency-scan-python:
+    name: Dependencies (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # pip-audit wants a fully-pinned list, so resolve pyproject.toml into one
+      # first. This also documents the exact transitive tree that ships.
+      - name: Resolve dependency tree
+        run: uv pip compile ai/pyproject.toml -o /tmp/ai-requirements.txt
+
+      - name: Audit report
+        continue-on-error: true
+        run: |
+          uvx pip-audit -r /tmp/ai-requirements.txt --desc \
+            | tee /tmp/pip-audit.txt
+
+          {
+            echo "### Python dependency audit (advisory)"
+            echo ""
+            echo '```'
+            cat /tmp/pip-audit.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

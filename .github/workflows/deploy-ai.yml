@@ -1,0 +1,193 @@
+name: Deploy · AI
+
+# ==============================================================================
+# NOT DIRECTLY RUNNABLE — `workflow_call` is the only trigger, so GitHub renders
+# no "Run workflow" button and rejects `gh workflow run`. Entry point is
+# initial-workflow-run.yml.
+#
+# Same shape as deploy-backend.yml: build → ECR → (prod) Trivy gate → Lambda.
+# Differences are the build context (./ai) and the fact that the AI image is
+# much larger (Python deps + a static ffmpeg), so the layer cache matters more.
+# ==============================================================================
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: 'GitHub Environment to deploy to (dev | prod)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build → ECR → Lambda
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+
+    steps:
+      # Fail fast, before touching AWS, if this environment is not fully
+      # configured. `dev` and `prod` must each supply their OWN resource names —
+      # nothing here falls back to a shared default, so a value missing on one
+      # environment is a hard error rather than a silent deploy to the other
+      # one's resources.
+      - name: Verify environment configuration
+        env:
+          AWS_KEY: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY_AI }}
+          LAMBDA_FUNCTION: ${{ secrets.LAMBDA_FUNCTION_AI }}
+        run: |
+          MISSING=""
+          for v in AWS_KEY AWS_SECRET AWS_REGION ECR_REPOSITORY LAMBDA_FUNCTION; do
+            [ -n "${!v}" ] || MISSING="$MISSING $v"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::Environment '${{ inputs.environment }}' is missing:$MISSING — set these as environment secrets (see docs/DEPLOYMENT.md §2.2)."
+            exit 1
+          fi
+
+          case "$ECR_REPOSITORY" in
+            *.amazonaws.com/*|*://*)
+              echo "::error::ECR_REPOSITORY_AI must be the bare repository name (e.g. lms-ai-prod), not a full registry URI."
+              exit 1 ;;
+          esac
+
+          echo "Environment '${{ inputs.environment }}' configuration OK."
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build, tag and push image
+        id: build-image
+        uses: docker/build-push-action@v7
+        with:
+          # Self-contained: the AI service is not part of the Bun workspace
+          # graph, so its context is just ./ai.
+          context: ./ai
+          file: ai/Dockerfile
+          push: true
+          # Lambda rejects a manifest index; keep attestations off so the push
+          # stays a plain single-platform manifest.
+          provenance: false
+          platforms: linux/amd64
+          cache-from: type=gha,scope=ai
+          # mode=max is what keeps the ffmpeg download and the uv dependency
+          # install out of every subsequent build.
+          cache-to: type=gha,scope=ai,mode=max
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY_AI }}:${{ github.sha }}
+            ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY_AI }}:${{ inputs.environment }}
+
+      # ------------------------------------------------------------------
+      # Image scanning — production only.
+      # ------------------------------------------------------------------
+      - name: Cache Trivy DB
+        if: inputs.environment == 'prod'
+        uses: actions/cache@v6
+        with:
+          path: .trivy-cache
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: |
+            trivy-db-
+
+      # Anonymous public.ecr.aws pulls are rate-limited and GitHub's shared
+      # runner IPs hit that limit; authenticating raises it. ecr-public only
+      # exists in us-east-1, hence the hard-coded region.
+      - name: Login to Amazon ECR Public (Trivy image + DB)
+        if: inputs.environment == 'prod'
+        run: |
+          aws ecr-public get-login-password --region us-east-1 \
+            | docker login --username AWS --password-stdin public.ecr.aws
+
+      - name: Scan image & build report (Trivy)
+        if: inputs.environment == 'prod'
+        env:
+          IMAGE: ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY_AI }}:${{ github.sha }}
+        run: |
+          mkdir -p .trivy-cache
+          docker run --rm \
+            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
+            -e AWS_REGION -e AWS_DEFAULT_REGION -e IMAGE \
+            -v "${{ github.workspace }}:/out" \
+            -v "${{ github.workspace }}/.trivy-cache:/root/.cache/trivy" \
+            --entrypoint sh \
+            public.ecr.aws/aquasecurity/trivy:0.65.0 -ec '
+              trivy image \
+                --scanners vuln --ignore-unfixed --exit-code 0 \
+                --db-repository public.ecr.aws/aquasecurity/trivy-db \
+                --cache-dir /root/.cache/trivy --skip-version-check \
+                --ignorefile /out/.trivyignore \
+                --format json --output /out/trivy-ai.json "$IMAGE"
+              trivy convert \
+                --format template --template "@/contrib/html.tpl" \
+                --output /out/trivy-ai.html /out/trivy-ai.json
+              echo ""
+              echo "========== CRITICAL / HIGH CVEs (ai image) =========="
+              trivy convert --severity CRITICAL,HIGH --format table /out/trivy-ai.json
+            '
+
+      - name: Upload Trivy report
+        if: ${{ always() && inputs.environment == 'prod' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-ai-${{ github.sha }}
+          path: |
+            trivy-ai.html
+            trivy-ai.json
+          retention-days: 30
+          if-no-files-found: warn
+
+      # Fails the job before the Lambda update if any fixable CRITICAL/HIGH
+      # remains. Set --exit-code 0 to make it advisory while triaging.
+      - name: Enforce CRITICAL/HIGH gate
+        if: inputs.environment == 'prod'
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/out" \
+            public.ecr.aws/aquasecurity/trivy:0.65.0 \
+              convert --severity CRITICAL,HIGH --exit-code 1 \
+              --format table /out/trivy-ai.json > /dev/null
+
+      # ------------------------------------------------------------------
+      # Promote.
+      # ------------------------------------------------------------------
+      - name: Update Lambda function
+        env:
+          IMAGE: ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY_AI }}:${{ github.sha }}
+          FUNCTION: ${{ secrets.LAMBDA_FUNCTION_AI }}
+        run: |
+          aws lambda update-function-code \
+            --function-name "$FUNCTION" \
+            --image-uri "$IMAGE" \
+            --output text --query 'FunctionArn' > /dev/null
+
+          # The new code is not live until the update settles; without this the
+          # job can go green mid-rollover.
+          aws lambda wait function-updated --function-name "$FUNCTION"
+
+      - name: Summary
+        run: |
+          {
+            echo "### ✅ AI service deployed to \`${{ inputs.environment }}\`"
+            echo ""
+            echo "- Image tag: \`${{ github.sha }}\`"
+            echo "- Ref: \`${{ github.ref_name }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
