@@ -173,7 +173,7 @@ OpenAPI docs (Scalar) are served at `/docs` and `/openapi.json` **only when `NOD
 
 ### 5. Caching (`backend/src/db/valkey-cache.ts`)
 
-An optional **Valkey/Redis** cache layer plugs into Drizzle's cache API. It is enabled only when `VALKEY_URL` is set in env. When enabled with `{ global: true }`, it caches query results automatically (`strategy: "all"`) with a default TTL of 60s. Cache is invalidated on mutations via `onMutate({ tables })` — any cached key touching a mutated table is deleted. To use the cache explicitly on a query, pass Drizzle's cache options; otherwise the global strategy handles it.
+An optional **Valkey/Redis** cache layer plugs into Drizzle's cache API. It is enabled only when `VALKEY_URL` is set in env. The Valkey endpoint is shared with another application, so this app isolates its keyspace on a separate logical database (`VALKEY_DB`, default `1`) via `SELECT` — the other app uses db 0. This requires a non-cluster Valkey instance (cluster mode rejects `SELECT`). When enabled with `{ global: true }`, it caches query results automatically (`strategy: "all"`) with a default TTL of 60s. Cache is invalidated on mutations via `onMutate({ tables })` — any cached key touching a mutated table is deleted. To use the cache explicitly on a query, pass Drizzle's cache options; otherwise the global strategy handles it.
 
 ### 6. External Services
 
@@ -221,7 +221,7 @@ Zod-validated; the app **exits with code 1** on startup if any required env var 
 - `JWT_SECRET_KEY` (string), `JWT_EXPIRY` (default `7d`)
 - `SMTP_EMAIL_USER`, `SMTP_EMAIL_PASSWORD`, `SMTP_HOST` (default gmail), `SMTP_PORT` (default 587)
 - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`
-- `VALKEY_URL` (optional — enables caching)
+- **`VALKEY_URL`** (optional — enables caching), **`VALKEY_DB`** (default `1` — logical database on a shared non-cluster Valkey; another app uses db 0)
 - `NODE_ENV` (`development` | `production` | `test`), `PORT` (default 3080)
 
 ## Conventions & Style

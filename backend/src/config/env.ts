@@ -27,11 +27,8 @@ const envSchema = z.object({
     AWS_CF_PRIVATE_KEY: z.string(),
 
     VALKEY_URL: z.url().optional(),
-    // The ElastiCache endpoint is SHARED with the old application, whose keys
-    // are un-prefixed. Prefixing every key this app writes is what keeps the
-    // two keyspaces from colliding. Override per environment (e.g. "lms:dev:"
-    // vs "lms:prod:") when several deployments share the same cache.
-    VALKEY_KEY_PREFIX: z.string().default("lms:"),
+    // The ElastiCache endpoint is SHARED with another application, which uses logical db 0.
+    VALKEY_LOGICAL_DB: z.coerce.number().int().min(0).max(15).default(1),
 
     CORS_ORIGINS: z.string({
         error: "CORS_ORIGINS needs to be set in the environment. This can be a single origin or a comma separated list.",

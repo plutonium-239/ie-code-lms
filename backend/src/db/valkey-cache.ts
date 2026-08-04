@@ -90,17 +90,12 @@ export class ValkeyCache extends Cache {
 
 export function valkeyCache(opts?: {
     url?: string;
-    keyPrefix?: string;
+    db?: number;
     globalTtl?: number;
     global?: boolean;
 }): ValkeyCache {
-    // keyPrefix is applied client-side to every key ARGUMENT (get/set/del —
-    // everything this class issues), which namespaces this app on a Valkey
-    // endpoint shared with other applications. Caveat if this class ever grows
-    // key iteration: ioredis does NOT prefix SCAN/KEYS MATCH patterns — those
-    // would need the prefix added manually.
-    const redis = opts?.url
-        ? new IORedis(opts.url, { keyPrefix: opts?.keyPrefix })
-        : new IORedis({ keyPrefix: opts?.keyPrefix });
+    // ioredis issues SELECT <db> on connect, isolating this app's keyspace on a shared Valkey endpoint. 
+    // Requires a non cluster mode instance.
+    const redis = opts?.url ? new IORedis(opts.url, { db: opts?.db }) : new IORedis({ db: opts?.db });
     return new ValkeyCache(redis, opts);
 }

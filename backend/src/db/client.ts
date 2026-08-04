@@ -19,7 +19,7 @@ pool.on("error", err => {
 });
 
 const cache = env.VALKEY_URL
-    ? valkeyCache({ url: env.VALKEY_URL, keyPrefix: env.VALKEY_KEY_PREFIX, global: true, globalTtl: 60_000 })
+    ? valkeyCache({ url: env.VALKEY_URL, db: env.VALKEY_LOGICAL_DB, global: true, globalTtl: 60_000 })
     : undefined;
 
 export const db = drizzle({ client: pool, cache });
