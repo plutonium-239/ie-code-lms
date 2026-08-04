@@ -17,6 +17,9 @@ COPY backend/ backend/
 RUN bun run --cwd backend build:bun
 
 FROM oven/bun:${BUN_VERSION}-alpine
+# The bun image is rebuilt on Bun's release cadence, not Alpine's security
+
+RUN apk upgrade --no-cache
 # Bun has no Lambda runtime interface client. The Lambda Web Adapter is one:
 # it registers as an external extension, ships its own RIC, and translates each
 # Lambda invocation into a plain HTTP request against $PORT. The binary is
