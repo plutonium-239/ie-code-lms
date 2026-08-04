@@ -516,29 +516,38 @@ cache, the `tar`/`xz` packages, the downloaded tarball, the extracted ffmpeg tre
 and the uv binary. Each now lives in a throwaway stage; only artefacts move
 forward. Only the `ffmpeg` binary is kept — ffprobe and ffplay are never called.
 
-**The ffmpeg build was switched from BtbN `gpl` to the johnvansickle static
-release, which is the single largest size win available here:**
+**The ffmpeg build was switched from BtbN `gpl` to BtbN `lgpl` — the single largest
+size win available here (−28 MB):**
 
-| Build | `ffmpeg` binary | Linkage |
-|---|---|---|
-| BtbN `linux64-gpl` (original) | 139.5 MB | dynamic (glibc) |
-| BtbN `linux64-lgpl` | 111.2 MB | dynamic (glibc) |
-| **johnvansickle static release** | **76.1 MB** | **static** |
+| Build | `ffmpeg` binary | Host | Usable? |
+|---|---|---|---|
+| BtbN `linux64-gpl` (original) | 139.5 MB | GitHub | yes |
+| **BtbN `linux64-lgpl`** (current) | **111.2 MB** | GitHub | **yes** |
+| johnvansickle static | 76.1 MB | johnvansickle.com | **no — blocked from Actions** |
+| mwader/static-ffmpeg | 133.2 MB | Docker Hub | yes, but larger |
+| BtbN `lgpl-shared` | 139 MB (bin+libs) | GitHub | no gain, needs `LD_LIBRARY_PATH` |
 
-Measured, not estimated. Two things make this safe:
+All measured, not estimated. The smaller johnvansickle build was tried first and
+**reverted**: it serves an HTML page rather than the tarball to GitHub runner IPs, which
+failed the build with nothing but `xz: (stdin): File format not recognized`. The stage
+now downloads to a file and runs `xz -t` on it before extracting, so a future
+bot-block or outage reports the actual payload instead of a codec error.
+
+What makes the lgpl choice safe:
 
 - `extractor.py` runs `ffmpeg -i pipe:0 -vn -acodec pcm_s16le -ar 16000 -ac 1 -f
   wav pipe:1` — demux, audio decode, native PCM encode. Every codec on that path
   is native LGPL ffmpeg code, so the GPL encoders (x264/x265) that make up most
   of the difference were never reachable.
-- The johnvansickle build is genuinely statically linked; the BtbN builds are
-  dynamically linked against glibc. Static is the safer thing to copy into a
-  different base image, so this is a robustness improvement as well as a size one.
+- The binary is dynamically linked against glibc, which is fine: it is extracted in
+  an Alpine stage (never executed there) and runs in the Amazon Linux 2023 final
+  stage, which has glibc 2.34.
 
-It is pinned to the current *release* line rather than `master`, which is also
-more stable than what was there before. It is hosted on johnvansickle.com rather
-than GitHub — that is the source ffmpeg.org itself links to for Linux static
-builds, and the layer is cached, so it is fetched rarely.
+`FFMPEG_URL` is an `ARG`, so it can be overridden at build time. It points at the
+rolling `latest` tag because only that tag has stable filenames — BtbN's dated
+releases embed a git hash in the asset name (e.g.
+`ffmpeg-n8.1.2-34-g9b6c8969e0-linux64-lgpl-8.1.tar.xz`), so they cannot be
+templated from a tag alone.
 
 `boto3`/`botocore` (~80 MB) are **deliberately kept** even though the Lambda
 Python base image already includes a copy. AWS's own runtime documentation
