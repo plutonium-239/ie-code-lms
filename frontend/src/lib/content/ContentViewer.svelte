@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { assetUrl } from "@/utils";
-	import PdfViewer from "@/lib/content/PdfViewer.svelte";
 	import type { ContentSchema } from "@lms/shared/spec/content.spec";
 	import type { z } from "zod";
 
