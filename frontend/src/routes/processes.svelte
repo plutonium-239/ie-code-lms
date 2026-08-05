@@ -7,7 +7,7 @@
 	import { getProcessMap, loadProcessMap, type Process } from "@/stores/process.svelte";
 	import { signOut } from "@/stores/session";
 	import { p } from "@/stores/router";
-	import { Pencil } from "lucide-svelte";
+	import { Pencil } from "@lucide/svelte";
 
 	const auth = getAuth();
 	const map = getProcessMap();
