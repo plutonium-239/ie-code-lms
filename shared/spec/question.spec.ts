@@ -1,8 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
+import { difficultyLevelValues, publishStatusValues } from "../enums";
 import { APITags } from "./api_tags";
 import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
+import { TagSchema } from "./tag.spec";
 
 // Question Option Schema
 export const QuestionOptionSchema = z.object({
@@ -23,10 +25,11 @@ export const QuestionSchema = z
         correctAnswerNote: z.string().nullish(),
         subjectiveGuideline: z.string().nullish(),
         maxMarks: z.number().int().nullish(),
-        difficulty: z.enum(["Beginner", "Intermediate", "Advanced"]),
-        status: z.enum(["Draft", "Published", "Archived", "Deleted"]),
+        difficulty: z.enum(difficultyLevelValues),
+        status: z.enum(publishStatusValues),
         generatedSessionId: z.uuid().nullish(),
         options: z.array(QuestionOptionSchema),
+        tags: z.array(TagSchema).default([]),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
     })
@@ -44,7 +47,10 @@ const createQuestionReqSchema = QuestionSchema.pick({
     maxMarks: true,
     difficulty: true,
 })
-    .extend({ options: z.array(z.object({ text: z.string(), isCorrect: z.boolean() })).optional() })
+    .extend({
+        options: z.array(z.object({ text: z.string(), isCorrect: z.boolean() })).optional(),
+        tagIds: z.array(z.uuid()).optional(),
+    })
     .refine(
         data =>
             (data.type === "Objective" && (data.options?.length ?? 0) > 0) ||
@@ -137,6 +143,7 @@ export const getQuestionsByProcessSpec = createRoute({
             type: z.enum(["Objective", "Subjective"]).optional(),
             status: z.enum(["Draft", "Published", "Archived", "Deleted"]).optional(),
             difficulty: z.enum(["Beginner", "Intermediate", "Advanced"]).optional(),
+            tagIds: z.array(z.uuid()).optional(),
             query: z.string().optional(),
         }),
     },
