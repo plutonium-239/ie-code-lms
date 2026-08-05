@@ -43,7 +43,7 @@ Issue a presigned S3 PUT URL for direct client-side file upload.
 No writes are performed against the database by this route. The S3 object is created by the client's PUT to the presigned URL, not by this handler.
 
 #### Data transformations
-- S3 key format: `uploads/{useCase}/{userId}/{uuid}.{ext}`. `uuid` is a fresh v4 UUID; `ext` is the lowercased substring after the last `.` in `filename` (omitted if `filename` has no extension).
+- S3 key format: `media/uploads/{useCase}/{userId}/{uuid}.{ext}`. `uuid` is a fresh v4 UUID; `ext` is the lowercased substring after the last `.` in `filename` (omitted if `filename` has no extension).
 - The presigned PUT URL is signed with conditions: 
    - `Content-Type` bound to the requested `contentType` (S3 rejects mismatches server-side)
    - `Content-Length` bound to the exact declared `contentLength` (max 200 MB; S3 rejects uploads of any other size, so the client cannot lie about the declared size)

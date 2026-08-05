@@ -1,0 +1,54 @@
+# Applies to builds whose context is the repo root (currently: backend/Dockerfile).
+#
+# Keep this list tight: the backend image is built from the repo root because
+# `@lms/backend` depends on the `@lms/shared` workspace, so the build context has
+# to contain both. Everything that is not needed to resolve the workspace graph
+# or to bundle `backend/src` is excluded here — a smaller context means a faster
+# upload to the builder and fewer cache busts.
+#
+# NOTE: workspace `package.json` files (frontend/, ai/) are deliberately NOT
+# excluded — `bun install --frozen-lockfile` needs every workspace manifest that
+# bun.lock references, or the install fails.
+
+**/node_modules
+**/.git
+**/.gitignore
+**/.env
+**/.env.*
+**/dist
+**/build
+**/.svelte-kit
+**/.vite
+**/.cache
+**/.DS_Store
+**/*.log
+**/.vscode
+**/.idea
+**/coverage
+**/__pycache__
+**/*.pyc
+**/.venv
+
+# Docs and CI config never affect the image.
+docs/
+.github/
+.claude/
+*.md
+
+# Other services are built from their own context and are not part of the
+# backend image. Their package.json files are kept (see NOTE above).
+ai/app/
+ai/lambda_handler.py
+ai/pyproject.toml
+ai/uv.lock
+ai/Dockerfile
+frontend/src/
+frontend/public/
+frontend/index.html
+frontend/vite.config.ts
+frontend/svelte.config.js
+frontend/tsconfig*.json
+
+# Local-only tooling config.
+.oxfmtrc.json
+.trivyignore

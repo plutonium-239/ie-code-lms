@@ -1,0 +1,61 @@
+version: 2
+
+updates:
+  # ---------------------------------------------------------------------------
+  # JS/TS — the whole Bun workspace. `bun` is a first-class Dependabot
+  # ecosystem, so it reads the root bun.lock plus every workspace manifest
+  # (frontend, backend, shared, ai) from this single "/" entry.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: bun
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      # Routine bumps arrive as one PR instead of twenty. Majors stay
+      # individual so each breaking change is reviewed on its own.
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # ---------------------------------------------------------------------------
+  # Python — the AI service. `uv` reads ai/pyproject.toml together with the
+  # committed ai/uv.lock, so bumps update the lockfile the image builds from.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: uv
+    directory: "/ai"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # ---------------------------------------------------------------------------
+  # Base images. One entry per Dockerfile — Dependabot scans a single directory
+  # per entry, it does not recurse. Keeps the Bun / Lambda Python bases and the
+  # pinned uv and Lambda Web Adapter tags current, which is where most image
+  # CVEs come from.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: docker
+    directory: "/backend"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: "/ai"
+    schedule:
+      interval: weekly
+
+  # ---------------------------------------------------------------------------
+  # The actions used by the workflows (checkout, buildx, build-push-action,
+  # configure-aws-credentials, cache, upload-artifact, setup-bun, setup-uv).
+  # build-check.yml's actionlint job is what verifies these bumps are safe.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly

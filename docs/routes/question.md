@@ -2,19 +2,22 @@
 
 Base prefix: `/v1/question`
 
+The `QuestionSchema` response object includes a `tags` array of `TagSchema` objects, populated by joining `question_tags` → `tags`. Tags are assigned to questions at creation time (via `tagIds`) or during AI generation (see `/generated-session`). Tags are not editable after creation.
+
 ---
 
 ## `POST /v1/question/create`
 
 ### Purpose
-Create a new question within a process, optionally with answer options.
+Create a new question within a process, optionally with answer options and tags.
 
 ### What the route does
 1. Validates the request body.
 2. Verifies the process exists.
 3. Inserts a new row into `questions`.
 4. If the question type is `"Objective"`, inserts rows into `question_options` linked to the new question.
-5. Returns the created question.
+5. If `tagIds` is provided, inserts rows into `question_tags` linking the question to the specified tags.
+6. Returns the created question with its options and tags hydrated.
 
 ### How it does it
 
@@ -30,6 +33,7 @@ Create a new question within a process, optionally with answer options.
 | `maxMarks`            | `integer`                                        | No       | Maximum marks for this question.                               |
 | `difficulty`          | `enum('Beginner' / 'Intermediate' / 'Advanced')` | No       | Defaults to `"Intermediate"`.                                  |
 | `options`             | `{ text: string, isCorrect: boolean }[]`         | No       | Answer options. Required for `"Objective"` type.               |
+| `tagIds`              | `UUID[]`                                         | No       | Tag IDs to associate with this question.                       |
 
 #### Database objects touched
 
@@ -47,12 +51,18 @@ Create a new question within a process, optionally with answer options.
 - For each option in `options`:
   - Insert a row with `question_id` = new question id, `text`, `is_correct`, and `sort_order` set to the array index.
 
+**`question_tags` join table**
+- For each tag ID in `tagIds`:
+  - Insert a row with `question_id` = new question id, `tag_id` = the tag ID.
+  - Conflicts (duplicate tag assignments) are ignored.
+
 #### Data transformations
 - `options` are only inserted when `type` is `"Objective"`, and will be nullish for a `"Subjective"` question. This is already validated by the zod schema.
 - `sort_order` is derived from the array index of each option.
+- `tagIds` are validated as UUIDs; the caller must pass existing tag IDs (tags are created via the `/tag` API).
 
 #### Response contract
-- `201 Created` - Returns the full `QuestionSchema` object (including resolved options).
+- `201 Created` - Returns the full `QuestionSchema` object (including resolved options and tags).
 - `422 Unprocessable Entity` - Zod validation failure.
 
 ---
@@ -72,7 +82,7 @@ Update an existing question and optionally replace its answer options.
   then reject the request with a 422.
 4. Applies the provided fields as an update on `questions`.
 5. If `options` are provided, deletes all existing options for this question and inserts the new set.
-6. Returns the updated question.
+6. Returns the updated question with its options and tags hydrated.
 
 ### How it does it
 
@@ -103,12 +113,15 @@ All fields are optional. Partial updates are supported.
   - Delete all existing rows where `question_id` = `question_id`.
   - Insert new rows for each option with `question_id`, `text`, `is_correct`, and `sort_order` from array index.
 
+**`question_tags` join table + `tags` table**
+- Query `question_tags` by `question_id` and join `tags` to populate the `tags` array.
+
 #### Data transformations
 - Option replacement is atomic: old options are removed before new ones are inserted.
 - `sort_order` is derived from the array index of each option.
 
 #### Response contract
-- `200 OK` - Returns the full updated `QuestionSchema` object (including resolved options).
+- `200 OK` - Returns the full updated `QuestionSchema` object (including resolved options and tags).
 - `404 Not Found` - `{ message: "Question not found" }` if no question matches `question_id`.
 - `422 Unprocessable Entity` - Zod validation failure.
 
@@ -156,7 +169,7 @@ Retrieve paginated questions for a specific process, with optional filters.
 1. Validates the `process_id` path parameter and optional query parameters.
 2. Verifies the process exists.
 3. Queries questions by `process_id`, optionally filtering by source, type, status, difficulty, and text search.
-4. Returns the paginated results.
+4. Returns the paginated results with options and tags hydrated.
 
 ### How it does it
 
@@ -172,6 +185,7 @@ No request body.
 | `type`        | `enum('Objective' / 'Subjective')` (query)                     | No       | Filter by question type.                                                                              |
 | `status`      | `enum('Draft' / 'Published' / 'Archived' / 'Deleted')` (query) | No       | Filter by publication status.                                                                         |
 | `difficulty`  | `enum('Beginner' / 'Intermediate' / 'Advanced')` (query)       | No       | Filter by difficulty.                                                                                 |
+| `tagIds`      | `UUID[]` (query)                                               | No       | Filter by tag IDs. Only questions associated with all of these tags are returned.                     |
 | `query`       | `string` (query)                                               | No       | Search filter. Matches question text containing this substring.                                       |
 
 #### Database objects touched
@@ -187,13 +201,19 @@ No request body.
 - If `status` is provided, filter where `status` = `status`.
 - If `difficulty` is provided, filter where `difficulty` = `difficulty`.
 - If `query` is provided, filter where `text` ILIKE `%query%`.
+- If `tagIds` is provided, filter to questions that have rows in `question_tags` for all of the given tag IDs (subquery or join).
 - Apply `LIMIT` and `OFFSET` based on `page` and `limit`.
 
 **`question_options` table**
-- Query by `question_id` for each question found from above, to populate the response.
+- Query by `question_id` for each question found, to populate the response.
+
+**`question_tags` join table + `tags` table**
+- For each question found, query `question_tags` by `question_id` and join `tags` to populate the `tags` array.
 
 #### Data transformations
 - Pagination offset calculated as `(page - 1) * limit`.
+- Each question's `options` array is populated from `question_options` rows.
+- Each question's `tags` array is populated from the joined `tags` rows.
 
 #### Response contract
 - `200 OK` - Returns `QuestionSchema[]`.

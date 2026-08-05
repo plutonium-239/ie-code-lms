@@ -211,4 +211,9 @@ __marimo__/
 
 
 .DS_Store
-uv.lock
+
+# uv.lock IS committed. This is a deployed application, not a library: the
+# Dockerfile installs from it via `uv export --locked`, security.yml audits it
+# with `uv audit --locked`, and Dependabot's `uv` ecosystem raises bumps against
+# it. Ignoring it would make all three fall back to re-resolving on every run.
+!uv.lock

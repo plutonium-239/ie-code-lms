@@ -27,6 +27,8 @@ const envSchema = z.object({
     AWS_CF_PRIVATE_KEY: z.string(),
 
     VALKEY_URL: z.url().optional(),
+    // The ElastiCache endpoint is SHARED with another application, which uses logical db 0.
+    VALKEY_LOGICAL_DB: z.coerce.number().int().min(0).max(15).default(1),
 
     CORS_ORIGINS: z.string({
         error: "CORS_ORIGINS needs to be set in the environment. This can be a single origin or a comma separated list.",

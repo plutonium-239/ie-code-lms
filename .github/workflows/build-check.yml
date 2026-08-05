@@ -1,0 +1,168 @@
+name: PR Build Check
+
+# ==============================================================================
+# Validates Dependabot's dependency-bump PRs ONLY.
+#
+# It builds each service WITHOUT pushing or deploying, which exercises the real
+# install + compile path for the bumped versions. If a new version breaks the
+# install, the bundle or the type-check, this goes RED on the PR.
+#
+# It REPORTS, it does not block: this repo runs no branch protection, so a red
+# check here is a signal to read before merging, not a gate.
+#
+# The trigger fires on every PR because GitHub cannot filter a trigger by
+# author, but every job is guarded by `if: github.actor == 'dependabot[bot]'`,
+# so on a human PR the jobs simply skip and nothing runs. No AWS secrets are
+# referenced anywhere here, which is what makes it safe to run against the
+# read-only token GitHub issues to Dependabot PRs.
+# ==============================================================================
+
+on:
+  # No base-branch filter — Dependabot targets the default branch today, but
+  # nothing in this repo is pinned to `main`, so neither is this.
+  pull_request:
+
+permissions:
+  contents: read
+
+# A force-push to a Dependabot branch should cancel the previous run rather than
+# queue behind it — these are pure validation runs with nothing to clean up.
+concurrency:
+  group: build-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # BackEnd: proves the bumped deps install under Bun AND that the app still
+  # bundles to a single Lambda-ready file. push:false — no ECR, no Lambda.
+  # ---------------------------------------------------------------------------
+  build-backend:
+    name: BackEnd image builds
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build image (no push)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: false
+          provenance: false
+          platforms: linux/amd64
+          # Read-only: reuse main's layers for speed, but never write to the
+          # deploy cache from an untrusted PR branch.
+          cache-from: type=gha,scope=backend
+
+  # ---------------------------------------------------------------------------
+  # AI: proves the bumped Python deps resolve and install into the Lambda image.
+  # ---------------------------------------------------------------------------
+  build-ai:
+    name: AI image builds
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # context is ./ai here but `.` for the backend, and that asymmetry is
+      # deliberate: the backend is a Bun workspace package that imports
+      # @lms/shared, so its build needs the repo root (root package.json +
+      # bun.lock + shared/) in the context. The AI service shares nothing — its
+      # pyproject.toml, uv.lock and app/ all live under ai/ — so a narrower
+      # context is both correct and a smaller upload to the builder.
+      - name: Build image (no push)
+        uses: docker/build-push-action@v7
+        with:
+          context: ./ai
+          file: ai/Dockerfile
+          push: false
+          provenance: false
+          platforms: linux/amd64
+          cache-from: type=gha,scope=ai
+
+  # ---------------------------------------------------------------------------
+  # FrontEnd has no image, so it is validated directly: install, type-check,
+  # production build. This is the equivalent proof for the SPA.
+  # ---------------------------------------------------------------------------
+  build-frontend:
+    name: FrontEnd builds
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Type-check (frontend + backend)
+        run: bun run check
+
+      - name: Build
+        env:
+          # A placeholder is fine — this build is thrown away. It only has to be
+          # set so the bundle does not fail on a missing value.
+          VITE_API_URL: https://example.invalid
+        run: bun run build:frontend
+
+  # ---------------------------------------------------------------------------
+  # Validates the workflow YAML itself. This is what catches GitHub Actions
+  # version bumps (checkout, buildx, build-push, cache, upload-artifact, ...)
+  # that break: actionlint flags invalid `uses:` refs, renamed or removed
+  # inputs, and syntax errors. shellcheck is disabled (-shellcheck=) so it
+  # focuses on action/workflow validation rather than run-script style nits.
+  # ---------------------------------------------------------------------------
+  workflow-lint:
+    name: Workflows are valid
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Lint all workflow files (actionlint)
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+          ./actionlint -color -shellcheck=
+          echo "### ✅ Workflow files are valid" >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # Single roll-up result, so the PR shows one clear pass/fail instead of four
+  # job names you have to read individually. Succeeds when every job above
+  # either passed or was skipped (a human PR skips them all).
+  #
+  # This repo deliberately runs NO branch protection, so nothing here blocks a
+  # merge — it reports only. If you ever do want to enforce it, this is the one
+  # check to require, because the list stays correct as jobs are added.
+  # ---------------------------------------------------------------------------
+  build-check:
+    name: Build check
+    needs: [build-backend, build-ai, build-frontend, workflow-lint]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify
+        env:
+          RESULTS: ${{ needs.build-backend.result }} ${{ needs.build-ai.result }} ${{ needs.build-frontend.result }} ${{ needs.workflow-lint.result }}
+        run: |
+          for r in $RESULTS; do
+            case "$r" in
+              success|skipped) ;;
+              *) echo "::error::A build check did not pass ($r)."; exit 1 ;;
+            esac
+          done
+          echo "All build checks passed or were skipped."

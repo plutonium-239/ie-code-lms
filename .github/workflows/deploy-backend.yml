@@ -1,0 +1,222 @@
+name: Deploy · BackEnd
+
+# ==============================================================================
+# NOT DIRECTLY RUNNABLE.
+#
+# `workflow_call` is the ONLY trigger. With no `workflow_dispatch`, GitHub shows
+# no "Run workflow" button for this file and rejects `gh workflow run` against
+# it. The single entry point is initial-workflow-run.yml.
+#
+# Pipeline: build the Bun bundle inside a multi-stage image → push to ECR →
+# (prod only) Trivy scan + CRITICAL/HIGH gate → point the Lambda at the new tag.
+# The scan sits BEFORE the Lambda update on purpose: a vulnerable image may land
+# in ECR, but it is never promoted to running code.
+# ==============================================================================
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: 'GitHub Environment to deploy to (dev | prod)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build → ECR → Lambda
+    runs-on: ubuntu-latest
+    # Binds the job to the dev/prod GitHub Environment, which is what makes the
+    # environment-scoped secrets below resolve to the right account/function.
+    environment: ${{ inputs.environment }}
+
+    steps:
+      # Fail fast, before touching AWS, if this environment is not fully
+      # configured. `dev` and `prod` must each supply their OWN resource names —
+      # nothing here falls back to a shared default, so a value missing on one
+      # environment is a hard error rather than a silent deploy to the other
+      # one's resources. Without this step the run gets as far as an opaque AWS
+      # error several minutes in.
+      - name: Verify environment configuration
+        env:
+          AWS_KEY: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY_BACKEND }}
+          LAMBDA_FUNCTION: ${{ secrets.LAMBDA_FUNCTION_BACKEND }}
+        run: |
+          MISSING=""
+          for v in AWS_KEY AWS_SECRET AWS_REGION ECR_REPOSITORY LAMBDA_FUNCTION; do
+            [ -n "${!v}" ] || MISSING="$MISSING $v"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::Environment '${{ inputs.environment }}' is missing:$MISSING — set these as environment secrets (see docs/DEPLOYMENT.md §2.2)."
+            exit 1
+          fi
+
+          # A full registry URI here would be concatenated onto the registry
+          # host below and produce an unpushable doubled name.
+          case "$ECR_REPOSITORY" in
+            *.amazonaws.com/*|*://*)
+              echo "::error::ECR_REPOSITORY_BACKEND must be the bare repository name (e.g. lms-backend-prod), not a full registry URI."
+              exit 1 ;;
+          esac
+
+          echo "Environment '${{ inputs.environment }}' configuration OK."
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Buildx is what makes the external layer cache below possible; the
+      # runner's default docker builder cannot export a cache to GitHub.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build, tag and push image
+        id: build-image
+        uses: docker/build-push-action@v7
+        with:
+          # Repo root, because @lms/backend imports the @lms/shared workspace.
+          context: .
+          file: backend/Dockerfile
+          push: true
+          # Lambda only accepts a plain single-platform Docker manifest. Buildx
+          # would otherwise attach provenance/SBOM attestations that turn the
+          # image into a manifest index, which `update-function-code` rejects.
+          provenance: false
+          platforms: linux/amd64
+          # scope keyed per service so the frontend/ai builds cannot evict this
+          # service's layers from the shared 10 GB Actions cache.
+          cache-from: type=gha,scope=backend
+          # mode=max caches the intermediate build stage too, which is what lets
+          # `bun install` be skipped on the next run.
+          cache-to: type=gha,scope=backend,mode=max
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY_BACKEND }}:${{ github.sha }}
+            ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY_BACKEND }}:${{ inputs.environment }}
+
+      # ------------------------------------------------------------------
+      # Image scanning — production only. Dev deploys stay fast; prod cannot
+      # ship a fixable CRITICAL/HIGH.
+      # ------------------------------------------------------------------
+
+      # Persist Trivy's vulnerability DB (~30-50 MB) between runs. run_id keeps
+      # the save key unique (caches are immutable, so a fixed key would never
+      # refresh) while restore-keys pulls the most recent prior cache, leaving
+      # Trivy to download only the daily delta.
+      - name: Cache Trivy DB
+        if: inputs.environment == 'prod'
+        uses: actions/cache@v6
+        with:
+          path: .trivy-cache
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: |
+            trivy-db-
+
+      # AWS Public ECR rate-limits ANONYMOUS pulls and GitHub's shared runner
+      # IPs routinely hit it ("toomanyrequests: Rate exceeded"). Authenticating
+      # switches to the much higher limit. The ecr-public API only exists in
+      # us-east-1, so that region is hard-coded regardless of the deploy region.
+      - name: Login to Amazon ECR Public (Trivy image + DB)
+        if: inputs.environment == 'prod'
+        run: |
+          aws ecr-public get-login-password --region us-east-1 \
+            | docker login --username AWS --password-stdin public.ecr.aws
+
+      # Scan and render the report in a SINGLE container invocation — each
+      # extra `docker run` costs 1-2s of container start.
+      - name: Scan image & build report (Trivy)
+        if: inputs.environment == 'prod'
+        env:
+          IMAGE: ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY_BACKEND }}:${{ github.sha }}
+        run: |
+          mkdir -p .trivy-cache
+          docker run --rm \
+            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
+            -e AWS_REGION -e AWS_DEFAULT_REGION -e IMAGE \
+            -v "${{ github.workspace }}:/out" \
+            -v "${{ github.workspace }}/.trivy-cache:/root/.cache/trivy" \
+            --entrypoint sh \
+            public.ecr.aws/aquasecurity/trivy:0.65.0 -ec '
+              trivy image \
+                --scanners vuln --ignore-unfixed --exit-code 0 \
+                --db-repository public.ecr.aws/aquasecurity/trivy-db \
+                --cache-dir /root/.cache/trivy --skip-version-check \
+                --ignorefile /out/.trivyignore \
+                --format json --output /out/trivy-backend.json "$IMAGE"
+              trivy convert \
+                --format template --template "@/contrib/html.tpl" \
+                --output /out/trivy-backend.html /out/trivy-backend.json
+              echo ""
+              echo "========== CRITICAL / HIGH CVEs (backend image) =========="
+              trivy convert --severity CRITICAL,HIGH --format table /out/trivy-backend.json
+            '
+
+      # always() so the report is downloadable even when the gate below fails.
+      # Run page → Summary → Artifacts → open the .html.
+      - name: Upload Trivy report
+        if: ${{ always() && inputs.environment == 'prod' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-backend-${{ github.sha }}
+          path: |
+            trivy-backend.html
+            trivy-backend.json
+          retention-days: 30
+          if-no-files-found: warn
+
+      # The actual pass/fail gate. Re-renders the JSON from the scan and exits 1
+      # on any fixable CRITICAL/HIGH, stopping the job BEFORE the Lambda update.
+      # To make deploys non-blocking while burning down a backlog, change
+      # --exit-code 1 to 0 (the report still uploads either way). Output is
+      # silenced because the table was already printed by the scan step.
+      - name: Enforce CRITICAL/HIGH gate
+        if: inputs.environment == 'prod'
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/out" \
+            public.ecr.aws/aquasecurity/trivy:0.65.0 \
+              convert --severity CRITICAL,HIGH --exit-code 1 \
+              --format table /out/trivy-backend.json > /dev/null
+
+      # ------------------------------------------------------------------
+      # Promote.
+      # ------------------------------------------------------------------
+      - name: Update Lambda function
+        env:
+          IMAGE: ${{ steps.login-ecr.outputs.registry }}/${{ secrets.ECR_REPOSITORY_BACKEND }}:${{ github.sha }}
+          FUNCTION: ${{ secrets.LAMBDA_FUNCTION_BACKEND }}
+        run: |
+          # Output discarded so nothing sensitive lands in the log.
+          aws lambda update-function-code \
+            --function-name "$FUNCTION" \
+            --image-uri "$IMAGE" \
+            --output text --query 'FunctionArn' > /dev/null
+
+          # update-function-code returns immediately; the code is not live until
+          # the update finishes. Without this wait the job can go green while
+          # the function is still rolling over, and a following step (or a
+          # subsequent run) would fail with ResourceConflictException.
+          aws lambda wait function-updated --function-name "$FUNCTION"
+
+      - name: Summary
+        run: |
+          {
+            echo "### ✅ BackEnd deployed to \`${{ inputs.environment }}\`"
+            echo ""
+            echo "- Image tag: \`${{ github.sha }}\`"
+            echo "- Ref: \`${{ github.ref_name }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

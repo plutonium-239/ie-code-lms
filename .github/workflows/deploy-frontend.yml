@@ -1,0 +1,160 @@
+name: Deploy · FrontEnd
+
+# ==============================================================================
+# NOT DIRECTLY RUNNABLE — `workflow_call` is the only trigger, so GitHub renders
+# no "Run workflow" button and rejects `gh workflow run`. Entry point is
+# initial-workflow-run.yml.
+#
+# The frontend is a Vite + Svelte SPA: the build output is static files, so
+# there is no container and no Lambda here. It is built on the runner, synced to
+# S3, and the CloudFront edge cache is invalidated.
+# ==============================================================================
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: 'GitHub Environment to deploy to (dev | prod)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build → S3 → CloudFront
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+
+    steps:
+      # Fail fast, before spending several minutes on a build, if this
+      # environment is not fully configured. `dev` and `prod` each point at
+      # their OWN bucket and their OWN CloudFront distribution — nothing here
+      # falls back to a shared default, so a missing value is a hard error
+      # rather than a silent publish over the other environment's site.
+      #
+      # VITE_API_URL is checked here too, not just before the sync: it is baked
+      # into the bundle, so discovering it late would mean rebuilding anyway.
+      - name: Verify environment configuration
+        env:
+          AWS_KEY: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          BUCKET: ${{ secrets.S3_BUCKET_FRONTEND }}
+          DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+        run: |
+          MISSING=""
+          for v in AWS_KEY AWS_SECRET AWS_REGION BUCKET DISTRIBUTION_ID VITE_API_URL; do
+            [ -n "${!v}" ] || MISSING="$MISSING $v"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::Environment '${{ inputs.environment }}' is missing:$MISSING — set these as environment secrets (see docs/DEPLOYMENT.md §2.2)."
+            exit 1
+          fi
+
+          # `aws s3 sync` builds the target as "s3://$BUCKET", so a value that
+          # already carries the scheme produces s3://s3:// and fails obscurely.
+          case "$BUCKET" in
+            s3://*)
+              echo "::error::S3_BUCKET_FRONTEND must be the bare bucket name (e.g. lms-frontend-prod), without the s3:// prefix."
+              exit 1 ;;
+          esac
+
+          echo "Environment '${{ inputs.environment }}' configuration OK."
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      # --frozen-lockfile so CI can never silently resolve a different tree than
+      # the committed bun.lock.
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Type errors should stop a deploy, not surface in the browser. `check`
+      # runs svelte-check + tsgo across the app and node configs.
+      - name: Type-check
+        run: bun run --cwd frontend check
+
+      - name: Build
+        env:
+          # Baked into the bundle at build time — Vite substitutes
+          # import.meta.env.VITE_API_URL literally, so this must be set HERE,
+          # not on the hosting side. Changing it requires a rebuild.
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+        run: bun run build:frontend
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      # Two-pass sync, and the order matters.
+      #
+      # Pass 1 uploads everything EXCEPT index.html with a one-year immutable
+      # cache header. Vite content-hashes these filenames, so a changed file is
+      # a new URL and can safely be cached forever at the edge and in browsers.
+      #
+      # Pass 2 uploads index.html with `no-cache`. It is the only file with a
+      # stable name, so it must be revalidated every time — otherwise browsers
+      # keep serving an old document that references deleted asset hashes.
+      #
+      # `no-cache` NOT `no-store`: no-cache still lets the browser and CloudFront
+      # store the file, they just have to revalidate before reuse — so an
+      # unchanged index.html costs a 304 instead of a full transfer. no-store
+      # forbids storing at all, which makes every load a full download and, per
+      # MDN, also disables the browser's back/forward cache. Same freshness,
+      # strictly worse performance.
+      #
+      # Uploading the assets first means index.html never goes live pointing at
+      # files that have not landed yet. --delete on the first pass only, so the
+      # old assets are removed once the new ones are in place.
+      - name: Sync hashed assets to S3 (immutable)
+        env:
+          BUCKET: ${{ secrets.S3_BUCKET_FRONTEND }}
+        run: |
+          aws s3 sync frontend/dist "s3://$BUCKET" \
+            --delete \
+            --exclude "index.html" \
+            --cache-control "public,max-age=31536000,immutable"
+
+      - name: Upload index.html to S3 (no-cache)
+        env:
+          BUCKET: ${{ secrets.S3_BUCKET_FRONTEND }}
+        run: |
+          aws s3 cp frontend/dist/index.html "s3://$BUCKET/index.html" \
+            --cache-control "no-cache" \
+            --content-type "text/html"
+
+      # index.html is no-cache, but CloudFront may still hold a copy from before
+      # that header applied, and any custom error-page mapping is cached too.
+      # Invalidating /* is the reliable option and the first 1,000 paths per
+      # month are free.
+      - name: Invalidate CloudFront
+        env:
+          DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: |
+          ID=$(aws cloudfront create-invalidation \
+                 --distribution-id "$DISTRIBUTION_ID" \
+                 --paths "/*" \
+                 --query 'Invalidation.Id' --output text)
+          echo "Invalidation $ID created; waiting for it to complete..."
+          aws cloudfront wait invalidation-completed \
+            --distribution-id "$DISTRIBUTION_ID" --id "$ID"
+
+      - name: Summary
+        run: |
+          {
+            echo "### ✅ FrontEnd deployed to \`${{ inputs.environment }}\`"
+            echo ""
+            echo "- Ref: \`${{ github.ref_name }}\`"
+            echo "- Commit: \`${{ github.sha }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

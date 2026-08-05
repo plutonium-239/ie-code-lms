@@ -1,0 +1,24 @@
+# Trivy ignore file — CONSCIOUSLY ACCEPTED image vulnerabilities.
+#
+# Read by the prod image scan in .github/workflows/deploy-backend.yml and
+# .github/workflows/deploy-ai.yml (passed via --ignorefile).
+#
+# Rules for adding an entry:
+#   1. Only for a CRITICAL/HIGH with NO safe fix available today — i.e. the
+#      patch needs a breaking major upgrade, or no release exists yet.
+#   2. Every entry must state the reason, the actual exposure in THIS codebase,
+#      and an exit plan.
+#   3. Anything NOT listed here still blocks the prod deploy. This file silences
+#      specific CVE IDs, it does not lower the severity threshold.
+#
+# NEXT REVIEW: 2026-11-01 (re-evaluate quarterly; delete entries once fixed).
+
+# No accepted vulnerabilities yet.
+#
+# Format, for when you need one:
+#
+#   # --- <package> ----------------------------------------------------------
+#   # <what the vuln is>. <why there is no fix>.
+#   # Exposure: <how/whether this code path is reachable here>.
+#   # Exit plan: <the upgrade or replacement that removes it>.
+#   CVE-0000-00000

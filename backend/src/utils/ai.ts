@@ -1,7 +1,5 @@
 import env from "../config/env.ts";
 
-const AI_BASE = env.AI_SERVICE_URL;
-
 type AutoTagRequest = {
     id: string;
     title: string;
@@ -38,7 +36,7 @@ type GenerateQuestionsRequest = {
 type GenerateQuestionsResponse = { questions: GeneratedQuestion[] };
 
 export async function autoTagContent(payload: AutoTagRequest): Promise<void> {
-    const res = await fetch(`${AI_BASE}/auto-tag`, {
+    const res = await fetch(`${env.AI_SERVICE_URL}/auto-tag`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -53,7 +51,7 @@ export function autoTagContentAsync(payload: AutoTagRequest): void {
 }
 
 export async function generateQuestions(payload: GenerateQuestionsRequest): Promise<GenerateQuestionsResponse> {
-    const res = await fetch(`${AI_BASE}/generate-questions`, {
+    const res = await fetch(`${env.AI_SERVICE_URL}/generate-questions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

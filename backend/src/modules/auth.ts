@@ -53,7 +53,7 @@ const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
         }
     }
 
-    return c.body(null, 201);
+    return c.json({ id: newUser.id }, 201);
 };
 
 authAPI.use("/register", requireAuth);
@@ -97,7 +97,7 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
     const policy = {
         Statement: [
             {
-                Resource: "https://d36gk4lyovvr3f.cloudfront.net/*",
+                Resource: env.CLOUDFRONT_BASE_URL,
                 Condition: { DateLessThan: { "AWS:EpochTime": Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7 } },
             },
         ],

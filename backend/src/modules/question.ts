@@ -9,9 +9,11 @@ import { and, eq, ilike, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "../db/client.ts";
-import { questionOptions, questions } from "../db/schema/content_questions.ts";
+import { questionOptions, questions, tags } from "../db/schema/content_questions.ts";
+import { questionTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { mapTag } from "./tag.ts";
 
 export const questionAPI = new SafeOpenAPIHono();
 
@@ -23,6 +25,31 @@ async function attachOptions(questionId: string) {
         .from(questionOptions)
         .where(eq(questionOptions.questionId, questionId))
         .orderBy(questionOptions.sortOrder);
+}
+
+async function attachTags(questionId: string) {
+    const rows = await db
+        .select({ tag: tags })
+        .from(questionTags)
+        .innerJoin(tags, eq(questionTags.tagId, tags.id))
+        .where(eq(questionTags.questionId, questionId));
+    return rows.map(row => mapTag(row.tag));
+}
+
+async function attachTagsBatch(questionIds: string[]): Promise<Map<string, ReturnType<typeof mapTag>[]>> {
+    if (questionIds.length === 0) return new Map();
+    const rows = await db
+        .select({ tag: tags, questionId: questionTags.questionId })
+        .from(questionTags)
+        .innerJoin(tags, eq(questionTags.tagId, tags.id))
+        .where(inArray(questionTags.questionId, questionIds));
+    const map = new Map<string, ReturnType<typeof mapTag>[]>();
+    for (const row of rows) {
+        const list = map.get(row.questionId) ?? [];
+        list.push(mapTag(row.tag));
+        map.set(row.questionId, list);
+    }
+    return map;
 }
 
 async function attachOptionsBatch(
@@ -46,10 +73,12 @@ async function attachOptionsBatch(
 function mapQuestion(
     question: typeof questions.$inferSelect,
     options: (typeof questionOptions.$inferSelect)[],
+    tagList: ReturnType<typeof mapTag>[],
 ): z.infer<typeof QuestionSchema> {
     return {
         ...question,
         options,
+        tags: tagList,
         createdAt: question.createdAt.toISOString(),
         updatedAt: question.updatedAt.toISOString(),
     };
@@ -92,8 +121,16 @@ const createQuestionHandler: SafeRouteHandler<typeof createQuestionSpec> = async
             );
     }
 
+    if (body.tagIds && body.tagIds.length > 0) {
+        await db
+            .insert(questionTags)
+            .values(body.tagIds.map(tagId => ({ questionId: question.id, tagId })))
+            .onConflictDoNothing();
+    }
+
     const options = await attachOptions(question.id);
-    return c.json(mapQuestion(question, options), 201);
+    const tagList = await attachTags(question.id);
+    return c.json(mapQuestion(question, options, tagList), 201);
 };
 
 questionAPI.safeOpenapi(createQuestionSpec, createQuestionHandler);
@@ -144,7 +181,8 @@ const updateQuestionHandler: SafeRouteHandler<typeof updateQuestionSpec> = async
     }
 
     const options = await attachOptions(question_id);
-    return c.json(mapQuestion(updated, options), 200);
+    const tagList = await attachTags(question_id);
+    return c.json(mapQuestion(updated, options, tagList), 200);
 };
 
 questionAPI.safeOpenapi(updateQuestionSpec, updateQuestionHandler);
@@ -175,6 +213,8 @@ const getQuestionsByProcessHandler: SafeRouteHandler<typeof getQuestionsByProces
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
+    const tagIds = query.tagIds?.length ? query.tagIds : undefined;
+
     const conditions = and(
         eq(questions.processId, process_id),
         query.type ? eq(questions.type, query.type) : undefined,
@@ -183,6 +223,15 @@ const getQuestionsByProcessHandler: SafeRouteHandler<typeof getQuestionsByProces
         query.query ? ilike(questions.text, `%${query.query}%`) : undefined,
         query.source === "Bank" ? isNull(questions.generatedSessionId) : undefined,
         query.source === "Inline" ? isNotNull(questions.generatedSessionId) : undefined,
+        tagIds
+            ? inArray(
+                  questions.id,
+                  db
+                      .select({ questionId: questionTags.questionId })
+                      .from(questionTags)
+                      .where(inArray(questionTags.tagId, tagIds)),
+              )
+            : undefined,
     );
 
     const page = query.page ?? 1;
@@ -191,8 +240,9 @@ const getQuestionsByProcessHandler: SafeRouteHandler<typeof getQuestionsByProces
 
     const result = await db.select().from(questions).where(conditions).limit(limit).offset(offset);
     const optionsMap = await attachOptionsBatch(result.map(q => q.id));
+    const tagsMap = await attachTagsBatch(result.map(q => q.id));
     return c.json(
-        result.map(q => mapQuestion(q, optionsMap.get(q.id) ?? [])),
+        result.map(q => mapQuestion(q, optionsMap.get(q.id) ?? [], tagsMap.get(q.id) ?? [])),
         200,
     );
 };

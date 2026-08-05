@@ -28,7 +28,7 @@ If `extracted_text` is provided, it is used directly. Otherwise the service extr
   "id": "uuid",
   "title": "Content title",
   "content_type": "Video|Presentation|PDF|Document|Spreadsheet|Image|Embedded Link",
-  "s3_key": "uploads/course-content/...",
+  "s3_key": "media/uploads/course-content/...",
   "available_tags": ["tag1", "tag2"],
   "description": "optional",
   "category": "optional",
@@ -80,24 +80,24 @@ Returns `{"status": "ok"}`.
 
 ## Environment Variables
 
-| Variable | Required | Description |
-|---|---|---|
-| `OPENAI_API_KEY` | yes | OpenAI API key for LLM calls |
-| `SARVAM_API_KEY` | yes (for video) | Sarvam AI API key for speech-to-text |
-| `S3_BUCKET_NAME` | yes | S3 bucket for content files + extracted text |
-| `DATABASE_URL` | yes | PostgreSQL connection string (same DB as backend) |
+| Variable         | Required        | Description                                       |
+|:-----------------|:----------------|:--------------------------------------------------|
+| `OPENAI_API_KEY` | yes             | OpenAI API key for LLM calls                      |
+| `SARVAM_API_KEY` | yes (for video) | Sarvam AI API key for speech-to-text              |
+| `S3_BUCKET_NAME` | yes             | S3 bucket for content files + extracted text      |
+| `DATABASE_URL`   | yes             | PostgreSQL connection string (same DB as backend) |
 
 ## DB Tables Touched
 
-| Table | Operation | Where |
-|---|---|---|
-| `contents` | SELECT (by process+tags or by IDs) | question generation |
-| `contents` | SELECT (extracted_text_s3_key) | text reuse check |
-| `contents` | UPDATE (extracted_text_s3_key) | after extraction |
-| `contents` | UPDATE (tagging_status) | auto-tagging |
-| `tags` | SELECT (by process) | question generation, auto-tagging |
-| `content_tags` | JOIN (content→tag) | question generation by tag filter |
-| `generated_content_tags` | INSERT (Pending, bulk via unnest) | auto-tagging |
+| Table                    | Operation                          | Where                             |
+|:-------------------------|:-----------------------------------|:----------------------------------|
+| `contents`               | SELECT (by process+tags or by IDs) | question generation               |
+| `contents`               | SELECT (extracted_text_s3_key)     | text reuse check                  |
+| `contents`               | UPDATE (extracted_text_s3_key)     | after extraction                  |
+| `contents`               | UPDATE (tagging_status)            | auto-tagging                      |
+| `tags`                   | SELECT (by process)                | question generation, auto-tagging |
+| `content_tags`           | JOIN (content→tag)                 | question generation by tag filter |
+| `generated_content_tags` | INSERT (Pending, bulk via unnest)  | auto-tagging                      |
 
 ## Local Development
 

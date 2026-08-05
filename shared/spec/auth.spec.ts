@@ -22,7 +22,10 @@ export const registerSpec = createRoute({
     tags: [APITags.Auth.name],
     request: { body: { content: { "application/json": { schema: registerReqSchema } } } },
     responses: {
-        201: { description: "A new user is registered successfully" },
+        201: {
+            content: { "application/json": { schema: z.object({ id: z.uuid() }) } },
+            description: "A new user is registered successfully. Returns the new user's ID.",
+        },
         409: {
             content: { "application/json": { schema: ErrorSchema } },
             description: "A user with this Employee ID already exists",

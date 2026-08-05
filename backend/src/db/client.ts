@@ -18,6 +18,8 @@ pool.on("error", err => {
     console.error("[db] idle pool client error:", err.message);
 });
 
-const cache = env.VALKEY_URL ? valkeyCache({ url: env.VALKEY_URL, global: true, globalTtl: 60_000 }) : undefined;
+const cache = env.VALKEY_URL
+    ? valkeyCache({ url: env.VALKEY_URL, db: env.VALKEY_LOGICAL_DB, global: true, globalTtl: 60_000 })
+    : undefined;
 
 export const db = drizzle({ client: pool, cache });
