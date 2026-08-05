@@ -7,6 +7,7 @@
 	import type { GeneratedSessionSchema } from "@lms/shared/spec/generated-session.spec";
 	import type { QuestionSchema } from "@lms/shared/spec/question.spec";
 	import type { z } from "zod";
+    import { Sparkles } from "@lucide/svelte";
 
 	type Session = z.infer<typeof GeneratedSessionSchema>;
 	type Question = z.infer<typeof QuestionSchema>;
@@ -81,7 +82,12 @@
 </script>
 
 <div class="flex items-center justify-end mb-6">
-	<Button variant="secondary" onclick={onGenerate}>Generate with AI</Button>
+	<Button variant="secondary" onclick={onGenerate}>
+		<Sparkles size={18} />
+		<span class="bg-linear-to-r from-primary via-tertiary to-primary bg-clip-text text-transparent bg-size-[200%_200%] [animation-play-state:paused] animate-slide-bg hover:[animation-play-state:running] pulsing-glow">
+			Generate with AI
+		</span>
+	</Button>
 </div>
 
 {#if loading}
