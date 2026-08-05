@@ -169,7 +169,7 @@ export const courseEnrollments = pgTable(
         updatedBy: uuid("updated_by").notNull(),
         status: assignmentStatusEnum().default("Pending").notNull(),
         dueDate: timestamp("due_date", { withTimezone: true, mode: "date" }).notNull(),
-        reassignedIndex: integer().default(0).notNull(),
+        reassignedIndex: integer("reassigned_index").default(0).notNull(),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
@@ -265,7 +265,7 @@ export const assignments = pgTable(
         maxAttempts: integer("max_attempts").default(3).notNull(),
         passingPercentage: integer("passing_percentage"),
         isPractice: boolean("is_practice"),
-        reassignedIndex: integer().default(0).notNull(),
+        reassignedIndex: integer("reassigned_index").default(0).notNull(),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
