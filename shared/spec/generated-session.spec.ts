@@ -47,6 +47,7 @@ export const generateSessionSpec = createRoute({
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
+        502: { content: { "application/json": { schema: ErrorSchema } }, description: "AI service error" },
     },
     description: "Generate a new AI question session",
 });
