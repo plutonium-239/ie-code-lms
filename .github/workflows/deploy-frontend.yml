@@ -89,7 +89,7 @@ jobs:
           # import.meta.env.VITE_API_URL literally, so this must be set HERE,
           # not on the hosting side. Changing it requires a rebuild.
           VITE_API_URL: ${{ secrets.VITE_API_URL }}
-        run: bun run build:frontend
+        run: bun run --cwd frontend build
 
       # Type errors should stop a deploy, not surface in the browser. `check`
       # runs svelte-check + tsgo across the app and node configs. Runs after
