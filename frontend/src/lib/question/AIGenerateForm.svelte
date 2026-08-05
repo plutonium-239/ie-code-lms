@@ -8,6 +8,7 @@
 	import type { ContentSchema } from "@lms/shared/spec/content.spec";
 	import type { TagSchema } from "@lms/shared/spec/tag.spec";
 	import type { z } from "zod";
+    import TagCombobox from "../components/TagCombobox.svelte";
 
 	type Content = z.infer<typeof ContentSchema>;
 	type Tag = z.infer<typeof TagSchema>;
@@ -26,6 +27,7 @@
 		numEasy: "0",
 		numMedium: "0",
 		numHard: "0",
+		tags: [] as Tag[]
 	});
 	let formTags = $state<string[]>([]);
 	let formContentIds = $state<string[]>([]);
@@ -56,11 +58,7 @@
 	async function fetchOptions() {
 		loadingOptions = true;
 		try {
-			const [tagsRes, contentRes] = await Promise.all([
-				client.tag.process.$get({ param: { process_id: processId }, query: {} }),
-				client.content.process.$get({ param: { process_id: processId }, query: {} }),
-			]);
-			if (tagsRes.status === 200) tags = tagsRes.data as Tag[];
+			const contentRes = await client.content.process.$get({ param: { process_id: processId }, query: {} });
 			if (contentRes.status === 200) {
 				content = (contentRes.data as Content[]).filter(c => c.status === "Published");
 			}
@@ -186,27 +184,7 @@
 
 			<div>
 				<span class="block text-sm font-semibold text-on-surface-variant mb-2">Topics (optional)</span>
-				{#if loadingOptions}
-					<div class="h-8 bg-surface-container-high rounded animate-pulse"></div>
-				{:else if tags.length === 0}
-					<p class="text-xs text-on-surface-variant">No topics in this process yet.</p>
-				{:else}
-					<div class="flex flex-wrap gap-2">
-						{#each tags as tag (tag.id)}
-							<button
-								type="button"
-								class="text-xs font-medium px-2.5 py-1 rounded-full border cursor-pointer transition-[background-color,color] {formTags.includes(tag.id) ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-transparent text-on-surface-variant hover:bg-surface-container-high'}"
-								onclick={() => {
-									const i = formTags.indexOf(tag.id);
-									if (i === -1) formTags.push(tag.id);
-									else formTags.splice(i, 1);
-								}}
-							>
-								{tag.name}
-							</button>
-						{/each}
-					</div>
-				{/if}
+				<TagCombobox processId={processId} bind:selected={form.tags} />
 			</div>
 
 			<div>

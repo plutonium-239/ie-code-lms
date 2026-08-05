@@ -6,8 +6,9 @@
 	import { client } from "@/api/api-client";
 	import { toast } from "@/lib/toast/toast.svelte";
 	import type { QuestionSchema } from "@lms/shared/spec/question.spec";
-	import type { z } from "zod";
+	import type { number, z } from "zod";
 	import { difficultyLevelValues, publishStatusValues, questionTypeValues } from "@lms/shared/enums";
+    import { Plus, Sparkle, Sparkles } from "@lucide/svelte";
 
 	type Question = z.infer<typeof QuestionSchema>;
 	type QuestionType = (typeof questionTypeValues)[number];
@@ -30,22 +31,25 @@
 	let actioningId = $state<string | null>(null);
 
 	let searchValue = $state("");
-	let activeSource = $state("all");
-	let activeType = $state("all");
-	let activeStatus = $state("all");
-	let activeDifficulty = $state("all");
 
 	const sourceFilters = [
 		{ value: "all", label: "All" },
-		{ value: "Bank", label: "Manual" },
-		{ value: "Inline", label: "AI" },
-	];
-	const typeFilters = [{ value: "all", label: "All" }, ...questionTypeValues.map(v => ({ value: v, label: v }))];
-	const statusFilters = [{ value: "all", label: "All" }, ...publishStatusValues.map(v => ({ value: v, label: v }))];
+		{ value: "Manual", label: "Manual" },
+		{ value: "AI", label: "AI" },
+	] as const;
+	let activeSource = $state<typeof sourceFilters[number]["value"]>("all");
+
+	const typeFilters = [{ value: "all", label: "All" }, ...questionTypeValues.map(v => ({ value: v, label: v }))] as const;
+	let activeType = $state<typeof typeFilters[number]["value"]>("all");
+
+	const statusFilters = [{ value: "all", label: "All" }, ...publishStatusValues.map(v => ({ value: v, label: v }))] as const;
+	let activeStatus = $state<typeof statusFilters[number]["value"]>("all");
+
 	const difficultyFilters = [
 		{ value: "all", label: "All" },
 		...difficultyLevelValues.map(v => ({ value: v, label: v })),
-	];
+	] as const;
+	let activeDifficulty = $state<typeof difficultyFilters[number]["value"]>("all");
 
 	// Initial load, and refetch when the parent bumps refreshKey (e.g. after an edit/duplicate)
 	$effect(() => {
@@ -72,8 +76,8 @@
 
 	const filtered = $derived(
 		items.filter(q => {
-			if (activeSource === "Bank" && q.generatedSessionId !== null) return false;
-			if (activeSource === "Inline" && q.generatedSessionId === null) return false;
+			if (activeSource === "Manual" && q.generatedSessionId !== null) return false;
+			if (activeSource === "AI" && q.generatedSessionId === null) return false;
 			if (activeType !== "all" && q.type !== (activeType as QuestionType)) return false;
 			if (activeStatus !== "all" && q.status !== (activeStatus as Status)) return false;
 			if (activeDifficulty !== "all" && q.difficulty !== (activeDifficulty as Difficulty)) return false;
@@ -176,8 +180,16 @@
 		Showing {filtered.length} of {items.length} questions
 	</p>
 	<div class="flex items-center gap-3">
-		<Button variant="secondary" onclick={onGenerate}>Generate with AI</Button>
-		<Button onclick={onCreate}>Create Question</Button>
+		<Button variant="secondary" onclick={onGenerate}>
+			<Sparkles size={18} />
+			<span class="bg-linear-to-r from-primary via-tertiary to-primary bg-clip-text text-transparent bg-size-[200%_200%] [animation-play-state:paused] animate-slide-bg hover:[animation-play-state:running] pulsing-glow">
+				Generate with AI
+			</span>
+		</Button>
+		<Button onclick={onCreate}>
+			<Plus size={18}/>
+			Create Question
+		</Button>
 	</div>
 </div>
 

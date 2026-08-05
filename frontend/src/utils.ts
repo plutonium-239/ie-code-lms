@@ -9,9 +9,9 @@ export type UploadUseCase = (typeof uploadUseCaseValues)[number];
 // Must match MAX_FILE_SIZE in backend/src/modules/upload.ts
 export const MAX_UPLOAD_SIZE = 200 * 1024 * 1024;
 
-// The frontend and the media CDN are served from the same domain, so an S3 key resolves at /assets/<key>.
+// The frontend and the media CDN are served from the same domain, so an S3 key resolves at /media/<key>.
 export function assetUrl(s3Key: string): string {
-    return `/assets/${s3Key}`;
+    return `/media/${s3Key}`;
 }
 
 // PUT content to a presigned S3 URL. The Content-Type is signed as a query parameter in the URL,

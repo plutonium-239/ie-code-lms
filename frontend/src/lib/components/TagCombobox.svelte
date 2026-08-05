@@ -13,18 +13,18 @@
 		label?: string;
 		placeholder?: string;
 		disabled?: boolean;
-		onchange?: (tags: Tag[]) => void;
+		allowCreation?: boolean;
 		finalizeTags?: () => Promise<Tag[]>;
 	}
 
 	let {
 		processId,
-		selected,
+		selected = $bindable(),
 		label,
 		placeholder = "Search tags…",
 		disabled = false,
-		onchange,
-		finalizeTags = $bindable<() => Promise<Tag[]>>(),
+		allowCreation = false,
+		finalizeTags = $bindable(),
 	}: Props = $props();
 
 	// Available tags loaded for this process (suggestions source); `uncommitted` holds staged-but-not-yet-created tags the user typed inline
@@ -71,11 +71,12 @@
 			.slice(0, 8),
 	);
 
-	// Whether the current query can be turned into a new uncommitted tag (non-empty, not already selected/staged, and not an existing tag)
+	// Whether the current query can be turned into a new uncommitted tag (creation enabled by the parent, non-empty, not already selected/staged, and not an existing tag)
 	const canCreate = $derived(
+		allowCreation &&
 		query.trim().length > 0 &&
-			!uncommittedNames.has(query.toLowerCase().trim()) &&
-			!available.some(t => t.name.toLowerCase() === query.toLowerCase().trim()),
+		!uncommittedNames.has(query.toLowerCase().trim()) &&
+		!available.some(t => t.name.toLowerCase() === query.toLowerCase().trim()),
 	);
 
 	// Total focusable dropdown items (suggestions + optional "create new" entry) for keyboard navigation bounds
@@ -83,7 +84,7 @@
 
 	// Append an existing tag to the selection, reset the query, and refocus the input
 	function selectTag(tag: Tag) {
-		onchange?.([...selected, tag]);
+		selected = [...selected, tag];
 		query = "";
 		activeIndex = -1;
 		open = false;
@@ -103,7 +104,7 @@
 
 	// Remove an already-committed tag from the selection by its id
 	function removeCommitted(tagId: string) {
-		onchange?.(selected.filter(t => t.id !== tagId));
+		selected = selected.filter(t => t.id !== tagId);
 		inputEl?.focus();
 	}
 
@@ -188,9 +189,8 @@
 			if (res.status === 201) {
 				const created = res.data;
 				uncommitted = [];
-				const allTags = [...selected, ...created];
-				onchange?.(allTags);
-				return allTags;
+				selected = [...selected, ...created];
+				return selected;
 			}
 			return selected;
 		} catch {
@@ -272,7 +272,7 @@
 			bind:value={query}
 			{disabled}
 			{placeholder}
-			class="flex-1 min-w-[80px] bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none"
+			class="flex-1 min-w-20 bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none"
 			onfocus={() => (open = true)}
 			oninput={() => { open = true; activeIndex = -1; }}
 			onkeydown={handleKeydown}

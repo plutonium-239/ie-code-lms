@@ -292,12 +292,12 @@
 			<div>
 				<TagCombobox
 					{processId}
-					selected={formTags}
+					bind:selected={formTags}
 					label="Tags"
 					placeholder="Search and select tags…"
 					disabled={submitting}
 					bind:finalizeTags
-					onchange={tags => { formTags = tags; }} />
+					allowCreation={true} />
 			</div>
 
 			{#if form.type === "Embedded Link"}

@@ -113,11 +113,6 @@
 		return m ? `${h}h ${m}m` : `${h}h`;
 	}
 
-	// Toggle a generated tag between accepted/rejected locally; nothing hits the API until finalize
-	function toggleTag(tagId: string) {
-		tagDecisions[tagId] = !(tagDecisions[tagId] ?? true);
-	}
-
 	// Send any changed decisions as one batch review, then finalize (commit Selected tags to the content) and reload
 	async function handleFinalize() {
 		reviewing = true;
@@ -307,7 +302,7 @@
 									{accepted
 										? 'bg-tertiary-container text-on-tertiary-container border-transparent'
 										: 'bg-error-container text-on-error-container border-transparent opacity-70'}"
-									onclick={() => toggleTag(tag.id)}
+									onclick={() => {tagDecisions[tag.id] = !(tagDecisions[tag.id] ?? true)}}
 									disabled={reviewing}
 									aria-pressed={accepted}
 									aria-label="{accepted ? 'Reject' : 'Accept'} {tag.name}"

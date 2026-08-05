@@ -78,6 +78,19 @@
     /* Layout */
     --spacing-sidebar-w: 240px;
     --spacing-header-h: 64px;
+
+    /*! this needs bg-size>100% and a continuous looped bg */
+    --animate-slide-bg: slideBackground 3s linear infinite;
+
+    @keyframes slideBackground {
+        from {
+            background-position: 0% 50%;
+        }
+        /*50% { background-position: 0% 50%; }*/
+        to {
+            background-position: 200% 50%;
+        }
+    }
 }
 
 @layer base {

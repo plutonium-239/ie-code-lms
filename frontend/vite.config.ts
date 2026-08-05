@@ -36,13 +36,7 @@ export default defineConfig(({ mode }) => {
         server: {
             port: parsed.data.PORT,
             strictPort: true,
-            proxy: {
-                "/assets": {
-                    target: "https://d36gk4lyovvr3f.cloudfront.net/",
-                    changeOrigin: true,
-                    rewrite: path => path.replace(/^\/assets/, ""),
-                },
-            },
+            proxy: { "/media": { target: "https://d36gk4lyovvr3f.cloudfront.net/", changeOrigin: true } },
         },
         mode: parsed.data.NODE_ENV,
         clearScreen: false,

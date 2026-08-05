@@ -1,17 +1,17 @@
-<script lang="ts">
+<script lang="ts" generics="V extends string">
     import SlidingDisplay from "./SlidingDisplay.svelte";
 
 	interface Option {
-		value: string
+		value: V
 		label: string
 	}
 
 	interface Props {
-		options: Option[]
-		active: string
+		options: readonly Option[]
+		active: V
 		label: string
 		ariaLabel?: string
-		onselect: (value: string) => void
+		onselect: (value: V) => void
 	}
 
 	const { options, active, label, ariaLabel, onselect }: Props = $props()
