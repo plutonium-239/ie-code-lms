@@ -53,7 +53,7 @@ const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
         }
     }
 
-    return c.body(null, 201);
+    return c.json({ id: newUser.id }, 201);
 };
 
 authAPI.use("/register", requireAuth);

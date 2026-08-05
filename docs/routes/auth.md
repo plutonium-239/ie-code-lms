@@ -17,7 +17,7 @@ Create a new user account. Admin-only. No self sign-up.
 3. Sets the initial password to `<EMPID>@IE` (all letters of empId capitalized). `is_temp_password_updated` is set to `false`.
 4. Hashes the password and inserts a new row into `users`.
 5. If `email` is provided, sends a registration email to the user containing their name and temporary password.
-6. Returns `201 Created` with no body on success.
+6. Returns `201 Created` with the new user's `id` on success.
 
 ### How it does it
 
@@ -52,7 +52,7 @@ Create a new user account. Admin-only. No self sign-up.
 - Password is hashed with bcrypt before storage.
 
 #### Response contract
-- `201 Created` - Empty body. Registration succeeded.
+- `201 Created` - `{ id: "<uuid>" }` - Registration succeeded. The ID lets the caller enroll the user into a process.
 - `409 Conflict` - `{ message: "User with this Employee ID already exists" }`
 - `422 Unprocessable Entity` - Zod validation failure.
 
