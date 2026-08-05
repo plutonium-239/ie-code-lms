@@ -19,7 +19,7 @@ MIME_TYPES = {
     ".bmp": "image/bmp",
 }
 
-EXTRACTED_TEXT_S3_PREFIX = "extracted-text"
+EXTRACTED_TEXT_S3_PREFIX = "media/extracted-text"
 
 
 def read_text_object(s3_key: str) -> str | None:

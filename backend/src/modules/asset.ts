@@ -33,7 +33,7 @@ const presignedUploadHandler: SafeRouteHandler<typeof presignedUploadSpec> = asy
     if (!authorized) return c.json({ message: "You do not have permission for this upload use case" }, 403);
 
     const ext = path.extname(filename).toLowerCase();
-    const s3Key = `uploads/${useCase}/${randomUUID()}${ext}`;
+    const s3Key = `media/uploads/${useCase}/${randomUUID()}${ext}`;
 
     const command = new PutObjectCommand({
         Bucket: env.AWS_S3_BUCKET_NAME,
