@@ -4,14 +4,16 @@ import {
     generateSessionSpec,
     getAllSessionsSpec,
 } from "@lms/shared/spec/generated-session.spec";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "../db/client.ts";
-import { generatedQuestionSessions, questionOptions, questions } from "../db/schema/content_questions.ts";
+import { generatedQuestionSessions, questionOptions, questions, tags } from "../db/schema/content_questions.ts";
+import { questionTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { generateQuestions } from "../utils/ai.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { generateColorFromName } from "./tag.ts";
 
 export const generatedSessionAPI = new SafeOpenAPIHono();
 
@@ -68,14 +70,11 @@ const generateSessionHandler: SafeRouteHandler<typeof generateSessionSpec> = asy
             num_hard: body.numHard,
         });
 
-        const createdQuestionIds: string[] = [];
-        for (const q of aiResponse.questions) {
-            const difficulty = DIFFICULTY_MAP[q.difficulty.toLowerCase()] ?? "Intermediate";
-            const questionType = q.question_type === "Subjective" ? "Subjective" : "Objective";
-
-            const [questionRow] = await db
-                .insert(questions)
-                .values({
+        const updated = await db.transaction(async tx => {
+            const questionValues: (typeof questions.$inferInsert)[] = aiResponse.questions.map(q => {
+                const difficulty = DIFFICULTY_MAP[q.difficulty.toLowerCase()] ?? "Intermediate";
+                const questionType = q.question_type === "Subjective" ? "Subjective" : "Objective";
+                return {
                     text: q.question,
                     type: questionType,
                     processId: process_id,
@@ -85,30 +84,76 @@ const generateSessionHandler: SafeRouteHandler<typeof generateSessionSpec> = asy
                     createdBy: c.get("userId"),
                     updatedBy: c.get("userId"),
                     correctAnswerNote: q.correct_answer_note,
-                })
-                .returning();
+                };
+            });
+            const questionRows = await tx.insert(questions).values(questionValues).returning();
 
-            if (q.options && q.options.length > 0) {
-                await db
-                    .insert(questionOptions)
-                    .values(
-                        q.options.map((opt, i) => ({
-                            questionId: questionRow.id,
-                            text: opt.option,
-                            isCorrect: opt.is_correct,
-                            sortOrder: i,
-                        })),
-                    );
+            // `.returning()` preserves input order, so index `i` maps back to the AI question.
+            const optionValues: (typeof questionOptions.$inferInsert)[] = questionRows.flatMap((row, i) => {
+                const q = aiResponse.questions[i];
+                return (q.options ?? []).map((opt, j) => ({
+                    questionId: row.id,
+                    text: opt.option,
+                    isCorrect: opt.is_correct,
+                    sortOrder: j,
+                }));
+            });
+            if (optionValues.length > 0) {
+                await tx.insert(questionOptions).values(optionValues);
             }
 
-            createdQuestionIds.push(questionRow.id);
-        }
+            // The AI service returns tag names, not IDs.
+            // Resolve them against the process's existing tags and create any that don't exist yet.
+            const allTagNames = Array.from(new Set(aiResponse.questions.flatMap(q => q.tags ?? [])));
+            const tagIdByName = new Map<string, string>();
+            if (allTagNames.length > 0) {
+                const existingTags = await tx
+                    .select()
+                    .from(tags)
+                    .where(and(eq(tags.processId, process_id), inArray(tags.name, allTagNames)));
+                for (const t of existingTags) tagIdByName.set(t.name, t.id);
 
-        const [updated] = await db
-            .update(generatedQuestionSessions)
-            .set({ questions: createdQuestionIds })
-            .where(eq(generatedQuestionSessions.id, session.id))
-            .returning();
+                const namesToCreate = allTagNames.filter(n => !tagIdByName.has(n));
+                if (namesToCreate.length > 0) {
+                    const createdTags = await tx
+                        .insert(tags)
+                        .values(
+                            namesToCreate.map(name => ({
+                                name,
+                                processId: process_id,
+                                color: generateColorFromName(name),
+                                createdBy: c.get("userId"),
+                                updatedBy: c.get("userId"),
+                            })),
+                        )
+                        .returning();
+                    for (const t of createdTags) tagIdByName.set(t.name, t.id);
+                }
+            }
+
+            const tagValues: (typeof questionTags.$inferInsert)[] = questionRows.flatMap((row, i) => {
+                const q = aiResponse.questions[i];
+                const seenTagNames = new Set<string>();
+                return (q.tags ?? [])
+                    .filter(name => {
+                        if (seenTagNames.has(name)) return false;
+                        seenTagNames.add(name);
+                        return true;
+                    })
+                    .map(name => ({ questionId: row.id, tagId: tagIdByName.get(name)! }));
+            });
+            if (tagValues.length > 0) {
+                await tx.insert(questionTags).values(tagValues);
+            }
+
+            const [row] = await tx
+                .update(generatedQuestionSessions)
+                .set({ questions: questionRows.map(r => r.id) })
+                .where(eq(generatedQuestionSessions.id, session.id))
+                .returning();
+
+            return row;
+        });
 
         return c.json(mapSession(updated), 201);
     } catch (err) {
