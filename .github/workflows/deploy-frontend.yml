@@ -80,6 +80,10 @@ jobs:
       # Type errors should stop a deploy, not surface in the browser. `check`
       # runs svelte-check + tsgo across the app and node configs.
       - name: Type-check
+        env:
+          # svelte-check tries to use vite configuration, which enforces this to be not empty.
+          # so this is a dummy value just for the check.
+          VITE_API_URL: "empty"
         run: bun run --cwd frontend check
 
       - name: Build
