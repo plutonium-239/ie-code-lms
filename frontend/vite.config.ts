@@ -3,6 +3,7 @@ import path from "path";
 import { apiClientPlugin } from "@lms/shared/api-client-plugin";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
+import { Features } from "lightningcss";
 import { router } from "sv-router/vite-plugin";
 import { defineConfig, loadEnv } from "vite";
 import { z } from "zod";
@@ -28,10 +29,8 @@ export default defineConfig(({ mode }) => {
             router({ path: "src/routes" }),
             apiClientPlugin({ output: "src/api/api-client.ts", specDir: "../shared/spec" }),
         ],
+        css: { lightningcss: { exclude: Features.LightDark } },
         resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
-        // pdfjs-dist must bypass the dep optimizer: its dynamic import + worker URL don't
-        // survive pre-bundling and break across cache invalidations.
-        optimizeDeps: { exclude: ["pdfjs-dist"] },
         // strictPort is needed because of S3 presigned url CORS config
         server: {
             port: parsed.data.PORT,
