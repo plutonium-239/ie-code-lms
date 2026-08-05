@@ -7,7 +7,6 @@ import { Features } from "lightningcss";
 import { router } from "sv-router/vite-plugin";
 import { defineConfig, loadEnv } from "vite";
 import { z } from "zod";
-import transformLucideImports from "vite-plugin-transform-lucide-imports";
 
 const envSchema = z.object({
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
@@ -27,7 +26,6 @@ export default defineConfig(({ mode }) => {
         plugins: [
             tailwindcss(),
             svelte(),
-            transformLucideImports(),
             router({ path: "src/routes" }),
             apiClientPlugin({ output: "src/api/api-client.ts", specDir: "../shared/spec" }),
         ],
