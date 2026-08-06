@@ -154,9 +154,6 @@
 		}, 150);
 	}
 
-	// Comma-joined names of uncommitted tags, shown in the confirm modal
-	const uncommittedSummary = $derived(uncommitted.map(t => t.name).join(", "));
-
 	// Finalize flow: if there are uncommitted tags, show the confirm modal and wait for the user's decision; on confirm, create them via the API and merge into the selection. Bound to the bindable `finalizeTags` prop so the parent can trigger it before saving.
 	async function commitTags(): Promise<Tag[]> {
 		if (uncommitted.length === 0) return selected;
