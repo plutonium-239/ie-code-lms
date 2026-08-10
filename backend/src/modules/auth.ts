@@ -89,7 +89,12 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
     setCookie(c, "auth", token, {
         httpOnly: true,
         secure: true,
-        sameSite: "Strict",
+        // The SPA is served from *.cloudfront.net while this API lives on
+        // *.lambda-url.*.on.aws — a cross-SITE pair, so Strict/Lax cookies are
+        // never attached to the frontend's fetches and every authenticated
+        // route would 401. Cross-site cookies require None + Secure; the CORS
+        // origin allow-list (CORS_ORIGINS) is what scopes who may send them.
+        sameSite: "None",
         path: "/",
         maxAge: 60 * 60 * 24 * 7,
     });
