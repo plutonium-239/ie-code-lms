@@ -22,7 +22,7 @@ on:
   schedule:
     # Weekly sweep so newly-published advisories against an unchanged tree are
     # still caught. 06:00 UTC Monday.
-    - cron: '0 6 * * 1'
+    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 # Superseded pushes on the same branch are pointless — only the tip matters.

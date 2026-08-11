@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: 'Environment to deploy to'
+        description: "Environment to deploy to"
         required: true
         default: dev
         type: choice
@@ -34,17 +34,17 @@ on:
           - prod
 
       deploy_frontend:
-        description: 'Deploy FrontEnd  (Svelte SPA → S3 + CloudFront)'
+        description: "Deploy FrontEnd  (Svelte SPA → S3 + CloudFront)"
         type: boolean
         default: false
 
       deploy_backend:
-        description: 'Deploy BackEnd   (Hono → ECR → Lambda)'
+        description: "Deploy BackEnd   (Hono → ECR → Lambda)"
         type: boolean
         default: false
 
       deploy_ai:
-        description: 'Deploy AI        (FastAPI → ECR → Lambda)'
+        description: "Deploy AI        (FastAPI → ECR → Lambda)"
         type: boolean
         default: false
 

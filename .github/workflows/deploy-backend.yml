@@ -17,7 +17,7 @@ on:
   workflow_call:
     inputs:
       environment:
-        description: 'GitHub Environment to deploy to (dev | prod)'
+        description: "GitHub Environment to deploy to (dev | prod)"
         required: true
         type: string
 
