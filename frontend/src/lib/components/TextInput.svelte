@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends ZodMiniType">
 	import type { ZodMiniType } from "zod/mini";
+	import { z as zMini } from "zod/mini";
 
 	interface Props {
 		value: string;
@@ -73,8 +74,9 @@
 	{value}
 	aria-invalid={invalid || undefined}
 	data-invalid={invalid || undefined}
-	onblur={() => (touched = true)}
-	oninput={handleInput} />
+	onfocus={() => (touched = true)}
+	oninput={handleInput}
+/>
 {#if touched && error}
 	<p class="text-xs text-error mt-1.5">{error}</p>
 {/if}

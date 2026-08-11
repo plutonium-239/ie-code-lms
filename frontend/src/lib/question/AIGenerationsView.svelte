@@ -11,6 +11,7 @@
 	import type { QuestionSchema } from "@lms/shared/spec/question.spec";
 	import type { TagSchema } from "@lms/shared/spec/tag.spec";
 	import type { z } from "zod";
+	import { statusValue, type BadgeStatus } from "@/utils";
     import { Sparkles } from "@lucide/svelte";
 
 	type Session = z.infer<typeof GeneratedSessionSchema>;
@@ -96,15 +97,8 @@
 			.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
 	);
 
-	function statusValue(s: string): "completed" | "in-progress" | "overdue" | "pending" {
-		if (s === "Published") return "completed";
-		if (s === "Draft") return "in-progress";
-		if (s === "Archived") return "overdue";
-		return "pending";
-	}
-
 	// Summary state derived from the statuses of the questions in this session
-	function sessionState(qs: Question[]): { label: string; status: "completed" | "in-progress" | "overdue" | "pending" } {
+	function sessionState(qs: Question[]): { label: string; status: BadgeStatus } {
 		if (qs.length === 0) return { label: "Empty", status: "pending" };
 		const statuses = new Set(qs.map(q => q.status));
 		if (statuses.size === 1) {

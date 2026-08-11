@@ -8,6 +8,7 @@
 	import { toast } from "@/lib/toast/toast.svelte";
 	import type { CourseSchema } from "@lms/shared/spec/course.spec";
 	import type { z } from "zod";
+	import { statusValue } from "@/utils";
 
 	type Course = z.infer<typeof CourseSchema>;
 
@@ -38,13 +39,6 @@
 		} finally {
 			loading = false;
 		}
-	}
-
-	function statusValue(s: string): "completed" | "in-progress" | "overdue" | "pending" {
-		if (s === "Published") return "completed";
-		if (s === "Draft") return "in-progress";
-		if (s === "Archived") return "overdue";
-		return "pending";
 	}
 
 	function lessonCount(c: Course): number {

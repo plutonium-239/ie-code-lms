@@ -11,6 +11,7 @@
 	import { client } from "@/api/api-client";
 	import { p } from "@/stores/router";
 	import { contentTypeValues, publishStatusValues } from "@lms/shared/enums";
+	import { statusValue } from "@/utils";
 	import type { ContentSchema } from "@lms/shared/spec/content.spec";
 	import type { z } from "zod";
     import { Plus } from "@lucide/svelte";
@@ -82,13 +83,6 @@
 		} finally {
 			loading = false;
 		}
-	}
-
-	function statusValue(s: string): "completed" | "in-progress" | "overdue" | "pending" {
-		if (s === "Published") return "completed";
-		if (s === "Draft") return "in-progress";
-		if (s === "Archived") return "overdue";
-		return "pending";
 	}
 
 	function formatDuration(mins?: number | null): string {

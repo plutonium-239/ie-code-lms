@@ -13,6 +13,7 @@
 	import type { TaskSchema } from "@lms/shared/spec/task.spec";
 	import type { z } from "zod";
 	import { publishStatusValues, taskTypeValues } from "@lms/shared/enums";
+	import { statusValue } from "@/utils";
 
 	type Task = z.infer<typeof TaskSchema>;
 	type TaskType = (typeof taskTypeValues)[number];
@@ -77,14 +78,7 @@
 		}
 	}
 
-	function statusValue(s: string): "completed" | "in-progress" | "overdue" | "pending" {
-		if (s === "Published") return "completed";
-		if (s === "Draft") return "in-progress";
-		if (s === "Archived") return "overdue";
-		return "pending";
-	}
-
-	function isRandomized(t: Task): boolean {
+function isRandomized(t: Task): boolean {
 		return t.type === "Randomized Quiz";
 	}
 

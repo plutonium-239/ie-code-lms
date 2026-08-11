@@ -97,7 +97,7 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
     const policy = {
         Statement: [
             {
-                Resource: env.CLOUDFRONT_BASE_URL,
+                Resource: `${env.CLOUDFRONT_BASE_URL}/*`,
                 Condition: { DateLessThan: { "AWS:EpochTime": Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7 } },
             },
         ],

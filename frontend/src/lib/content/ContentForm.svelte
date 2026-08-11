@@ -12,11 +12,14 @@
 	import type { TagSchema } from "@lms/shared/spec/tag.spec";
 	import type { z } from "zod";
 	import { contentTypeValues, difficultyLevelValues } from "@lms/shared/enums";
+    import SegmentedControl from "../components/SegmentedControl.svelte";
+    import SegmentedControlOption from "../components/SegmentedControlOption.svelte";
+    import { Lock } from "@lucide/svelte";
 
 	type Content = z.infer<typeof ContentSchema>;
 	type Tag = z.infer<typeof TagSchema>;
-	type ContentType = (typeof contentTypeValues)[number];
-	type Difficulty = (typeof difficultyLevelValues)[number];
+	type ContentType = Content["type"];
+	type Difficulty = Content["difficultyLevel"];
 
 	type Props = {
 		mode: "create" | "edit";
@@ -36,18 +39,20 @@
 		description: "",
 		duration: "",
 		url: "",
-	});
-	let formFile = $state<File | null>(null);
-	let formTags = $state<Tag[]>([]);
+		tags: [] as Tag[],
+		file: null as File | null
+	});	
 	let finalizeTags = $state<(() => Promise<Tag[]>) | undefined>();
 
 	// Per-field validity flags, synced from TextInput via bind:invalid
-	let invalid = $state({ title: false, duration: false, url: false });
+	let invalid = $state({ 
+		title: false,
+		duration: false,
+		url: false,
+	});
 
 	// Cross-field / transient errors not owned by a single TextInput
-	let typeError = $state<string | null>(null);
-	let difficultyError = $state<string | null>(null);
-	let fileError = $state<string | null>(null);
+	let fileError = $state<string | undefined>(undefined);
 
 	let submitting = $state(false);
 	let phase = $state<"uploading" | "saving" | null>(null);
@@ -67,12 +72,17 @@
 	const difficultyValid = $derived(form.difficulty !== "");
 	// Embedded Link requires a URL; other types require a file in create mode (edit keeps the existing s3Key)
 	const fileOrUrlValid = $derived(
-		form.type === "Embedded Link" ? form.url.trim() !== "" : mode === "edit" || formFile !== null,
+		form.type === "Embedded Link" ? (form.url !== "" && !invalid.url) : (!!form.file && !fileError),
 	);
+	$inspect('invalid.url', invalid.url).with(console.log)
+	$inspect('fileOrUrlValid', fileOrUrlValid).with(console.log)
 
 	const formValid = $derived(
-		!invalid.title && !invalid.duration && !invalid.url && typeValid && difficultyValid && fileOrUrlValid,
+		!invalid.title && !invalid.duration && typeValid && difficultyValid && fileOrUrlValid,
 	);
+
+	// Step 1 (type + source) gates Step 2 — file/URL must be provided before metadata entry
+	const step1Valid = $derived(typeValid && fileOrUrlValid);
 
 	// Check the title against the API for uniqueness within this process (create mode only); treats API failure as "available" to avoid blocking the user
 	async function checkTitleAvailability(): Promise<boolean> {
@@ -94,7 +104,7 @@
 		submitting = true;
 		try {
 			// Finalize any uncommitted tags before saving.
-			if (finalizeTags) formTags = await finalizeTags();
+			if (finalizeTags) form.tags = await finalizeTags();
 
 			if (mode === "create") {
 				const available = await checkTitleAvailability();
@@ -106,14 +116,14 @@
 			}
 
 			let s3Key: string | null = null;
-			if (formFile) {
-				if (formFile.size > MAX_UPLOAD_SIZE) {
+			if (form.file) {
+				if (form.file.size > MAX_UPLOAD_SIZE) {
 					fileError = "File exceeds the 200 MB size limit.";
 					submitting = false;
 					return;
 				}
 				phase = "uploading";
-				s3Key = await uploadFile(formFile, "course-content", processId);
+				s3Key = await uploadFile(form.file, "course-content", processId);
 			}
 
 			phase = "saving";
@@ -179,7 +189,7 @@
 			form.description = c.description ?? "";
 			form.duration = c.duration?.toString() ?? "";
 			form.url = c.url ?? "";
-			formTags = c.tags ? [...c.tags] : [];
+			form.tags = c.tags ? [...c.tags] : [];
 		}
 	});
 </script>
@@ -191,7 +201,7 @@
 	role="presentation"
 >
 	<div
-		class="w-full max-w-lg max-h-[85vh] overflow-y-auto bg-surface-container border border-outline-variant rounded-md p-6"
+		class="w-max max-h-[85vh] overflow-auto bg-surface-container border border-outline-variant rounded-md p-6"
 		onclick={e => e.stopPropagation()}
 		onkeydown={() => {}}
 		role="dialog"
@@ -202,7 +212,7 @@
 		<div class="flex items-center justify-between mb-6">
 			<h3
 				id={mode === "create" ? "create-content-title" : "edit-content-title"}
-				class="font-display text-lg font-bold text-fg"
+				class="font-display text-lg font-bold text-primary"
 			>
 				{mode === "create" ? "Create Content" : "Edit Content"}
 			</h3>
@@ -217,139 +227,211 @@
 			</button>
 		</div>
 
-		<form class="space-y-4" onsubmit={handleSubmit}>
-			<div>
-				<TextInput
-					id="content-title"
-					label="Title"
-					placeholder="e.g. Safety Training Module 1"
-					required
-					bind:value={form.title}
-					schema={titleSchema}
-					bind:invalid={invalid.title} />
-			</div>
+		<form onsubmit={handleSubmit}>
+			<!-- : Two-step stepper: numbered circles on the left joined by a vertical connector line -->
+			<div class="flex flex-col">
+				<!-- Step 1: content type + source -->
+				<div class="flex gap-4">
+					<div class="flex flex-col items-center">
+						<div
+							class="w-8 h-8 rounded-full border-2 flex items-center justify-center text-sm font-semibold shrink-0 transition-colors {step1Valid
+								? 'border-primary bg-primary text-on-primary'
+								: 'border-outline text-on-surface-variant bg-transparent'}"
+						>
+							{#if step1Valid}
+								<svg
+									width="14"
+									height="14"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="3"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								>
+									<path d="M20 6 9 17l-5-5" />
+								</svg>
+							{:else}
+								1
+							{/if}
+						</div>
+						<div class="w-px flex-1 bg-outline-variant my-2"></div>
+					</div>
 
-			<div>
-				<span class="block text-sm font-semibold text-on-surface-variant mb-1.5">Content Type</span>
-				<select
-					id="content-type"
-					class="w-full h-10 text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2.5 px-3 focus:outline-2 focus:outline-primary"
-					bind:value={form.type}
-					disabled={mode === "edit"}
-				>
-					<option value="" disabled>Select a type</option>
-					{#each contentTypeValues as t}
-						<option value={t}>{t}</option>
-					{/each}
-				</select>
-				{#if !typeValid}
-					<p class="text-xs text-error mt-1.5">Content type is required.</p>
-				{/if}
-				{#if mode === "edit"}
-					<p class="text-xs text-on-surface-variant mt-1.5">Content type cannot be changed after creation.</p>
-				{/if}
-			</div>
+					<div class="flex-1 pb-6">
+						<h4 class="font-display font-semibold text-fg text-base">Content Source</h4>
+						<p class="text-xs text-on-surface-variant mb-3">Choose the type and provide the file or link.</p>
 
-			<div>
-				<span class="block text-sm font-semibold text-on-surface-variant mb-1.5">Difficulty</span>
-				<select
-					id="content-difficulty"
-					class="w-full h-10 text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2.5 px-3 focus:outline-2 focus:outline-primary"
-					bind:value={form.difficulty}
-				>
-					<option value="" disabled>Select a difficulty</option>
-					{#each difficultyLevelValues as d}
-						<option value={d}>{d}</option>
-					{/each}
-				</select>
-				{#if !difficultyValid}
-					<p class="text-xs text-error mt-1.5">Difficulty is required.</p>
-				{/if}
-			</div>
+						<div class="space-y-4">
+							<div>
+								<span class="block text-sm font-semibold text-on-surface-variant mb-1.5">Content Type</span>
+								<SegmentedControl bind:value={form.type} ariaLabel="Select Content Type" disabled={mode === "edit"}>
+									{#each contentTypeValues as t}
+										<SegmentedControlOption value={t} label={t} />
+									{/each}
+								</SegmentedControl>
+								{#if !typeValid}
+									<p class="text-xs text-error mt-1.5">Content type is required.</p>
+								{/if}
+								{#if mode === "edit"}
+									<p class="text-xs text-on-surface-variant mt-1.5">
+										Content type cannot be changed after creation.
+									</p>
+								{/if}
+							</div>
 
-			<div>
-				<label for="content-description" class="block text-sm font-semibold text-on-surface-variant mb-1.5">
-					Description
-				</label>
-				<textarea
-					id="content-description"
-					class="w-full text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2.5 px-3 placeholder:text-on-surface-variant focus:outline-2 focus:outline-primary focus:border-primary transition-[border-color,box-shadow] duration-100 min-h-[80px] resize-y"
-					placeholder="Short description of the training material"
-					bind:value={form.description}></textarea>
-			</div>
-
-			<div>
-				<TextInput
-					id="content-duration"
-					type="number"
-					label="Duration (minutes)"
-					placeholder="e.g. 30"
-					bind:value={form.duration}
-					schema={durationSchema}
-					bind:invalid={invalid.duration} />
-			</div>
-
-			<div>
-				<TagCombobox
-					{processId}
-					bind:selected={formTags}
-					label="Tags"
-					placeholder="Search and select tags…"
-					disabled={submitting}
-					bind:finalizeTags
-					allowCreation={true} />
-			</div>
-
-			{#if form.type === "Embedded Link"}
-				<div>
-					<TextInput
-						id="content-url"
-						label="Embed URL"
-						placeholder="https://…"
-						bind:value={form.url}
-						schema={urlSchema}
-						bind:invalid={invalid.url} />
-					{#if !invalid.url && !form.url.trim()}
-						<p class="text-xs text-error mt-1.5">An embed URL is required for Embedded Link content.</p>
-					{/if}
+							{#if form.type === "Embedded Link"}
+								<div>
+									<TextInput
+										id="content-url"
+										label="Embed URL"
+										placeholder="https://…"
+										bind:value={form.url}
+										schema={urlSchema}
+										bind:invalid={invalid.url} />
+									{#if !invalid.url && !form.url.trim()}
+										<p class="text-xs text-error mt-1.5">
+											An embed URL is required for Embedded Link content.
+										</p>
+									{/if}
+								</div>
+							{:else if form.type}
+								<div>
+									<FilePicker
+										label="File"
+										text={form.type ? "Choose a file to upload" : "Select a content type first"}
+										accept={form.type === "Video" ? "video/*" : form.type === "Image" ? "image/*" : "*/*"}
+										file={form.file}
+										error={fileError}
+										disabled={submitting}
+										onselect={f => {
+											form.file = f;
+											fileError = undefined;
+										}}
+										onclear={() => { form.file = null; }} />
+									{#if mode === "create" && !form.file}
+										<p class="text-xs text-error mt-1.5">A file is required for this content type.</p>
+									{/if}
+									<p class="text-xs text-on-surface-variant mt-1.5">
+										Accepted formats: {form.type}. Max 200 MB.
+									</p>
+								</div>
+							{/if}
+						</div>
+					</div>
 				</div>
-			{:else if form.type}
-				<div>
-					<FilePicker
-						label="File"
-						text={form.type ? "Choose a file to upload" : "Select a content type first"}
-						accept={form.type === "Video" ? "video/*" : form.type === "Image" ? "image/*" : "*/*"}
-						file={formFile}
-						error={fileError ?? undefined}
-						disabled={submitting}
-						onselect={f => {
-							formFile = f;
-							fileError = null;
-						}}
-						onclear={() => { formFile = null; }} />
-					{#if mode === "create" && !formFile}
-						<p class="text-xs text-error mt-1.5">A file is required for this content type.</p>
-					{/if}
-					<p class="text-xs text-on-surface-variant mt-1.5">
-						Accepted formats: {form.type}. Max 200 MB.
-					</p>
-				</div>
-			{/if}
 
-			<div class="flex justify-end gap-3 pt-2">
-				<Button type="button" variant="ghost" onclick={onClose}>Cancel</Button>
-				<Button type="submit" disabled={submitting || !formValid}>
-					{submitting
-						? phase === "uploading"
-							? "Uploading…"
-							: mode === "create"
-								? "Creating…"
-								: "Saving…"
-						: mode === "create"
-							? "Create Content"
-							: "Save Changes"}
-				</Button>
+				<!-- Step 2: title, difficulty, description, duration, tags -->
+				<div class="flex gap-4">
+					<div class="flex flex-col items-center">
+						<div
+							class="w-8 h-8 rounded-full border-2 flex items-center justify-center text-sm font-semibold shrink-0 transition-colors {step1Valid
+								? 'border-primary bg-primary text-on-primary'
+								: 'border-outline text-on-surface-variant bg-transparent'}"
+						>
+							2
+						</div>
+					</div>
+
+					<div class="flex-1">
+						<h4 class="font-display font-semibold text-fg text-base">Details</h4>
+						<p class="text-xs text-on-surface-variant mb-3">
+							Add a title, difficulty, and supporting info.
+						</p>
+
+						<!-- : relative wrapper so the overlay covers only the fields, leaving the action buttons clickable -->
+						<div class="relative">
+							<div class="space-y-4">
+								<div>
+									<TextInput
+										id="content-title"
+										label="Title"
+										placeholder="e.g. Safety Training Module 1"
+										required
+										bind:value={form.title}
+										schema={titleSchema}
+										bind:invalid={invalid.title} />
+								</div>
+
+							<div>
+								<span class="block text-sm font-semibold text-on-surface-variant mb-1.5">Difficulty</span>
+								<SegmentedControl bind:value={form.difficulty} ariaLabel="Select Content Difficulty">
+									{#each difficultyLevelValues as d}
+										<SegmentedControlOption value={d} label={d} />
+									{/each}
+								</SegmentedControl>
+								{#if !difficultyValid}
+									<p class="text-xs text-error mt-1.5">Difficulty is required.</p>
+								{/if}
+							</div>
+
+							<div>
+								<label
+									for="content-description"
+									class="block text-sm font-semibold text-on-surface-variant mb-1.5"
+								>
+									Description
+								</label>
+								<textarea
+									id="content-description"
+									class="w-full text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2.5 px-3 placeholder:text-on-surface-variant focus:outline-2 focus:outline-primary focus:border-primary transition-[border-color,box-shadow] duration-100 min-h-20 resize-y"
+									placeholder="Short description of the training material"
+									bind:value={form.description}></textarea>
+							</div>
+
+							<div>
+								<TextInput
+									id="content-duration"
+									type="number"
+									label="Duration (minutes)"
+									placeholder="e.g. 30"
+									bind:value={form.duration}
+									schema={durationSchema}
+									bind:invalid={invalid.duration} />
+							</div>
+
+							<div>
+								<TagCombobox
+									{processId}
+									bind:selected={form.tags}
+									label="Tags"
+									placeholder="Search and select tags…"
+									disabled={submitting}
+									bind:finalizeTags
+									allowCreation={true} />
+							</div>
+						</div>
+
+						{#if !step1Valid}
+							<!-- : Overlay blocks interaction with step 2 until step 1 is completed; content stays visible underneath -->
+							<div
+								class="absolute inset-0 bg-surface-container/80 text-on-surface-variant backdrop-blur-[2px] rounded-md flex flex-col items-center justify-center gap-1.5 text-center px-4"
+							>
+<!-- 								<Lock size={18} />
+								<span class="text-sm font-medium">
+									Complete step 1 to continue
+								</span> -->
+							</div>
+						{/if}
+					</div>
+
+					<div class="flex justify-end gap-3 pt-2">
+						<Button type="button" variant="ghost" onclick={onClose}>Cancel</Button>
+						<Button type="submit" disabled={submitting || !formValid}>
+							{submitting
+								? phase === "uploading"
+									? "Uploading…"
+									: mode === "create"
+										? "Creating…"
+										: "Saving…"
+								: mode === "create"
+									? "Create Content"
+									: "Save Changes"}
+						</Button>
+					</div>
+				</div>
 			</div>
-		</form>
+		</div>
+	</form>
 	</div>
 </div>

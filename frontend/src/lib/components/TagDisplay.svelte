@@ -26,7 +26,7 @@
 	<div class="flex flex-wrap items-center gap-1.5">
 		{#each shown as tag (tag.id)}
 			<span
-				class="font-medium rounded-sm {sizeClasses} bg-surface-container-highest text-primary shadow"
+				class="font-medium rounded-sm {sizeClasses} bg-primary text-surface shadow"
 			>
 				<!-- class="font-medium rounded-sm {sizeClasses} bg-[hsla(from_var(--tag-color)_h_25%_l/20%)] text-(--tag-color) " -->
 				<!-- style="--tag-color: {tag.color}" -->

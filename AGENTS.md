@@ -240,7 +240,7 @@ See `shared/api-client-plugin/README.md` for implementation details.
     - **One line per comment — no hard wrapping.** Svelte files are soft-wrapped in editors; let the comment sit on a single line regardless of length. The only exception is a genuine multi-sentence function docstring where line breaks carry meaning.
     - **Drop unhelpful implementation restatements** like "converted to number on submit" or "null means no replacement was picked". The code already says that.
     - **In-HTML comments** use the format `<!-- : <comment> -->` (note the colon-space after `<!--`). Use them sparingly — only as visual anchors for large element groups whose role is easy to lose context of (e.g. `<!-- : Form actions: cancel + submit -->` above a row of phase-driven buttons). Do **not** annotate small/individual components like a Button, TextInput, or a single form field; the label text is self-documenting.
-- **Typecheck/Linting/Formatting order**: `bun run fmt` followed by `bun run check` followed by `bun run lint`
+- **Typecheck/Linting/Formatting order**: `bun run fmt` followed by `bun run check` followed by `bun run lint`. Do not try to run these any of the source tools through bunx/npx.
 
 ## Conventions & Style
 

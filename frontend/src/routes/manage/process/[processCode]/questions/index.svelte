@@ -9,6 +9,7 @@
 	import type { z } from "zod";
     import { Sparkles, Vault, Warehouse } from "@lucide/svelte";
     import Button from "@/lib/components/Button.svelte";
+    import { onMount } from "svelte";
 
 	type Question = z.infer<typeof QuestionSchema>;
 
@@ -16,7 +17,7 @@
 	const process = $derived(ctx.process()!);
 
 	type Tab = "bank" | "ai";
-	let activeTab = $state<Tab>("bank");
+	let activeTab = $derived(readHash());
 
 	// Shared modal state. The QuestionForm (create/edit) and AIGenerateForm live here so both tabs can use them; refreshKey bumps after any save so the active view refetches.
 	let showCreateForm = $state(false);
@@ -29,29 +30,14 @@
 	}
 
 	// Sync the active tab with the URL hash on mount + whenever it changes (back/forward, direct links)
-	$effect(() => {
-		activeTab = readHash();
-		const onHashChange = () => {
-			activeTab = readHash();
-		};
+	onMount(() => {
+		const onHashChange = () => { activeTab = readHash(); };
 		window.addEventListener("hashchange", onHashChange);
 		return () => window.removeEventListener("hashchange", onHashChange);
-	});
+	})
 
 	function setTab(tab: Tab) {
 		window.location.hash = tab === "bank" ? "" : tab;
-	}
-
-	function openCreate() {
-		showCreateForm = true;
-	}
-
-	function openEdit(q: Question) {
-		editingQuestion = q;
-	}
-
-	function openGenerate() {
-		showAIForm = true;
 	}
 
 	// Bump refreshKey so whichever view is mounted (and remounted on tab switch) refetches after a save
@@ -95,15 +81,15 @@
 		<BankView
 			processId={process.id}
 			refreshKey={refreshKey}
-			onEditQuestion={openEdit}
-			onCreate={openCreate}
-			onGenerate={openGenerate} />
+			onEditQuestion={(q) => editingQuestion = q}
+			onCreate={() => showCreateForm = true}
+			onGenerate={() => showAIForm = true} />
 	{:else}
 		<AIGenerationsView
 			processId={process.id}
 			processCode={process.code}
 			refreshKey={refreshKey}
-			onGenerate={openGenerate} />
+			onGenerate={() => showAIForm = true} />
 	{/if}
 </div>
 

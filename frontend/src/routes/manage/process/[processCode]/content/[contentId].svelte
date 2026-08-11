@@ -13,6 +13,7 @@
 	import type { ContentSchema } from "@lms/shared/spec/content.spec";
 	import type { GeneratedTagSchema } from "@lms/shared/spec/tag.spec";
 	import type { z } from "zod";
+	import { statusValue } from "@/utils";
     import { Check, ChevronDown, Fullscreen, Sparkles, X } from "@lucide/svelte";
 
 	type Content = z.infer<typeof ContentSchema>;
@@ -97,13 +98,6 @@
 		Intermediate: "bg-tertiary-container text-on-tertiary-container",
 		Advanced: "bg-error-container text-on-error-container",
 	};
-
-	function statusValue(s: string): "completed" | "in-progress" | "overdue" | "pending" {
-		if (s === "Published") return "completed";
-		if (s === "Draft") return "in-progress";
-		if (s === "Archived") return "overdue";
-		return "pending";
-	}
 
 	function formatDuration(mins?: number | null): string {
 		if (!mins) return "—";

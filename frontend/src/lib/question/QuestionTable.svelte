@@ -3,6 +3,7 @@
 	import type { QuestionSchema } from "@lms/shared/spec/question.spec";
 	import type { z } from "zod";
 	import { publishStatusValues } from "@lms/shared/enums";
+	import { statusValue } from "@/utils";
     import { Check, CheckCheck, ChevronRight, ChevronsRight, Copy, PenLine, Plane, Rocket, Send, Sparkles, Star, StarHalf, Stars, Trash, type LucideIcon } from "@lucide/svelte";
     import Tooltip from "../components/Tooltip.svelte";
     import Button from "../components/Button.svelte";
@@ -35,12 +36,6 @@
 	// initially map all question ids to false
 	let expandedIdMap = $state<Record<string, boolean>>(Object.fromEntries(untrack(() => questions).map(q => [q.id, false])));
 
-	const STATUS_ROW_STYLES: Record<Question['status'], string> = {
-		Draft: "bg-warning-container/20 hover:bg-warning-container-high/50 text-on-warning-container",
-		Published: "bg-success-container/20 hover:bg-success-container-high/50 text-on-success-container",
-		Archived: "bg-error-container/20 hover:bg-error-container-high/50 text-on-error-container",
-		Deleted: ""
-	};
 	const DIFFICULTY_STYLES: Record<Question['difficulty'], string> = {
 		Beginner: "bg-success-container text-on-success-container",
 		Intermediate: "bg-warning-container text-on-warning-container",
@@ -51,14 +46,6 @@
 		Intermediate: Plane,
 		Advanced: Rocket,
 	};
-
-	// This function exists to reuse the StatusBadge component (to decide the color/variant of the badge, the label is set explicitly)
-	function statusValue(s: Question["status"]): "completed" | "in-progress" | "overdue" | "pending" {
-		if (s === "Published") return "completed";
-		if (s === "Draft") return "in-progress";
-		if (s === "Archived") return "overdue";
-		return "pending";
-	}
 
 	function isAI(q: Question): boolean {
 		return q.generatedSessionId !== null;
@@ -90,7 +77,7 @@
 		<tbody>
 			{#each questions as q (q.id)}
 				{@const Icon = DIFFICULTY_ICONS[q.difficulty]}
-				<tr class="border-b border-outline-variant nth-last-[2]:border-b-0 transition-colors cursor-pointer group z-0 hover:bg-surface-container-high duration-75"
+				<tr class="border-b border-outline-variant nth-last-[2]:border-b-0 transition-colors cursor-pointer group z-0 hover:bg-surface-container-highest duration-75"
 					onclick={() => {expandedIdMap[q.id] = !expandedIdMap[q.id]}}
 
 				>
@@ -118,15 +105,9 @@
 							{q.difficulty}
 						</span> -->
 						<div class="flex flex-nowrap gap-0.5 justify-center align-middle h-full">
-							<div class="rounded-xs {DIFFICULTY_STYLES[q.difficulty]} w-3 h-1">
-								
-							</div>
-							<div class="rounded-xs {DIFFICULTY_STYLES[q.difficulty]} w-3 h-1 {q.difficulty === 'Beginner' ? "bg-surface-variant!" : ""}">
-								
-							</div>
-							<div class="rounded-xs {DIFFICULTY_STYLES[q.difficulty]} w-3 h-1 {q.difficulty !== 'Advanced' ? "bg-surface-variant!" : ""}">
-								
-							</div>
+							<div class="rounded-xs {DIFFICULTY_STYLES[q.difficulty]} w-3 h-1"></div>
+							<div class="rounded-xs {DIFFICULTY_STYLES[q.difficulty]} w-3 h-1 {q.difficulty === 'Beginner' ? "bg-primary/25!" : ""}"></div>
+							<div class="rounded-xs {DIFFICULTY_STYLES[q.difficulty]} w-3 h-1 {q.difficulty !== 'Advanced' ? "bg-primary/25!" : ""}"></div>
 						</div>
 					</td>
 					<td class="py-3 px-4 align-center text-on-surface-variant w-10">{q.maxMarks ?? "—"}</td>
@@ -234,27 +215,20 @@
 				{@render smallcapsHeader("Type")}
 				Subjective — graded against the guideline.
 			</p>
-		{/if}
-		<div class="col-start-2 col-end-2 grid grid-cols-subgrid gap-4">
-			{#if q.type === "Objective"}
-				<p class="text-sm text-on-surface-variant">
-					<!-- <span class="font-semibold text-fg">Correct answer:</span> -->
-					{@render smallcapsHeader("Correct Answer")}
-					{q.options.filter(o => o.isCorrect).map(o => o.text).join(", ")}
-				</p>
-			{/if}
-			{#if q.correctAnswerNote}
-				<p class="text-sm text-on-surface-variant">
-					<!-- <span class="font-semibold text-fg">Note:</span> -->
-					{@render smallcapsHeader("Note")}
-					{q.correctAnswerNote}
-				</p>
-			{/if}
 			{#if q.subjectiveGuideline}
 				<p class="text-sm text-on-surface-variant">
 					<!-- <span class="font-semibold">Guideline:</span> -->
 					{@render smallcapsHeader("Guideline")}
 					{q.subjectiveGuideline}
+				</p>
+			{/if}
+		{/if}
+		<div class="col-start-2 col-end-2 grid grid-cols-subgrid gap-4">
+			{#if q.correctAnswerNote}
+				<p class="text-sm text-on-surface-variant">
+					<!-- <span class="font-semibold text-fg">Note:</span> -->
+					{@render smallcapsHeader("Note")}
+					{q.correctAnswerNote}
 				</p>
 			{/if}
 		</div>

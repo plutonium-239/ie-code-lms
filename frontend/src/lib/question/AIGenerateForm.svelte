@@ -5,10 +5,12 @@
 	import { toast } from "@/lib/toast/toast.svelte";
 	import { z as zMini } from "zod/mini";
 	import { untrack } from "svelte";
+	import { fade } from "svelte/transition";
 	import type { ContentSchema } from "@lms/shared/spec/content.spec";
 	import type { TagSchema } from "@lms/shared/spec/tag.spec";
 	import type { z } from "zod";
     import TagCombobox from "../components/TagCombobox.svelte";
+    import { Check } from "@lucide/svelte";
 
 	type Content = z.infer<typeof ContentSchema>;
 	type Tag = z.infer<typeof TagSchema>;
@@ -29,7 +31,6 @@
 		numHard: "0",
 		tags: [] as Tag[]
 	});
-	let formTags = $state<string[]>([]);
 	let formContentIds = $state<string[]>([]);
 
 	// Per-field validity flags, synced from TextInput via bind:invalid
@@ -39,6 +40,37 @@
 	let tags = $state<Tag[]>([]);
 	let content = $state<Content[]>([]);
 	let loadingOptions = $state(false);
+
+	// Pseudo-feedback phases cycled while the generation request is in flight; durations are rough guesses of relative weight, the last phase holds until the server responds
+	const phases = [
+		{ label: "Fetching reference files", duration: 1800 },
+		{ label: "Reading & understanding content", duration: 2600 },
+		{ label: "Contextualizing to your topics", duration: 1200 },
+		{ label: "Formulating questions", duration: 4000 },
+		{ label: "Calibrating difficulty", duration: 2200 },
+		{ label: "Final review", duration: Infinity },
+	];
+	let phaseIndex = $state(0);
+
+	// Timer-driven phase ticker; restarts from phase 0 on each submission and parks on the last phase
+	$effect(() => {
+		if (!submitting) return;
+		phaseIndex = 0;
+		let cancelled = false;
+		let timeout: ReturnType<typeof setTimeout>;
+		const advance = (i: number) => {
+			if (cancelled || i >= phases.length - 1) return;
+			timeout = setTimeout(() => {
+				phaseIndex = i + 1;
+				advance(i + 1);
+			}, phases[i].duration);
+		};
+		advance(0);
+		return () => {
+			cancelled = true;
+			clearTimeout(timeout);
+		};
+	});
 
 	// Per-field zod mini schemas (non-negative integers; empty allowed since defaults to 0)
 	const countSchema = zMini.string().check(
@@ -82,7 +114,7 @@
 					numEasy: Number(form.numEasy),
 					numMedium: Number(form.numMedium),
 					numHard: Number(form.numHard),
-					tags: formTags.length ? formTags : undefined,
+					tags: form.tags.length ? form.tags.map(t => t.id) : undefined,
 					contentIds: formContentIds.length ? formContentIds : undefined,
 				},
 			});
@@ -111,7 +143,7 @@
 	role="presentation"
 >
 	<div
-		class="w-full max-w-xl max-h-[88vh] overflow-y-auto bg-surface-container border border-outline-variant rounded-md p-6"
+		class={["w-full max-w-xl max-h-[88vh] overflow-y-auto bg-surface-container border border-outline-variant rounded-md", submitting ? "p-0" : "p-6"]}
 		onclick={e => e.stopPropagation()}
 		onkeydown={() => {}}
 		role="dialog"
@@ -119,6 +151,53 @@
 		aria-labelledby="ai-generate-title"
 		tabindex="-1"
 	>
+		{#if submitting}
+			<!-- : Aurora generation view: ambient drifting blobs behind a phase checklist -->
+			<div class="relative overflow-hidden min-h-104 flex flex-col justify-center px-8 py-10 bg-surface-container-low" transition:fade={{ duration: 300 }}>
+				<div class="absolute -top-24 -left-20 size-88 rounded-full bg-primary opacity-20 blur-2xl will-change-transform motion-reduce:animate-none animate-[aurora-drift-1_7s_ease-in-out_infinite_alternate]"></div>
+				<div class="absolute -bottom-32 -right-24 size-88 rounded-full bg-secondary opacity-20 blur-2xl will-change-transform motion-reduce:animate-none animate-[aurora-drift-2_9s_ease-in-out_infinite_alternate]"></div>
+				<div class="absolute top-[10%] left-[50%] size-64 rounded-full bg-primary-fixed-dim opacity-15 blur-2xl will-change-transform motion-reduce:animate-none animate-[aurora-drift-3_6s_ease-in-out_infinite_alternate]"></div>
+
+				<div class="relative z-10">
+					<h3 class="font-display text-lg font-bold text-fg text-center mb-1">Generating your questions</h3>
+					<p class="text-xs text-on-surface-variant text-center mb-8">This usually takes under a minute.</p>
+
+					<ul class="relative space-y-3 max-w-xs mx-auto">
+						{#each phases as phase, i (phase.label)}
+							<li
+								class={[
+									"relative flex items-center gap-3 text-sm transition-colors duration-500",
+									i < phaseIndex ? "text-on-surface-variant" : i === phaseIndex ? "text-fg font-semibold" : "text-on-surface-variant/40",
+								]}
+							>
+								{#if i < phases.length - 1}
+									<span
+										class={[
+											"absolute left-[9.5px] top-4 h-5 w-px transition-colors duration-500",
+											i < phaseIndex ? "bg-primary/50" : "bg-outline-variant/50",
+										]}
+									></span>
+								{/if}
+								<span class="relative flex h-5 w-5 items-center justify-center">
+									{#if i < phaseIndex}
+										<div class="text-primary ml-0.5 mb-0.5" in:fade={{ duration: 300 }}>
+											<Check size={18} />
+										</div>
+									{:else if i === phaseIndex}
+										<span class="h-2 w-2 rounded-full bg-primary motion-reduce:animate-none animate-[aurora-dot-pulse_1.4s_ease-in-out_infinite]"></span>
+									{:else}
+										<span class="h-2 w-2 rounded-full border border-outline-variant"></span>
+									{/if}
+								</span>
+								<span>
+									{phase.label}{#if i === phaseIndex}<span class="motion-reduce:after:animate-none after:content-[''] after:animate-[phase-ellipsis_1.4s_steps(4,end)_infinite]"></span>{/if}
+								</span>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			</div>
+		{:else}
 		<div class="flex items-center justify-between mb-6">
 			<h3 id="ai-generate-title" class="font-display text-lg font-bold text-fg">
 				Generate Questions with AI
@@ -220,5 +299,62 @@
 				</Button>
 			</div>
 		</form>
+		{/if}
 	</div>
 </div>
+
+<style>
+	@keyframes -global-aurora-drift-1 {
+		from {
+			transform: translate(0, 0) scale(1);
+		}
+		to {
+			transform: translate(5rem, 4rem) scale(1.3);
+		}
+	}
+
+	@keyframes -global-aurora-drift-2 {
+		from {
+			transform: translate(0, 0) scale(1.1);
+		}
+		to {
+			transform: translate(-6rem, -4rem) scale(0.85);
+		}
+	}
+
+	@keyframes -global-aurora-drift-3 {
+		from {
+			transform: translate(0, 0) scale(0.9) rotate(0deg);
+		}
+		to {
+			transform: translate(4rem, -3rem) scale(1.1) rotate(45deg);
+		}
+	}
+
+	@keyframes -global-aurora-dot-pulse {
+		0%,
+		100% {
+			transform: scale(1);
+			opacity: 1;
+		}
+		50% {
+			transform: scale(1.6);
+			opacity: 0.5;
+		}
+	}
+
+	@keyframes -global-phase-ellipsis {
+		0% {
+			content: "";
+		}
+		25% {
+			content: ".";
+		}
+		50% {
+			content: "..";
+		}
+		75% {
+			content: "...";
+		}
+	}
+</style>

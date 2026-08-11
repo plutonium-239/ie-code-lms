@@ -4,6 +4,7 @@
 	import type { TaskSchema } from "@lms/shared/spec/task.spec";
 	import type { QuestionSchema } from "@lms/shared/spec/question.spec";
 	import type { z } from "zod";
+	import { statusValue } from "@/utils";
 
 	type Task = z.infer<typeof TaskSchema>;
 	type Question = z.infer<typeof QuestionSchema>;
@@ -53,13 +54,6 @@
 		} finally {
 			loading = false;
 		}
-	}
-
-	function statusValue(s: string): "completed" | "in-progress" | "overdue" | "pending" {
-		if (s === "Published") return "completed";
-		if (s === "Draft") return "in-progress";
-		if (s === "Archived") return "overdue";
-		return "pending";
 	}
 
 	function correctOptions(q: Question): string {

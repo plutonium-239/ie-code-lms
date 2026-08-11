@@ -14,6 +14,7 @@
 	import type { ContentSchema } from "@lms/shared/spec/content.spec";
 	import type { z } from "zod";
 	import { publishStatusValues } from "@lms/shared/enums";
+	import { statusValue, type BadgeStatus } from "@/utils";
 
 	type Session = z.infer<typeof GeneratedSessionSchema>;
 	type Question = z.infer<typeof QuestionSchema>;
@@ -70,14 +71,7 @@
 		}
 	}
 
-	function statusValue(s: string): "completed" | "in-progress" | "overdue" | "pending" {
-		if (s === "Published") return "completed";
-		if (s === "Draft") return "in-progress";
-		if (s === "Archived") return "overdue";
-		return "pending";
-	}
-
-	function sessionState(qs: Question[]): { label: string; status: "completed" | "in-progress" | "overdue" | "pending" } {
+	function sessionState(qs: Question[]): { label: string; status: BadgeStatus } {
 		if (qs.length === 0) return { label: "Empty", status: "pending" };
 		const statuses = new Set(qs.map(q => q.status));
 		if (statuses.size === 1) {

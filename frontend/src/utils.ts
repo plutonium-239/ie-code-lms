@@ -1,17 +1,29 @@
 // Helpers for direct-to-S3 uploads via presigned URLs (see docs/flows/upload-pipeline.md).
 
-import type { uploadUseCaseValues } from "@lms/shared/enums";
+import type { publishStatusValues, uploadUseCaseValues } from "@lms/shared/enums";
 
 import { client } from "./api/api-client";
 
 export type UploadUseCase = (typeof uploadUseCaseValues)[number];
 
+export type BadgeStatus = "completed" | "in-progress" | "overdue" | "pending";
+type PublishStatus = (typeof publishStatusValues)[number];
+
+// Maps a publish-status enum value to the StatusBadge variant that matches its semantics.
+// "Deleted" has no natural badge mapping, so it falls through to "pending".
+export function statusValue(s: PublishStatus): BadgeStatus {
+    if (s === "Published") return "completed";
+    if (s === "Draft") return "in-progress";
+    if (s === "Archived") return "overdue";
+    return "pending";
+}
+
 // Must match MAX_FILE_SIZE in backend/src/modules/upload.ts
 export const MAX_UPLOAD_SIZE = 200 * 1024 * 1024;
 
-// The frontend and the media CDN are served from the same domain, so an S3 key resolves at /media/<key>.
+// The frontend and the media CDN are served from the same domain, so an S3 key resolves directly.
 export function assetUrl(s3Key: string): string {
-    return `/media/${s3Key}`;
+    return `/${s3Key}`;
 }
 
 // PUT content to a presigned S3 URL. The Content-Type is signed as a query parameter in the URL,
