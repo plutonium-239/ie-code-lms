@@ -167,11 +167,11 @@
 			const [bankRes, inlineRes, sessionsRes, tagsRes] = await Promise.all([
 				client.question.process.$get({
 					param: { process_id: processId },
-					query: { source: "Bank", status: "Published", limit: 9999 },
+					query: { source: "Manual", status: "Published", limit: 9999 },
 				}),
 				client.question.process.$get({
 					param: { process_id: processId },
-					query: { source: "Inline", status: "Published", limit: 9999 },
+					query: { source: "AI", status: "Published", limit: 9999 },
 				}),
 				client.generatedSession.all.$get({ param: { process_id: processId } }),
 				client.tag.process.$get({ param: { process_id: processId }, query: {} }),

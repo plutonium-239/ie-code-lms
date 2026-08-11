@@ -4,6 +4,7 @@
 	import FilterPills from "@/lib/components/FilterPills.svelte";
 	import Button from "@/lib/components/Button.svelte";
 	import Avatar from "@/lib/components/Avatar.svelte";
+	import Pagination from "@/lib/components/Pagination.svelte";
 	import { getProcessContext } from "@/lib/process/ProcessContext.svelte";
 	import AddUserForm from "@/lib/user/AddUserForm.svelte";
 	import { client } from "@/api/api-client";
@@ -17,6 +18,8 @@
 	const ctx = getProcessContext();
 	const process = $derived(ctx.process()!);
 
+	const PAGE_SIZE = 20;
+
 	// User list + UI state
 	let items = $state<User[]>([]);
 	let loading = $state(true);
@@ -25,40 +28,28 @@
 
 	let searchValue = $state("");
 	let activeRole = $state("all");
+	let page = $state(1);
 	let showAddUser = $state(false);
+
+	// Debounced search — the fetch $effect watches debouncedSearch, but the debounce itself is event-driven (onSearch)
+	let debouncedSearch = $state("");
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const roleFilters = [{ value: "all", label: "All" }, ...userRoleValues.map(v => ({ value: v, label: v }))];
 
-	// Role → badge color tokens
 	const ROLE_STYLES: Record<Role, string> = {
 		Admin: "bg-error-container text-on-error-container",
 		Trainer: "bg-tertiary-container text-on-tertiary-container",
 		Trainee: "bg-secondary-container text-on-secondary-container",
 	};
 
-	const roleCounts = $derived.by(() => {
-		const counts: Record<string, number> = { Admin: 0, Trainer: 0, Trainee: 0 };
-		for (const u of items) counts[u.role] = (counts[u.role] ?? 0) + 1;
-		return counts;
-	});
-
-	// Users after role + search filters are applied client-side
-	const filtered = $derived.by(() => {
-		const q = searchValue.trim().toLowerCase();
-		return items.filter(u => {
-			if (activeRole !== "all" && u.role !== activeRole) return false;
-			if (!q) return true;
-			return (
-				u.name.toLowerCase().includes(q) ||
-				u.empId.toLowerCase().includes(q) ||
-				(u.email ?? "").toLowerCase().includes(q)
-			);
-		});
-	});
-
 	function formatDate(iso: string): string {
 		return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 	}
+
+	$effect(() => {
+		void fetchUsers();
+	});
 
 	async function fetchUsers() {
 		loading = true;
@@ -66,7 +57,12 @@
 		try {
 			const res = await client.user.process.$get({
 				param: { process_id: process.id },
-				query: { limit: 9999 },
+				query: {
+					page,
+					limit: PAGE_SIZE,
+					...(debouncedSearch.trim() && { query: debouncedSearch.trim() }),
+					...(activeRole !== "all" && { role: activeRole as Role }),
+				},
 			});
 			if (res.status === 200) items = res.data as User[];
 			else loadError = "Failed to load users.";
@@ -82,10 +78,6 @@
 		await fetchUsers();
 		refreshing = false;
 	}
-
-	$effect(() => {
-		void fetchUsers();
-	});
 </script>
 
 <svelte:head>
@@ -102,13 +94,13 @@
 			value={searchValue}
 			placeholder="Search name, email, emp ID…"
 			ariaLabel="Search users"
-			oninput={v => (searchValue = v)} />
+			oninput={v => { searchValue = v; page = 1; clearTimeout(searchTimer); searchTimer = setTimeout(() => (debouncedSearch = v), 300); }} />
 		<FilterPills
 			options={roleFilters}
 			active={activeRole}
 			label="Role"
 			ariaLabel="Filter by role"
-			onselect={v => (activeRole = v)} />
+			onselect={v => { activeRole = v; page = 1; }} />
 		<div class="ml-auto flex items-center gap-2">
 			<Button variant="secondary" onclick={handleRefresh} disabled={refreshing}>
 				{refreshing ? "Refreshing…" : "Refresh"}
@@ -116,11 +108,6 @@
 			<Button onclick={() => (showAddUser = true)}>Add User</Button>
 		</div>
 	</div>
-
-	<p class="text-xs text-on-surface-variant mb-6">
-		Showing {filtered.length} of {items.length} user{items.length === 1 ? "" : "s"}
-		· {roleCounts.Admin} Admin, {roleCounts.Trainer} Trainer, {roleCounts.Trainee} Trainee
-	</p>
 
 	{#if loading}
 		<div class="bg-surface-container border border-outline-variant rounded-md divide-y divide-outline-variant">
@@ -132,10 +119,10 @@
 		<div class="rounded-md px-5 py-4 text-sm leading-relaxed bg-error-container text-on-error-container">
 			{loadError}
 		</div>
-	{:else if filtered.length === 0}
+	{:else if items.length === 0}
 		<div class="bg-surface-container rounded-md p-10 text-center">
 			<p class="text-sm text-on-surface-variant">
-				{items.length === 0 ? "No users enrolled in this Process yet." : "No users match your filters."}
+				No users match your filters.
 			</p>
 		</div>
 	{:else}
@@ -149,7 +136,7 @@
 				<span>Joined</span>
 			</div>
 			<div class="divide-y divide-outline-variant">
-				{#each filtered as u (u.id)}
+				{#each items as u (u.id)}
 					<div class="grid grid-cols-1 md:grid-cols-[2fr_1.5fr_1fr_1.5fr_1fr] gap-x-4 gap-y-2 px-6 py-4 items-center hover:bg-surface-container-high/60 transition-colors">
 						<div class="flex items-center gap-3 min-w-0">
 							<Avatar name={u.name} />
@@ -186,6 +173,7 @@
 				{/each}
 			</div>
 		</div>
+		<Pagination {page} limit={PAGE_SIZE} total={items.length} onPageChange={(p: number) => (page = p)} />
 	{/if}
 
 	{#if showAddUser}

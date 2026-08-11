@@ -49,7 +49,7 @@
 				client.generatedSession.all.$get({ param: { process_id: process.id } }),
 				client.question.process.$get({
 					param: { process_id: process.id },
-					query: { source: "Inline", limit: 9999 },
+					query: { source: "AI", limit: 9999 },
 				}),
 				client.tag.process.$get({ param: { process_id: process.id }, query: {} }),
 				client.content.process.$get({ param: { process_id: process.id }, query: {} }),

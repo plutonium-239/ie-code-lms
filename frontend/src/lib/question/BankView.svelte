@@ -2,18 +2,27 @@
 	import SearchInput from "@/lib/components/SearchInput.svelte";
 	import FilterPills from "@/lib/components/FilterPills.svelte";
 	import Button from "@/lib/components/Button.svelte";
+	import Pagination from "@/lib/components/Pagination.svelte";
+	import TagCombobox from "@/lib/components/TagCombobox.svelte";
+	import ContentCombobox from "@/lib/components/ContentCombobox.svelte";
 	import QuestionTable from "@/lib/question/QuestionTable.svelte";
 	import { client } from "@/api/api-client";
 	import { toast } from "@/lib/toast/toast.svelte";
 	import type { QuestionSchema } from "@lms/shared/spec/question.spec";
-	import type { number, z } from "zod";
+	import type { GeneratedSessionSchema } from "@lms/shared/spec/generated-session.spec";
+	import type { ContentSchema } from "@lms/shared/spec/content.spec";
+	import type { TagSchema } from "@lms/shared/spec/tag.spec";
+	import type { z } from "zod";
 	import { difficultyLevelValues, publishStatusValues, questionTypeValues } from "@lms/shared/enums";
-    import { Plus, Sparkle, Sparkles } from "@lucide/svelte";
+    import { Plus, Sparkles } from "@lucide/svelte";
 
 	type Question = z.infer<typeof QuestionSchema>;
-	type QuestionType = (typeof questionTypeValues)[number];
-	type Difficulty = (typeof difficultyLevelValues)[number];
-	type Status = (typeof publishStatusValues)[number];
+	type QuestionType = Question["type"];
+	type Difficulty = Question["difficulty"];
+	type Status = Question["status"];
+	type Tag = z.infer<typeof TagSchema>;
+	type Content = z.infer<typeof ContentSchema>;
+	type Session = z.infer<typeof GeneratedSessionSchema>;
 
 	type Props = {
 		processId: string;
@@ -25,12 +34,19 @@
 
 	let { processId, refreshKey, onEditQuestion, onCreate, onGenerate }: Props = $props();
 
+	const PAGE_SIZE = 20;
+
 	let items = $state<Question[]>([]);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let actioningId = $state<string | null>(null);
 
 	let searchValue = $state("");
+
+	// Tag / content multi-select filters; content filtering uses generated-session contentIds (client-side, no backend equivalent)
+	let filterTags = $state<Tag[]>([]);
+	let filterContent = $state<Content[]>([]);
+	let sessions = $state<Session[]>([]);
 
 	const sourceFilters = [
 		{ value: "all", label: "All" },
@@ -51,7 +67,13 @@
 	] as const;
 	let activeDifficulty = $state<typeof difficultyFilters[number]["value"]>("all");
 
-	// Initial load, and refetch when the parent bumps refreshKey (e.g. after an edit/duplicate)
+	let page = $state(1);
+
+	// Debounced search — the fetch $effect watches debouncedSearch, but the debounce itself is event-driven (onSearch)
+	let debouncedSearch = $state("");
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+	// Initial load + refetch on filter/page change. Sessions are loaded once (for content filtering) and refreshed alongside.
 	$effect(() => {
 		refreshKey;
 		void fetchQuestions();
@@ -61,12 +83,25 @@
 		loading = true;
 		loadError = null;
 		try {
-			const res = await client.question.process.$get({
-				param: { process_id: processId },
-				query: { limit: 9999 },
-			});
-			if (res.status === 200) items = res.data as Question[];
+			const [questionsRes, sessionsRes] = await Promise.all([
+				client.question.process.$get({
+					param: { process_id: processId },
+					query: {
+						page,
+						limit: PAGE_SIZE,
+						...(debouncedSearch.trim() && { query: debouncedSearch.trim() }),
+						...(activeSource !== "all" && { source: activeSource }),
+						...(activeType !== "all" && { type: activeType as QuestionType }),
+						...(activeStatus !== "all" && { status: activeStatus as Status }),
+						...(activeDifficulty !== "all" && { difficulty: activeDifficulty as Difficulty }),
+						...(filterTags.length > 0 && { tagIds: filterTags.map(t => t.id) }),
+					},
+				}),
+				client.generatedSession.all.$get({ param: { process_id: processId } }),
+			]);
+			if (questionsRes.status === 200) items = questionsRes.data as Question[];
 			else loadError = "Failed to load questions.";
+			if (sessionsRes.status === 200) sessions = sessionsRes.data as Session[];
 		} catch {
 			loadError = "Unable to reach the server.";
 		} finally {
@@ -74,18 +109,20 @@
 		}
 	}
 
-	const filtered = $derived(
-		items.filter(q => {
-			if (activeSource === "Manual" && q.generatedSessionId !== null) return false;
-			if (activeSource === "AI" && q.generatedSessionId === null) return false;
-			if (activeType !== "all" && q.type !== (activeType as QuestionType)) return false;
-			if (activeStatus !== "all" && q.status !== (activeStatus as Status)) return false;
-			if (activeDifficulty !== "all" && q.difficulty !== (activeDifficulty as Difficulty)) return false;
-			if (searchValue.trim()) {
-				return q.text.toLowerCase().includes(searchValue.toLowerCase());
-			}
-			return true;
-		}),
+	// Map of generatedSessionId → set of contentIds, so questions can be filtered by the reference content of the session that produced them
+	const sessionContentMap = $derived(
+		new Map(sessions.map(s => [s.id, new Set(s.contentIds)] as const)),
+	);
+
+	// Content filter has no backend equivalent — applied client-side on top of the server-filtered page
+	const displayItems = $derived(
+		filterContent.length === 0
+			? items
+			: items.filter(q => {
+					if (!q.generatedSessionId) return false;
+					const ids = sessionContentMap.get(q.generatedSessionId);
+					return ids ? filterContent.some(c => ids.has(c.id)) : false;
+				}),
 	);
 
 	async function changeStatus(q: Question, status: Status) {
@@ -130,7 +167,7 @@
 				},
 			});
 			if (res.status === 201) {
-				items = [res.data, ...items];
+				await fetchQuestions();
 				toast.success({ description: "Question duplicated." });
 			} else {
 				toast.error({ description: "Failed to duplicate question." });
@@ -148,49 +185,53 @@
 		value={searchValue}
 		placeholder="Search by text…"
 		ariaLabel="Search questions"
-		oninput={v => (searchValue = v)} />
+		oninput={v => { searchValue = v; page = 1; clearTimeout(searchTimer); searchTimer = setTimeout(() => (debouncedSearch = v), 300); }} />
 	<FilterPills
 		options={sourceFilters}
 		active={activeSource}
 		label="Source"
 		ariaLabel="Filter by source"
-		onselect={v => (activeSource = v)} />
+		onselect={v => { activeSource = v; page = 1; }} />
 	<FilterPills
 		options={typeFilters}
 		active={activeType}
 		label="Type"
 		ariaLabel="Filter by type"
-		onselect={v => (activeType = v)} />
+		onselect={v => { activeType = v; page = 1; }} />
 	<FilterPills
 		options={statusFilters}
 		active={activeStatus}
 		label="Status"
 		ariaLabel="Filter by status"
-		onselect={v => (activeStatus = v)} />
+		onselect={v => { activeStatus = v; page = 1; }} />
 	<FilterPills
 		options={difficultyFilters}
 		active={activeDifficulty}
 		label="Difficulty"
 		ariaLabel="Filter by difficulty"
-		onselect={v => (activeDifficulty = v)} />
+		onselect={v => { activeDifficulty = v; page = 1; }} />
+</div>
+
+<div class="flex flex-wrap items-center gap-4 mb-6">
+	<div class="w-72">
+		<TagCombobox processId={processId} bind:selected={filterTags} placeholder="Filter by topic…" />
+	</div>
+	<div class="w-72">
+		<ContentCombobox processId={processId} bind:selected={filterContent} placeholder="Filter by content…" />
+	</div>
 </div>
 
 <div class="flex items-center justify-between mb-6">
-	<p class="text-xs text-on-surface-variant">
-		Showing {filtered.length} of {items.length} questions
-	</p>
-	<div class="flex items-center gap-3">
-		<Button variant="secondary" onclick={onGenerate}>
-			<Sparkles size={18} />
-			<span class="bg-linear-to-r from-primary via-tertiary to-primary bg-clip-text text-transparent bg-size-[200%_200%] [animation-play-state:paused] animate-slide-bg hover:[animation-play-state:running] pulsing-glow">
-				Generate with AI
-			</span>
-		</Button>
-		<Button onclick={onCreate}>
-			<Plus size={18}/>
-			Create Question
-		</Button>
-	</div>
+	<Button variant="secondary" onclick={onGenerate}>
+		<Sparkles size={18} />
+		<span class="bg-linear-to-r from-primary via-tertiary to-primary bg-clip-text text-transparent bg-size-[200%_200%] [animation-play-state:paused] animate-slide-bg hover:[animation-play-state:running] pulsing-glow">
+			Generate with AI
+		</span>
+	</Button>
+	<Button onclick={onCreate}>
+		<Plus size={18}/>
+		Create Question
+	</Button>
 </div>
 
 {#if loading}
@@ -203,19 +244,20 @@
 	<div class="rounded-md px-5 py-4 text-sm leading-relaxed bg-error-container text-on-error-container">
 		{loadError}
 	</div>
-{:else if filtered.length === 0}
+{:else if displayItems.length === 0}
 	<div class="bg-surface-container rounded-md p-10 text-center">
 		<p class="text-sm text-on-surface-variant">
 			{items.length === 0
-				? "No questions yet. Create one or generate a set with AI to get started."
-				: "No questions match your filters."}
+				? "No questions match your filters."
+				: "No questions on this page match your content filter."}
 		</p>
 	</div>
 {:else}
 	<QuestionTable
-		questions={filtered}
+		questions={displayItems}
 		{actioningId}
 		{onEditQuestion}
 		onDuplicate={duplicate}
 		onChangeStatus={changeStatus} />
+	<Pagination {page} limit={PAGE_SIZE} total={items.length} onPageChange={(p: number) => (page = p)} />
 {/if}

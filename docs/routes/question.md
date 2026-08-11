@@ -181,7 +181,7 @@ No request body.
 | `process_id`  | `UUID` (path)                                                  | Yes      | Process to list questions for.                                                                        |
 | `page`        | `integer` (query)                                              | No       | Page number for pagination.                                                                           |
 | `limit`       | `integer` (query)                                              | No       | Items per page.                                                                                       |
-| `source`      | `string` (query)                                               | No       | Filter by source (e.g., `"Bank"`, `"Inline"`). Matches `generated_session_id` being null or not null. |
+| `source`      | `enum('Manual' / 'AI')` (query)                                | No       | Filter by source. `"Manual"` matches `generated_session_id` IS NULL; `"AI"` matches IS NOT NULL.    |
 | `type`        | `enum('Objective' / 'Subjective')` (query)                     | No       | Filter by question type.                                                                              |
 | `status`      | `enum('Draft' / 'Published' / 'Archived' / 'Deleted')` (query) | No       | Filter by publication status.                                                                         |
 | `difficulty`  | `enum('Beginner' / 'Intermediate' / 'Advanced')` (query)       | No       | Filter by difficulty.                                                                                 |
@@ -195,8 +195,8 @@ No request body.
 
 **`questions` table**
 - Query by `process_id` = `process_id`.
-- If `source` = `"Bank"`, filter where `generated_session_id` IS NULL.
-- If `source` = `"Inline"`, filter where `generated_session_id` IS NOT NULL.
+- If `source` = `"Manual"`, filter where `generated_session_id` IS NULL.
+- If `source` = `"AI"`, filter where `generated_session_id` IS NOT NULL.
 - If `type` is provided, filter where `type` = `type`.
 - If `status` is provided, filter where `status` = `status`.
 - If `difficulty` is provided, filter where `difficulty` = `difficulty`.

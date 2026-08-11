@@ -26,7 +26,7 @@ No request body.
 | `process_id`  | `UUID` (path)                                   | Yes      | Process to list users for.                                      |
 | `page`        | `integer` (query)                               | No       | Page number for pagination.                                     |
 | `limit`       | `integer` (query)                               | No       | Items per page.                                                 |
-| `query`       | `string` (query)                                | No       | Search filter. Matches name or email containing this substring. |
+| `query`       | `string` (query)                                | No       | Search filter. Matches name, email, or empId containing this substring. |
 | `role`        | `enum('Admin' / 'Trainer' / 'Trainee')` (query) | No       | Filter by role within the process.                              |
 
 #### Database objects touched
@@ -40,7 +40,7 @@ No request body.
 
 **`users` table**
 - Query by `id` IN (the retrieved `user_id` values).
-- If `query` is provided, filter where `name` ILIKE `%query%` OR `email` ILIKE `%query%`.
+- If `query` is provided, filter where `name` ILIKE `%query%` OR `email` ILIKE `%query%` OR `emp_id` ILIKE `%query%`.
 - Apply `LIMIT` and `OFFSET` based on `page` and `limit`.
 
 #### Data transformations

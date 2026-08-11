@@ -4,6 +4,7 @@
 	import FilterPills from "@/lib/components/FilterPills.svelte";
 	import StatusBadge from "@/lib/components/StatusBadge.svelte";
 	import Button from "@/lib/components/Button.svelte";
+	import Pagination from "@/lib/components/Pagination.svelte";
 	import TaskForm from "@/lib/task/TaskForm.svelte";
 	import TaskPreview from "@/lib/task/TaskPreview.svelte";
 	import { getProcessContext } from "@/lib/process/ProcessContext.svelte";
@@ -20,6 +21,8 @@
 	const ctx = getProcessContext();
 	const process = $derived(ctx.process()!);
 
+	const PAGE_SIZE = 20;
+
 	let items = $state<Task[]>([]);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
@@ -28,10 +31,15 @@
 	let searchValue = $state("");
 	let activeType = $state("all");
 	let activeStatus = $state("all");
+	let page = $state(1);
 
 	let showCreateForm = $state(false);
 	let editingTask = $state<Task | null>(null);
 	let previewingTask = $state<Task | null>(null);
+
+	// Debounced search — the fetch $effect watches debouncedSearch, but the debounce itself is event-driven (onSearch)
+	let debouncedSearch = $state("");
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const typeFilters = [{ value: "all", label: "All" }, ...taskTypeValues.map(v => ({ value: v, label: v }))];
 	const statusFilters = [{ value: "all", label: "All" }, ...publishStatusValues.map(v => ({ value: v, label: v }))];
@@ -42,7 +50,6 @@
 		Advanced: "text-error",
 	};
 
-	// Initial load
 	$effect(() => {
 		void fetchTasks();
 	});
@@ -53,7 +60,13 @@
 		try {
 			const res = await client.task.process.$get({
 				param: { process_id: process.id },
-				query: { limit: 9999 },
+				query: {
+					page,
+					limit: PAGE_SIZE,
+					...(debouncedSearch.trim() && { query: debouncedSearch.trim() }),
+					...(activeType !== "all" && { type: activeType as TaskType }),
+					...(activeStatus !== "all" && { status: activeStatus as Status }),
+				},
 			});
 			if (res.status === 200) items = res.data as Task[];
 			else loadError = "Failed to load tasks.";
@@ -63,18 +76,6 @@
 			loading = false;
 		}
 	}
-
-	const filtered = $derived(
-		items.filter(t => {
-			if (activeType !== "all" && t.type !== (activeType as TaskType)) return false;
-			if (activeStatus !== "all" && t.status !== (activeStatus as Status)) return false;
-			if (searchValue.trim()) {
-				const q = searchValue.toLowerCase();
-				return t.title.toLowerCase().includes(q) || (t.description?.toLowerCase().includes(q) ?? false);
-			}
-			return true;
-		}),
-	);
 
 	function statusValue(s: string): "completed" | "in-progress" | "overdue" | "pending" {
 		if (s === "Published") return "completed";
@@ -129,7 +130,7 @@
 				},
 			});
 			if (res.status === 201) {
-				items = [res.data, ...items];
+				await fetchTasks();
 				toast.success({ description: "Task duplicated." });
 			} else {
 				toast.error({ description: "Failed to duplicate task." });
@@ -156,25 +157,22 @@
 			value={searchValue}
 			placeholder="Search by title or description…"
 			ariaLabel="Search tasks"
-			oninput={v => (searchValue = v)} />
+			oninput={v => { searchValue = v; page = 1; clearTimeout(searchTimer); searchTimer = setTimeout(() => (debouncedSearch = v), 300); }} />
 		<FilterPills
 			options={typeFilters}
 			active={activeType}
 			label="Type"
 			ariaLabel="Filter by type"
-			onselect={v => (activeType = v)} />
+			onselect={v => { activeType = v; page = 1; }} />
 		<FilterPills
 			options={statusFilters}
 			active={activeStatus}
 			label="Status"
 			ariaLabel="Filter by status"
-			onselect={v => (activeStatus = v)} />
+			onselect={v => { activeStatus = v; page = 1; }} />
 	</div>
 
 	<div class="flex items-center justify-between mb-6">
-		<p class="text-xs text-on-surface-variant">
-			Showing {filtered.length} of {items.length} tasks
-		</p>
 		<Button onclick={() => (showCreateForm = true)}>Create Task</Button>
 	</div>
 
@@ -188,17 +186,15 @@
 		<div class="rounded-md px-5 py-4 text-sm leading-relaxed bg-error-container text-on-error-container">
 			{loadError}
 		</div>
-	{:else if filtered.length === 0}
+	{:else if items.length === 0}
 		<div class="bg-surface-container rounded-md p-10 text-center">
 			<p class="text-sm text-on-surface-variant">
-				{items.length === 0
-					? "No tasks yet. Build your first assessment to get started."
-					: "No tasks match your filters."}
+				No tasks match your filters.
 			</p>
 		</div>
 	{:else}
 		<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-			{#each filtered as t (t.id)}
+			{#each items as t (t.id)}
 				<div class="bg-surface-container border border-outline-variant rounded-md p-5 flex flex-col">
 					<!-- : Card header: type + state -->
 					<div class="flex items-start justify-between gap-3 mb-3">
@@ -276,6 +272,7 @@
 				</div>
 			{/each}
 		</div>
+		<Pagination {page} limit={PAGE_SIZE} total={items.length} onPageChange={(p: number) => (page = p)} />
 	{/if}
 </div>
 

@@ -5,6 +5,7 @@
 	import StatusBadge from "@/lib/components/StatusBadge.svelte";
 	import TagDisplay from "@/lib/components/TagDisplay.svelte";
 	import Button from "@/lib/components/Button.svelte";
+	import Pagination from "@/lib/components/Pagination.svelte";
 	import ContentForm from "@/lib/content/ContentForm.svelte";
 	import { getProcessContext } from "@/lib/process/ProcessContext.svelte";
 	import { client } from "@/api/api-client";
@@ -12,11 +13,14 @@
 	import { contentTypeValues, publishStatusValues } from "@lms/shared/enums";
 	import type { ContentSchema } from "@lms/shared/spec/content.spec";
 	import type { z } from "zod";
+    import { Plus } from "@lucide/svelte";
 
 	type Content = z.infer<typeof ContentSchema>;
 
 	const ctx = getProcessContext();
 	const process = $derived(ctx.process()!);
+
+	const PAGE_SIZE = 24;
 
 	// Content list + UI state
 	let items = $state<Content[]>([]);
@@ -26,7 +30,12 @@
 	let searchValue = $state("");
 	let activeType = $state("all");
 	let activeStatus = $state("all");
+	let page = $state(1);
 	let showCreateForm = $state(false);
+
+	// Debounced search — the fetch $effect watches debouncedSearch, but the debounce itself is event-driven (onSearch)
+	let debouncedSearch = $state("");
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const typeFilters = [{ value: "all", label: "All" }, ...contentTypeValues.map(v => ({ value: v, label: v }))];
 	const statusFilters = [{ value: "all", label: "All" }, ...publishStatusValues.map(v => ({ value: v, label: v }))];
@@ -47,19 +56,24 @@
 		Advanced: "bg-error-container text-on-error-container",
 	};
 
-	// Initial content load on mount
+	// Refetch whenever any filter or page changes — all filtering is server-side
 	$effect(() => {
 		void fetchContent();
 	});
 
-	// Load all content for this process
 	async function fetchContent() {
 		loading = true;
 		loadError = null;
 		try {
 			const res = await client.content.process.$get({
 				param: { process_id: process.id },
-				query: {},
+				query: {
+					page,
+					limit: PAGE_SIZE,
+					...(debouncedSearch.trim() && { query: debouncedSearch.trim() }),
+					...(activeType !== "all" && { type: activeType as Content["type"] }),
+					...(activeStatus !== "all" && { status: activeStatus as Content["status"] }),
+				},
 			});
 			if (res.status === 200) items = res.data as Content[];
 			else loadError = "Failed to load content.";
@@ -69,19 +83,6 @@
 			loading = false;
 		}
 	}
-
-	// Content after type, status, and search filters are applied
-	const filtered = $derived(
-		items.filter(item => {
-			if (activeType !== "all" && item.type !== activeType) return false;
-			if (activeStatus !== "all" && item.status !== activeStatus) return false;
-			if (searchValue.trim()) {
-				const q = searchValue.toLowerCase();
-				return item.title.toLowerCase().includes(q);
-			}
-			return true;
-		}),
-	);
 
 	function statusValue(s: string): "completed" | "in-progress" | "overdue" | "pending" {
 		if (s === "Published") return "completed";
@@ -98,7 +99,6 @@
 		return m ? `${h}h ${m}m` : `${h}h`;
 	}
 
-	// Build the URL to a content item's detail page
 	function detailHref(item: Content): string {
 		return p("/manage/process/:processCode/content/:contentId", {
 			params: { processCode: process.code, contentId: item.id },
@@ -120,25 +120,24 @@
 			value={searchValue}
 			placeholder="Search by title…"
 			ariaLabel="Search content"
-			oninput={v => (searchValue = v)} />
+			oninput={v => { searchValue = v; page = 1; clearTimeout(searchTimer); searchTimer = setTimeout(() => (debouncedSearch = v), 300); }} />
 		<FilterPills
 			options={typeFilters}
 			active={activeType}
 			label="Type"
 			ariaLabel="Filter by content type"
-			onselect={v => (activeType = v)} />
+			onselect={v => { activeType = v; page = 1; }} />
 		<FilterPills
 			options={statusFilters}
 			active={activeStatus}
 			label="Status"
 			ariaLabel="Filter by publication status"
-			onselect={v => (activeStatus = v)} />
-		<Button onclick={() => (showCreateForm = true)}>Create Content</Button>
+			onselect={v => { activeStatus = v; page = 1; }} />
+		<Button class="ml-auto" onclick={() => (showCreateForm = true)}>
+			<Plus size={18} />
+			Create Content
+		</Button>
 	</div>
-
-	<p class="text-xs text-on-surface-variant mb-6">
-		Showing {filtered.length} of {items.length} items
-	</p>
 
 	{#if loading}
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -155,17 +154,15 @@
 		<div class="rounded-md px-5 py-4 text-sm leading-relaxed bg-error-container text-on-error-container">
 			{loadError}
 		</div>
-	{:else if filtered.length === 0}
+	{:else if items.length === 0}
 		<div class="bg-surface-container rounded-md p-10 text-center">
 			<p class="text-sm text-on-surface-variant">
-				{items.length === 0
-					? "No content yet. Create your first training material to get started."
-					: "No items match your filters."}
+				No content matches your filters.
 			</p>
 		</div>
 	{:else}
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-			{#each filtered as item (item.id)}
+			{#each items as item (item.id)}
 				<a
 					href={detailHref(item)}
 					class="group bg-surface-container rounded-md p-6 border border-outline-variant hover:border-primary transition-colors no-underline flex flex-col"
@@ -207,6 +204,7 @@
 				</a>
 			{/each}
 		</div>
+		<Pagination {page} limit={PAGE_SIZE} total={items.length} onPageChange={p => (page = p)} />
 	{/if}
 </div>
 
