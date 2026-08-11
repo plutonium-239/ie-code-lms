@@ -353,16 +353,30 @@
 										bind:invalid={invalid.title} />
 								</div>
 
-							<div>
-								<span class="block text-sm font-semibold text-on-surface-variant mb-1.5">Difficulty</span>
-								<SegmentedControl bind:value={form.difficulty} ariaLabel="Select Content Difficulty">
-									{#each difficultyLevelValues as d}
-										<SegmentedControlOption value={d} label={d} />
-									{/each}
-								</SegmentedControl>
-								{#if !difficultyValid}
-									<p class="text-xs text-error mt-1.5">Difficulty is required.</p>
-								{/if}
+							<div class="grid grid-cols-2">
+								<div>
+									<span class="block text-sm font-semibold text-on-surface-variant mb-1.5">Difficulty<span class="text-error ml-0.5">*</span></span>
+									<SegmentedControl bind:value={form.difficulty} ariaLabel="Select Content Difficulty">
+										{#each difficultyLevelValues as d}
+											<SegmentedControlOption value={d} label={d} />
+										{/each}
+									</SegmentedControl>
+									{#if !difficultyValid}
+										<p class="text-xs text-error mt-1.5">Difficulty is required.</p>
+									{/if}
+								</div>
+
+								<div>
+									<TextInput
+										id="content-duration"
+										type="number"
+										label="Duration (minutes)"
+										placeholder="e.g. 30"
+										bind:value={form.duration}
+										schema={durationSchema}
+										bind:invalid={invalid.duration} 
+									/>
+								</div>
 							</div>
 
 							<div>
@@ -377,17 +391,6 @@
 									class="w-full text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2.5 px-3 placeholder:text-on-surface-variant focus:outline-2 focus:outline-primary focus:border-primary transition-[border-color,box-shadow] duration-100 min-h-20 resize-y"
 									placeholder="Short description of the training material"
 									bind:value={form.description}></textarea>
-							</div>
-
-							<div>
-								<TextInput
-									id="content-duration"
-									type="number"
-									label="Duration (minutes)"
-									placeholder="e.g. 30"
-									bind:value={form.duration}
-									schema={durationSchema}
-									bind:invalid={invalid.duration} />
 							</div>
 
 							<div>

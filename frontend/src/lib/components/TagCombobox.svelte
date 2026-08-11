@@ -2,6 +2,7 @@
 	import type { TagSchema } from "@lms/shared/spec/tag.spec";
 	import type { z } from "zod";
 	import { client } from "@/api/api-client";
+    import { scale } from "svelte/transition";
 
 	type Tag = z.infer<typeof TagSchema>;
 
@@ -35,10 +36,6 @@
 	let activeIndex = $state(-1);
 	let inputEl: HTMLInputElement | undefined = $state();
 	let containerEl: HTMLDivElement | undefined = $state();
-
-	// Confirm-modal state for the finalize flow. `finalizePromise` holds the resolver from the await new Promise inside commitTags; it's invoked by handleConfirm to unblock the caller.
-	let confirmOpen = $state(false);
-	let finalizePromise: ((tags: Tag[]) => void) | null = null;
 
 	// Load available tags for this process on mount and whenever processId changes
 	$effect(() => {
@@ -154,27 +151,9 @@
 		}, 150);
 	}
 
-	// Finalize flow: if there are uncommitted tags, show the confirm modal and wait for the user's decision; on confirm, create them via the API and merge into the selection. Bound to the bindable `finalizeTags` prop so the parent can trigger it before saving.
+	// Finalize flow: create any staged uncommitted tags via the API and merge them into the selection. Bound to the bindable `finalizeTags` prop so the parent can trigger it before saving. The warning box above the input surfaces what will be created — no confirmation modal.
 	async function commitTags(): Promise<Tag[]> {
 		if (uncommitted.length === 0) return selected;
-
-		// Open the confirm modal and wait for the user's decision.
-		const decision = await new Promise<boolean>(resolve => {
-			confirmOpen = true;
-			finalizePromise = (tags: Tag[]) => {
-				finalizePromise = null;
-				confirmOpen = false;
-				resolve(true);
-			};
-			// The reject path (cancel button):
-			confirmCancel = () => {
-				finalizePromise = null;
-				confirmOpen = false;
-				resolve(false);
-			};
-		});
-
-		if (!decision) return selected;
 
 		try {
 			const res = await client.tag.create.$post({
@@ -187,25 +166,11 @@
 				const created = res.data;
 				uncommitted = [];
 				selected = [...selected, ...created];
-				return selected;
 			}
-			return selected;
 		} catch {
-			return selected;
+			// Non-critical — leave uncommitted staged so the user can retry.
 		}
-	}
-
-	// Cancel handler assigned inside commitTags' Promise to resolve the decision as false; reassigned each time the modal opens
-	let confirmCancel: () => void = () => {};
-
-	// Resolve the finalize promise as "confirmed" so commitTags proceeds with API creation
-	function handleConfirm() {
-		finalizePromise?.([]);
-	}
-
-	// Resolve the finalize promise as "cancelled" so commitTags returns the current selection unchanged
-	function handleCancel() {
-		confirmCancel();
+		return selected;
 	}
 
 	// Expose commitTags as the bindable finalizeTags prop.
@@ -216,12 +181,40 @@
 	<span class="block text-sm font-semibold text-on-surface-variant mb-1.5">{label}</span>
 {/if}
 
+<!-- : Inline warning listing staged-but-not-yet-created tags, shown until the parent finalizes the save -->
+{#if uncommitted.length > 0}
+	<div
+		class="flex flex-wrap items-center gap-1.5 mb-1.5 px-3 py-2 rounded-md border border-warning/40 bg-warning-container/15 text-on-warning-container"
+	>
+		<span class="text-xs font-medium me-1">These new tags will be created on submission:</span>
+		{#each uncommitted as tag (tag.localId)}
+			<span
+				class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-warning-container/30 border border-dashed border-warning/50"
+			>
+				{tag.name}
+				{#if !disabled}
+					<button
+						type="button"
+						class="hover:text-error cursor-pointer"
+						onclick={() => removeUncommitted(tag.localId)}
+						aria-label="Remove {tag.name}"
+					>
+						<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+							<path d="M18 6 6 18M6 6l12 12" />
+						</svg>
+					</button>
+				{/if}
+			</span>
+		{/each}
+	</div>
+{/if}
+
 <div
 	bind:this={containerEl}
-	class="relative"
+	class="[anchor-scope:--tagcombobox] [anchor-name:--tagcombobox]"
 >
 	<div
-		class="flex flex-wrap items-center gap-1.5 min-h-10 w-full text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2 px-2.5 focus-within:outline-2 focus-within:outline-primary focus-within:border-primary transition-[border-color,box-shadow] duration-100 {disabled
+		class="flex flex-wrap items-center gap-1.5 min-h-10 w-full text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md p-2.5 focus-within:outline-2 focus-within:outline-primary focus-within:border-primary transition-[border-color,box-shadow] duration-100 {disabled
 			? 'opacity-50 cursor-not-allowed'
 			: ''}"
 	>
@@ -283,7 +276,8 @@
 	{#if open && (visibleSuggestions.length > 0 || canCreate)}
 		<div
 			id="tag-listbox"
-			class="absolute z-50 left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-surface-container border border-outline-variant rounded-md shadow-lg"
+			class="fixed [position-anchor:--tagcombobox] origin-bottom [position-area:bottom_center] [position-try-order:most-height] [position-try-fallbacks:top_center,flip-block] mt-2 z-50 w-full max-h-56 overflow-y-auto bg-surface-container border border-outline-variant rounded-md shadow-lg"
+			transition:scale={{start: 0.95}}
 			role="listbox"
 		>
 			{#each visibleSuggestions as tag, i (tag.id)}
@@ -332,51 +326,3 @@
 		</div>
 	{/if}
 </div>
-
-<!-- Confirm modal for creating new tags -->
-{#if confirmOpen}
-	<div
-		class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center px-4"
-		role="presentation"
-	>
-		<div
-			class="w-full max-w-md bg-surface-container border border-outline-variant rounded-md p-6"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="confirm-create-tags"
-			tabindex="-1"
-		>
-			<h3 id="confirm-create-tags" class="font-display text-lg font-bold text-fg mb-4">
-				Create new tags?
-			</h3>
-			<p class="text-sm text-on-surface-variant leading-relaxed mb-6">
-				The following tags will be created:
-			</p>
-			<div class="flex flex-wrap gap-2 mb-6">
-				{#each uncommitted as tag (tag.localId)}
-					<span
-						class="text-xs font-medium px-2.5 py-1 rounded-full border border-dashed border-outline-variant text-on-surface-variant bg-surface-container-high"
-					>
-						{tag.name}
-					</span>
-				{/each}
-			</div>
-			<div class="flex justify-end gap-3">
-				<button
-					type="button"
-					class="px-4 h-10 text-sm font-bold border border-secondary text-secondary rounded-md hover:bg-secondary/8 cursor-pointer transition-colors"
-					onclick={handleCancel}
-				>
-					Cancel
-				</button>
-				<button
-					type="button"
-					class="px-4 h-10 text-sm font-bold bg-primary text-on-primary rounded-md hover:brightness-92 cursor-pointer transition-[filter] duration-100"
-					onclick={handleConfirm}
-				>
-					Create tags
-				</button>
-			</div>
-		</div>
-	</div>
-{/if}
