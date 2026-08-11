@@ -41,7 +41,7 @@
 	</button>
 
 	<SlidingDisplay expanded={expanded} orientation="horizontal" classInner="flex">
-		<div class="rounded-lg flex divide-x divide-bg bg-surface-variant" role="group">
+		<div class="rounded-xs flex divide-x divide-bg bg-surface-variant" role="group">
 			{#each options as option}
 			<button
 				class="p-2 leading-none font-body cursor-pointer duration-100 {active ===

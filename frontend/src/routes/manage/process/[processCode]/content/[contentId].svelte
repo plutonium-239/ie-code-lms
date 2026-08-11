@@ -14,7 +14,7 @@
 	import type { GeneratedTagSchema } from "@lms/shared/spec/tag.spec";
 	import type { z } from "zod";
 	import { statusValue } from "@/utils";
-    import { Check, ChevronDown, Fullscreen, Sparkles, X } from "@lucide/svelte";
+    import { Check, CheckCheck, ChevronDown, Fullscreen, Pencil, Sparkles, X } from "@lucide/svelte";
 
 	type Content = z.infer<typeof ContentSchema>;
 	type GeneratedTag = z.infer<typeof GeneratedTagSchema>;
@@ -236,16 +236,17 @@
 							{/if}
 						</p>
 					</div>
-					<div class="flex flex-col items-center gap-3">
-						<Button variant="secondary" onclick={() => (showEditForm = true)}>Edit</Button>
+					<div class="grid items-center gap-3">
+						<Button variant="secondary" onclick={() => (showEditForm = true)}><Pencil size={18} /> Edit</Button>
 						<Button onclick={handlePublish} disabled={!readyToPublish || publishing}>
+							<CheckCheck size=18 />
 							{publishing ? "Publishing…" : "Publish"}
 						</Button>
 					</div>
 				</div>
 			{:else}
-				<div class="flex justify-end mb-8">
-					<Button variant="secondary" onclick={() => (showEditForm = true)}>Edit</Button>
+				<div class="bg-surface-container rounded-md p-4 flex items-center">
+					<Button variant="secondary" onclick={() => (showEditForm = true)} class="h-full text-lg"><Pencil size={18} /> Edit</Button>
 				</div>
 			{/if}
 		</div>
