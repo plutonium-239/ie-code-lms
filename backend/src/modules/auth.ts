@@ -105,7 +105,8 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
 
     const cookies = getSignedCookies({
         keyPairId: env.AWS_CF_KEY_PAIR_ID,
-        privateKey: env.AWS_CF_PRIVATE_KEY,
+        // atob works here because PEM keys have all bytes < 128, so the binary string returned by atob === utf-8 
+        privateKey: atob(env.AWS_CF_PRIVATE_KEY),
         policy: JSON.stringify(policy),
     });
 
