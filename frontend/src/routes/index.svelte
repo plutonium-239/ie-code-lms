@@ -4,6 +4,7 @@
 	import { client } from "@/api/api-client";
 	import { setSession, type ProcessRole } from "@/stores/auth.svelte";
 	import { navigate } from "@/stores/router";
+    import { identifyUser } from "@/posthogAnalytics";
 
 	// Login form state
 	let empId = $state("");
@@ -25,6 +26,7 @@
 				if (meRes.status === 200) {
 					const me = meRes.data as { id: string; name: string; email: string | null; empId: string };
 					setSession(me, data.roles as Record<string, ProcessRole>);
+					identifyUser(me.empId, me);
 					void navigate("/processes");
 				}
 			} else if (res.status === 401) {

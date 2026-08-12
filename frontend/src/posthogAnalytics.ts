@@ -1,4 +1,4 @@
-import posthog from "posthog-js";
+import posthog, { type Properties } from "posthog-js";
 
 // The PostHog project API key is baked in at build time by the deploy
 // workflow, the same way VITE_API_URL is: each GitHub environment (dev /
@@ -8,7 +8,7 @@ import posthog from "posthog-js";
 // initialised and every helper below is a no-op.
 const key = import.meta.env.VITE_POSTHOG_KEY;
 
-export function initAnalytics(): void {
+export function initPosthog(): void {
     if (!key) return;
     posthog.init(key, {
         // US cloud unless the environment says otherwise (EU: https://eu.i.posthog.com).
@@ -30,7 +30,7 @@ export function initAnalytics(): void {
 
 // Call once after a successful login so events and session replays attach to
 // the real user instead of an anonymous id.
-export function identifyUser(id: string, props?: Record<string, unknown>): void {
+export function identifyUser(id: string, props?: Properties): void {
     if (!key) return;
     posthog.identify(id, props);
 }
