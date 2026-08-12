@@ -89,7 +89,7 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
     setCookie(c, "auth", token, {
         httpOnly: true,
         secure: true,
-        sameSite: "Stict",
+        sameSite: "Strict",
         path: "/",
         maxAge: 60 * 60 * 24 * 7,
     });
