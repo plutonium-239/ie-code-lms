@@ -1,4 +1,5 @@
 import { client } from "@/api/api-client";
+import { resetAnalytics } from "@/posthogAnalytics";
 import { clearSession } from "@/stores/auth.svelte";
 import { clearProcessMap } from "@/stores/process.svelte";
 import { navigate } from "@/stores/router";
@@ -15,5 +16,6 @@ export async function signOut(): Promise<void> {
     }
     clearSession();
     clearProcessMap();
+    resetAnalytics();
     await navigate("/");
 }
