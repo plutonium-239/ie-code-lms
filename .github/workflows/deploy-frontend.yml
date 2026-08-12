@@ -89,6 +89,12 @@ jobs:
           # import.meta.env.VITE_API_URL literally, so this must be set HERE,
           # not on the hosting side. Changing it requires a rebuild.
           VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          # PostHog is OPTIONAL, so these are not in the fail-fast check: with
+          # no key the bundle ships with analytics disabled. Each environment
+          # sets its own key so dev and prod report into separate PostHog
+          # projects. HOST only needs setting off the US cloud (e.g. EU).
+          VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+          VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
         run: bun run --cwd frontend build
 
       # Type errors should stop a deploy, not surface in the browser. `check`
