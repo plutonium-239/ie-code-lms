@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => {
             port: parsed.data.PORT,
             strictPort: true,
             proxy: {
-                "/api": { target: "http://localhost:3000", changeOrigin: true, rewrite: p => p.replace(/^\/api/, "") },
+                "/api": { target: "http://localhost:3000", changeOrigin: true },
                 "/media": { target: "https://d36gk4lyovvr3f.cloudfront.net/", changeOrigin: true },
             },
         },

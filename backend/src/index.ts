@@ -34,9 +34,8 @@ import { taskAPI } from "./modules/task";
 import { userAPI } from "./modules/user";
 
 // using SafeOpenAPIHono doesn't matter here because this is just chaining routers together
-const app = new OpenAPIHono();
+const app = new OpenAPIHono().basePath('/api');
 const allowedOrigins = env.CORS_ORIGINS.split(",").map(s => s.trim());
-app.basePath('/api')
 
 app.use(logger()).use(
     cors({ origin: origin => (origin && allowedOrigins.includes(origin) ? origin : null), credentials: true }),
