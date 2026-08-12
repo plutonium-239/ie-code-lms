@@ -1,8 +1,7 @@
 import {
-    getProcessAllAttemptsSpec,
-    getProcessBottlenecksSpec,
-    getProcessSummarySpec,
-    getProcessTraineesSpec,
+    getBatchAttemptsSpec,
+    getBatchBottlenecksSpec,
+    getBatchSummarySpec,
     getTraineeAttemptsTimelineSpec,
     getTraineeOverviewSpec,
 } from "@lms/shared/spec/analytics.spec";
@@ -20,7 +19,7 @@ import {
     enrollmentItemProgress,
     tasks,
 } from "../db/schema/tasks_assignments_courses.ts";
-import { processes, users } from "../db/schema/users_processes.ts";
+import { batches } from "../db/schema/users_processes.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const analyticsAPI = new SafeOpenAPIHono();
@@ -44,18 +43,76 @@ async function getTaskTags(taskId: string): Promise<string[]> {
     return [...new Set(rows.map(r => r.name))];
 }
 
-// ── Process Summary ─────────────────────────────────────
+// Verify the batch exists, return the batch row (which carries process_id). Returns null if not found.
+async function getBatch(batchId: string) {
+    const [batch] = await db.select().from(batches).where(eq(batches.id, batchId)).limit(1);
+    return batch ?? null;
+}
 
-const getProcessSummaryHandler: SafeRouteHandler<typeof getProcessSummarySpec> = async c => {
-    const { process_id } = c.req.valid("param");
+// Resolve the set of trainee user IDs enrolled in a batch.
+async function getBatchTraineeIds(batchId: string): Promise<string[]> {
+    const rows = await db
+        .select({ userId: userProcesses.userId })
+        .from(userProcesses)
+        .where(
+            and(
+                eq(userProcesses.batchId, batchId),
+                eq(userProcesses.role, "Trainee"),
+                eq(userProcesses.isBlocked, false),
+            ),
+        );
+    return rows.map(r => r.userId);
+}
 
-    const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
-    if (!process) return c.json({ message: "Process not found" }, 404);
+// Verify the trainee exists and is enrolled in the batch.
+async function verifyTraineeInBatch(batchId: string, traineeId: string): Promise<boolean> {
+    const [row] = await db
+        .select({ userId: userProcesses.userId })
+        .from(userProcesses)
+        .where(
+            and(
+                eq(userProcesses.batchId, batchId),
+                eq(userProcesses.userId, traineeId),
+                eq(userProcesses.role, "Trainee"),
+                eq(userProcesses.isBlocked, false),
+            ),
+        )
+        .limit(1);
+    return !!row;
+}
+
+// ── Batch Summary ───────────────────────────────────────
+
+const getBatchSummaryHandler: SafeRouteHandler<typeof getBatchSummarySpec> = async c => {
+    const { batch_id } = c.req.valid("param");
+
+    const batch = await getBatch(batch_id);
+    if (!batch) return c.json({ message: "Batch not found" }, 404);
+
+    const processId = batch.processId;
+    const traineeIds = await getBatchTraineeIds(batch_id);
+    if (traineeIds.length === 0) {
+        return c.json(
+            { overallProgress: { onTrack: 0, behind: 0, ahead: 0 }, activeTrainees: 0, contentEngagement: 0 },
+            200,
+        );
+    }
 
     const [assignmentRows, responseRows, enrollmentRows] = await Promise.all([
-        db.select().from(assignments).where(eq(assignments.processId, process_id)),
-        db.select().from(assignmentResponses).where(eq(assignmentResponses.processId, process_id)),
-        db.select().from(courseEnrollments).where(eq(courseEnrollments.processId, process_id)),
+        db
+            .select()
+            .from(assignments)
+            .where(and(eq(assignments.processId, processId), inArray(assignments.assigneeId, traineeIds))),
+        db
+            .select()
+            .from(assignmentResponses)
+            .where(
+                and(eq(assignmentResponses.processId, processId), inArray(assignmentResponses.traineeId, traineeIds)),
+            ),
+        db
+            .select()
+            .from(courseEnrollments)
+            .where(and(eq(courseEnrollments.processId, processId), inArray(courseEnrollments.traineeId, traineeIds))),
     ]);
 
     // assignmentId → latest completion date / interaction date from responses
@@ -81,7 +138,6 @@ const getProcessSummaryHandler: SafeRouteHandler<typeof getProcessSummarySpec> =
     const now = new Date();
 
     for (const assignment of assignmentRows) {
-        // overallProgress
         if (assignment.status === "Completed") {
             const completedAt = completionDateMap.get(assignment.id);
             if (completedAt) {
@@ -95,18 +151,15 @@ const getProcessSummaryHandler: SafeRouteHandler<typeof getProcessSummarySpec> =
             behind++;
         }
 
-        // activeTrainees
         const lastInteractedDate = lastResponseDateMap.get(assignment.id) ?? assignment.updatedAt;
         if (lastInteractedDate >= sevenDaysAgo) activeAssignees.add(assignment.assigneeId);
 
-        // contentEngagement
         if (assignment.type === "Content") {
             countTotalContent++;
             if (assignment.status === "Completed") countCompletedContent++;
         }
     }
 
-    // Course enrollments + item progress
     const enrollmentIds = enrollmentRows.map(e => e.id);
     const itemProgressRows =
         enrollmentIds.length > 0
@@ -142,20 +195,35 @@ const getProcessSummaryHandler: SafeRouteHandler<typeof getProcessSummarySpec> =
     );
 };
 
-analyticsAPI.safeOpenapi(getProcessSummarySpec, getProcessSummaryHandler);
+analyticsAPI.safeOpenapi(getBatchSummarySpec, getBatchSummaryHandler);
 
-// ── Process Bottlenecks ─────────────────────────────────
+// ── Batch Bottlenecks ──────────────────────────────────
 
-const getProcessBottlenecksHandler: SafeRouteHandler<typeof getProcessBottlenecksSpec> = async c => {
-    const { process_id } = c.req.valid("param");
+const getBatchBottlenecksHandler: SafeRouteHandler<typeof getBatchBottlenecksSpec> = async c => {
+    const { batch_id } = c.req.valid("param");
 
-    const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
-    if (!process) return c.json({ message: "Process not found" }, 404);
+    const batch = await getBatch(batch_id);
+    if (!batch) return c.json({ message: "Batch not found" }, 404);
+
+    const processId = batch.processId;
+    const traineeIds = await getBatchTraineeIds(batch_id);
+    if (traineeIds.length === 0) return c.json([], 200);
 
     const [assignmentRows, responseRows, enrollmentRows] = await Promise.all([
-        db.select().from(assignments).where(eq(assignments.processId, process_id)),
-        db.select().from(assignmentResponses).where(eq(assignmentResponses.processId, process_id)),
-        db.select().from(courseEnrollments).where(eq(courseEnrollments.processId, process_id)),
+        db
+            .select()
+            .from(assignments)
+            .where(and(eq(assignments.processId, processId), inArray(assignments.assigneeId, traineeIds))),
+        db
+            .select()
+            .from(assignmentResponses)
+            .where(
+                and(eq(assignmentResponses.processId, processId), inArray(assignmentResponses.traineeId, traineeIds)),
+            ),
+        db
+            .select()
+            .from(courseEnrollments)
+            .where(and(eq(courseEnrollments.processId, processId), inArray(courseEnrollments.traineeId, traineeIds))),
     ]);
 
     // assignmentId → latest response (by attempt number)
@@ -265,15 +333,20 @@ const getProcessBottlenecksHandler: SafeRouteHandler<typeof getProcessBottleneck
     return c.json(result, 200);
 };
 
-analyticsAPI.safeOpenapi(getProcessBottlenecksSpec, getProcessBottlenecksHandler);
+analyticsAPI.safeOpenapi(getBatchBottlenecksSpec, getBatchBottlenecksHandler);
 
-// ── Process All Attempts ───────────────────────────────
+// ── Batch Attempts ─────────────────────────────────────
 
-const getProcessAllAttemptsHandler: SafeRouteHandler<typeof getProcessAllAttemptsSpec> = async c => {
-    const { process_id } = c.req.valid("param");
+const getBatchAttemptsHandler: SafeRouteHandler<typeof getBatchAttemptsSpec> = async c => {
+    const { batch_id } = c.req.valid("param");
+    const query = c.req.valid("query");
 
-    const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
-    if (!process) return c.json({ message: "Process not found" }, 404);
+    const batch = await getBatch(batch_id);
+    if (!batch) return c.json({ message: "Batch not found" }, 404);
+
+    const processId = batch.processId;
+    const traineeIds = await getBatchTraineeIds(batch_id);
+    if (traineeIds.length === 0) return c.json({ attempts: [], tasks: [], total: 0 }, 200);
 
     // Assignment quiz attempts
     const assignmentAttemptRows = await db
@@ -281,7 +354,13 @@ const getProcessAllAttemptsHandler: SafeRouteHandler<typeof getProcessAllAttempt
         .from(assignmentResponses)
         .innerJoin(assignments, eq(assignmentResponses.assignmentId, assignments.id))
         .leftJoin(tasks, eq(assignments.taskId, tasks.id))
-        .where(and(eq(assignmentResponses.processId, process_id), eq(assignments.type, "Task")));
+        .where(
+            and(
+                eq(assignmentResponses.processId, processId),
+                inArray(assignmentResponses.traineeId, traineeIds),
+                eq(assignments.type, "Task"),
+            ),
+        );
 
     // Course item quiz attempts
     const courseAttemptRows = await db
@@ -297,7 +376,13 @@ const getProcessAllAttemptsHandler: SafeRouteHandler<typeof getProcessAllAttempt
         .innerJoin(courseItems, eq(enrollmentItemProgress.itemId, courseItems.id))
         .leftJoin(courses, eq(courseEnrollments.courseId, courses.id))
         .leftJoin(tasks, eq(courseItems.taskId, tasks.id))
-        .where(and(eq(courseEnrollments.processId, process_id), eq(enrollmentItemProgress.type, "Task")));
+        .where(
+            and(
+                eq(courseEnrollments.processId, processId),
+                inArray(courseEnrollments.traineeId, traineeIds),
+                eq(enrollmentItemProgress.type, "Task"),
+            ),
+        );
 
     // Batch-fetch tags for all unique tasks
     const allTaskIds = new Set<string>();
@@ -366,64 +451,40 @@ const getProcessAllAttemptsHandler: SafeRouteHandler<typeof getProcessAllAttempt
         avgScore: round(data.scores.reduce((a, b) => a + b, 0) / data.scores.length, 2),
     }));
 
-    return c.json({ attempts, tasks: tasksAggregate }, 200);
+    // Paginate attempts (tasks is returned in full)
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const offset = (page - 1) * limit;
+    const total = attempts.length;
+    const paginatedAttempts = attempts.slice(offset, offset + limit);
+
+    return c.json({ attempts: paginatedAttempts, tasks: tasksAggregate, total }, 200);
 };
 
-analyticsAPI.safeOpenapi(getProcessAllAttemptsSpec, getProcessAllAttemptsHandler);
-
-// ── Process Trainees ────────────────────────────────────
-
-const getProcessTraineesHandler: SafeRouteHandler<typeof getProcessTraineesSpec> = async c => {
-    const { process_id } = c.req.valid("param");
-
-    const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
-    if (!process) return c.json({ message: "Process not found" }, 404);
-
-    const traineeRows = await db
-        .select({ id: users.id, name: users.name, empId: users.empId, profilePicture: users.profilePicture })
-        .from(userProcesses)
-        .innerJoin(users, eq(userProcesses.userId, users.id))
-        .where(
-            and(
-                eq(userProcesses.processId, process_id),
-                eq(userProcesses.role, "Trainee"),
-                eq(userProcesses.isBlocked, false),
-            ),
-        );
-
-    return c.json(
-        traineeRows.map(t => ({
-            id: t.id,
-            name: t.name,
-            empId: t.empId,
-            ...(t.profilePicture ? { profilePicture: t.profilePicture } : {}),
-        })),
-        200,
-    );
-};
-
-analyticsAPI.safeOpenapi(getProcessTraineesSpec, getProcessTraineesHandler);
+analyticsAPI.safeOpenapi(getBatchAttemptsSpec, getBatchAttemptsHandler);
 
 // ── Trainee Overview ───────────────────────────────────
 
 const getTraineeOverviewHandler: SafeRouteHandler<typeof getTraineeOverviewSpec> = async c => {
-    const { process_id, trainee_id } = c.req.valid("param");
+    const { batch_id, trainee_id } = c.req.valid("param");
 
-    const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
-    if (!process) return c.json({ message: "Process or trainee not found" }, 404);
+    const batch = await getBatch(batch_id);
+    if (!batch) return c.json({ message: "Batch or trainee not found" }, 404);
 
-    const [trainee] = await db.select().from(users).where(eq(users.id, trainee_id)).limit(1);
-    if (!trainee) return c.json({ message: "Process or trainee not found" }, 404);
+    const enrolled = await verifyTraineeInBatch(batch_id, trainee_id);
+    if (!enrolled) return c.json({ message: "Batch or trainee not found" }, 404);
+
+    const processId = batch.processId;
 
     const [assignmentRows, enrollmentRows] = await Promise.all([
         db
             .select()
             .from(assignments)
-            .where(and(eq(assignments.processId, process_id), eq(assignments.assigneeId, trainee_id))),
+            .where(and(eq(assignments.processId, processId), eq(assignments.assigneeId, trainee_id))),
         db
             .select()
             .from(courseEnrollments)
-            .where(and(eq(courseEnrollments.processId, process_id), eq(courseEnrollments.traineeId, trainee_id))),
+            .where(and(eq(courseEnrollments.processId, processId), eq(courseEnrollments.traineeId, trainee_id))),
     ]);
 
     const enrollmentIds = enrollmentRows.map(e => e.id);
@@ -464,23 +525,32 @@ analyticsAPI.safeOpenapi(getTraineeOverviewSpec, getTraineeOverviewHandler);
 // ── Trainee Attempts Timeline ──────────────────────────
 
 const getTraineeAttemptsTimelineHandler: SafeRouteHandler<typeof getTraineeAttemptsTimelineSpec> = async c => {
-    const { process_id, trainee_id } = c.req.valid("param");
+    const { batch_id, trainee_id } = c.req.valid("param");
 
-    const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
-    if (!process) return c.json({ message: "Process or trainee not found" }, 404);
+    const batch = await getBatch(batch_id);
+    if (!batch) return c.json({ message: "Batch or trainee not found" }, 404);
 
-    const [trainee] = await db.select().from(users).where(eq(users.id, trainee_id)).limit(1);
-    if (!trainee) return c.json({ message: "Process or trainee not found" }, 404);
+    const enrolled = await verifyTraineeInBatch(batch_id, trainee_id);
+    if (!enrolled) return c.json({ message: "Batch or trainee not found" }, 404);
 
-    // Assignment quiz attempts
+    const processId = batch.processId;
+    const traineeIds = await getBatchTraineeIds(batch_id);
+
+    // Assignment quiz attempts (batch-wide, for per-task averages)
     const assignmentAttemptRows = await db
         .select({ response: assignmentResponses, assignment: assignments, task: tasks })
         .from(assignmentResponses)
         .innerJoin(assignments, eq(assignmentResponses.assignmentId, assignments.id))
         .leftJoin(tasks, eq(assignments.taskId, tasks.id))
-        .where(and(eq(assignmentResponses.processId, process_id), eq(assignments.type, "Task")));
+        .where(
+            and(
+                eq(assignmentResponses.processId, processId),
+                inArray(assignmentResponses.traineeId, traineeIds),
+                eq(assignments.type, "Task"),
+            ),
+        );
 
-    // Course item quiz attempts
+    // Course item quiz attempts (batch-wide)
     const courseAttemptRows = await db
         .select({
             progress: enrollmentItemProgress,
@@ -494,7 +564,13 @@ const getTraineeAttemptsTimelineHandler: SafeRouteHandler<typeof getTraineeAttem
         .innerJoin(courseItems, eq(enrollmentItemProgress.itemId, courseItems.id))
         .leftJoin(courses, eq(courseEnrollments.courseId, courses.id))
         .leftJoin(tasks, eq(courseItems.taskId, tasks.id))
-        .where(and(eq(courseEnrollments.processId, process_id), eq(enrollmentItemProgress.type, "Task")));
+        .where(
+            and(
+                eq(courseEnrollments.processId, processId),
+                inArray(courseEnrollments.traineeId, traineeIds),
+                eq(enrollmentItemProgress.type, "Task"),
+            ),
+        );
 
     // Batch-fetch tags for all unique tasks
     const allTaskIds = new Set<string>();
@@ -562,7 +638,10 @@ const getTraineeAttemptsTimelineHandler: SafeRouteHandler<typeof getTraineeAttem
         avgScore: round(data.scores.reduce((a, b) => a + b, 0) / data.scores.length, 2),
     }));
 
-    return c.json({ attempts: attempts.filter(a => a.traineeId === trainee_id), tasks: tasksAggregate }, 200);
+    // Filter attempts to just this trainee
+    const traineeAttempts = attempts.filter(a => a.traineeId === trainee_id);
+
+    return c.json({ attempts: traineeAttempts, tasks: tasksAggregate, total: traineeAttempts.length }, 200);
 };
 
 analyticsAPI.safeOpenapi(getTraineeAttemptsTimelineSpec, getTraineeAttemptsTimelineHandler);
