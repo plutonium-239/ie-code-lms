@@ -41,9 +41,8 @@ async def _fetch_content_by_tags(process_id: str, tag_names: list[str]) -> list[
         FROM contents c
         WHERE c.process_id = $1 AND c.status = 'Published'
           AND EXISTS (
-            SELECT 1 FROM content_tags ct
-            JOIN tags t ON ct.tag_id = t.id
-            WHERE ct.content_id = c.id AND t.name = ANY($2)
+            SELECT 1 FROM content_tags
+            WHERE content_id = c.id AND tag_id = ANY($2)
           )
         """,
         process_id,

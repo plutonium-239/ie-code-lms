@@ -175,7 +175,7 @@ const createBatchHandler: SafeRouteHandler<typeof createBatchInProcessSpec> = as
         .values({
             name: body.name,
             processId: process_id,
-            startDate: body.startDate ? new Date(body.startDate) : null,
+            startDate: body.startDate ?? null,
             status: "Active",
             createdBy: c.get("userId"),
         });
@@ -193,14 +193,28 @@ const getBatchesHandler: SafeRouteHandler<typeof getBatchesByProcessSpec> = asyn
     const process = await assertProcess(process_id);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
-    const result = await db.select().from(batches).where(eq(batches.processId, process_id));
+    // Left join userProcesses to count enrolled users per batch; batches with no users yield 0
+    const result = await db
+        .select({
+            id: batches.id,
+            name: batches.name,
+            processId: batches.processId,
+            startDate: batches.startDate,
+            createdAt: batches.createdAt,
+            userCount: count(userProcesses.userId),
+        })
+        .from(batches)
+        .leftJoin(userProcesses, eq(userProcesses.batchId, batches.id))
+        .where(eq(batches.processId, process_id))
+        .groupBy(batches.id);
 
     return c.json(
         result.map(b => ({
             id: b.id,
             name: b.name,
             processId: b.processId,
-            startDate: b.startDate?.toISOString() ?? null,
+            startDate: b.startDate,
+            userCount: b.userCount,
             createdAt: b.createdAt.toISOString(),
         })),
         200,

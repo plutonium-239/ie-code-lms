@@ -26,6 +26,7 @@ const getUsersByProcessHandler: SafeRouteHandler<typeof getUsersByProcessSpec> =
 
     const upConditions = and(
         eq(userProcesses.processId, process_id),
+        query.batch_id ? eq(userProcesses.batchId, query.batch_id) : undefined,
         query.role ? eq(userProcesses.role, query.role) : undefined,
     );
     const enrollmentRows = await db

@@ -44,24 +44,9 @@ const generateSessionHandler: SafeRouteHandler<typeof generateSessionSpec> = asy
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
-    const [session] = await db
-        .insert(generatedQuestionSessions)
-        .values({
-            processId: process_id,
-            title: body.title,
-            numEasy: body.numEasy,
-            numMedium: body.numMedium,
-            numHard: body.numHard,
-            tags: body.tags,
-            contentIds: body.contentIds,
-            questions: [],
-            createdBy: c.get("userId"),
-            updatedBy: c.get("userId"),
-        })
-        .returning();
-
+    let aiResponse;
     try {
-        const aiResponse = await generateQuestions({
+        aiResponse = await generateQuestions({
             process_id,
             tags: body.tags,
             content_ids: body.contentIds,
@@ -69,97 +54,113 @@ const generateSessionHandler: SafeRouteHandler<typeof generateSessionSpec> = asy
             num_medium: body.numMedium,
             num_hard: body.numHard,
         });
-
-        const updated = await db.transaction(async tx => {
-            const questionValues: (typeof questions.$inferInsert)[] = aiResponse.questions.map(q => {
-                const difficulty = DIFFICULTY_MAP[q.difficulty.toLowerCase()] ?? "Intermediate";
-                const questionType = q.question_type === "Subjective" ? "Subjective" : "Objective";
-                return {
-                    text: q.question,
-                    type: questionType,
-                    processId: process_id,
-                    difficulty,
-                    generatedSessionId: session.id,
-                    status: "Draft",
-                    createdBy: c.get("userId"),
-                    updatedBy: c.get("userId"),
-                    correctAnswerNote: q.correct_answer_note,
-                };
-            });
-            const questionRows = await tx.insert(questions).values(questionValues).returning();
-
-            // `.returning()` preserves input order, so index `i` maps back to the AI question.
-            const optionValues: (typeof questionOptions.$inferInsert)[] = questionRows.flatMap((row, i) => {
-                const q = aiResponse.questions[i];
-                return (q.options ?? []).map((opt, j) => ({
-                    questionId: row.id,
-                    text: opt.option,
-                    isCorrect: opt.is_correct,
-                    sortOrder: j,
-                }));
-            });
-            if (optionValues.length > 0) {
-                await tx.insert(questionOptions).values(optionValues);
-            }
-
-            // The AI service returns tag names, not IDs.
-            // Resolve them against the process's existing tags and create any that don't exist yet.
-            const allTagNames = Array.from(new Set(aiResponse.questions.flatMap(q => q.tags ?? [])));
-            const tagIdByName = new Map<string, string>();
-            if (allTagNames.length > 0) {
-                const existingTags = await tx
-                    .select()
-                    .from(tags)
-                    .where(and(eq(tags.processId, process_id), inArray(tags.name, allTagNames)));
-                for (const t of existingTags) tagIdByName.set(t.name, t.id);
-
-                const namesToCreate = allTagNames.filter(n => !tagIdByName.has(n));
-                if (namesToCreate.length > 0) {
-                    const createdTags = await tx
-                        .insert(tags)
-                        .values(
-                            namesToCreate.map(name => ({
-                                name,
-                                processId: process_id,
-                                color: generateColorFromName(name),
-                                createdBy: c.get("userId"),
-                                updatedBy: c.get("userId"),
-                            })),
-                        )
-                        .returning();
-                    for (const t of createdTags) tagIdByName.set(t.name, t.id);
-                }
-            }
-
-            const tagValues: (typeof questionTags.$inferInsert)[] = questionRows.flatMap((row, i) => {
-                const q = aiResponse.questions[i];
-                const seenTagNames = new Set<string>();
-                return (q.tags ?? [])
-                    .filter(name => {
-                        if (seenTagNames.has(name)) return false;
-                        seenTagNames.add(name);
-                        return true;
-                    })
-                    .map(name => ({ questionId: row.id, tagId: tagIdByName.get(name)! }));
-            });
-            if (tagValues.length > 0) {
-                await tx.insert(questionTags).values(tagValues);
-            }
-
-            const [row] = await tx
-                .update(generatedQuestionSessions)
-                .set({ questions: questionRows.map(r => r.id) })
-                .where(eq(generatedQuestionSessions.id, session.id))
-                .returning();
-
-            return row;
-        });
-
-        return c.json(mapSession(updated), 201);
     } catch (err) {
         console.error("[AI] question generation failed:", err);
-        return c.json(mapSession(session), 201);
+        return c.json({ message: "AI service failed to generate questions" }, 502);
     }
+
+    const updated = await db.transaction(async tx => {
+        const [session] = await tx
+            .insert(generatedQuestionSessions)
+            .values({
+                processId: process_id,
+                title: body.title,
+                numEasy: body.numEasy,
+                numMedium: body.numMedium,
+                numHard: body.numHard,
+                tags: body.tags,
+                contentIds: body.contentIds,
+                questions: [],
+                createdBy: c.get("userId"),
+                updatedBy: c.get("userId"),
+            })
+            .returning();
+
+        const questionValues: (typeof questions.$inferInsert)[] = aiResponse.questions.map(q => {
+            const difficulty = DIFFICULTY_MAP[q.difficulty.toLowerCase()] ?? "Intermediate";
+            const questionType = q.question_type === "Subjective" ? "Subjective" : "Objective";
+            return {
+                text: q.question,
+                type: questionType,
+                processId: process_id,
+                difficulty,
+                generatedSessionId: session.id,
+                status: "Draft",
+                createdBy: c.get("userId"),
+                updatedBy: c.get("userId"),
+                correctAnswerNote: q.correct_answer_note,
+            };
+        });
+        const questionRows = await tx.insert(questions).values(questionValues).returning();
+
+        // `.returning()` preserves input order, so index `i` maps back to the AI question.
+        const optionValues: (typeof questionOptions.$inferInsert)[] = questionRows.flatMap((row, i) => {
+            const q = aiResponse.questions[i];
+            return (q.options ?? []).map((opt, j) => ({
+                questionId: row.id,
+                text: opt.option,
+                isCorrect: opt.is_correct,
+                sortOrder: j,
+            }));
+        });
+        if (optionValues.length > 0) {
+            await tx.insert(questionOptions).values(optionValues);
+        }
+
+        // The AI service returns tag names, not IDs.
+        // Resolve them against the process's existing tags and create any that don't exist yet.
+        const allTagNames = Array.from(new Set(aiResponse.questions.flatMap(q => q.tags ?? [])));
+        const tagIdByName = new Map<string, string>();
+        if (allTagNames.length > 0) {
+            const existingTags = await tx
+                .select()
+                .from(tags)
+                .where(and(eq(tags.processId, process_id), inArray(tags.name, allTagNames)));
+            for (const t of existingTags) tagIdByName.set(t.name, t.id);
+
+            const namesToCreate = allTagNames.filter(n => !tagIdByName.has(n));
+            if (namesToCreate.length > 0) {
+                const createdTags = await tx
+                    .insert(tags)
+                    .values(
+                        namesToCreate.map(name => ({
+                            name,
+                            processId: process_id,
+                            color: generateColorFromName(name),
+                            createdBy: c.get("userId"),
+                            updatedBy: c.get("userId"),
+                        })),
+                    )
+                    .returning();
+                for (const t of createdTags) tagIdByName.set(t.name, t.id);
+            }
+        }
+
+        const tagValues: (typeof questionTags.$inferInsert)[] = questionRows.flatMap((row, i) => {
+            const q = aiResponse.questions[i];
+            const seenTagNames = new Set<string>();
+            return (q.tags ?? [])
+                .filter(name => {
+                    if (seenTagNames.has(name)) return false;
+                    seenTagNames.add(name);
+                    return true;
+                })
+                .map(name => ({ questionId: row.id, tagId: tagIdByName.get(name)! }));
+        });
+        if (tagValues.length > 0) {
+            await tx.insert(questionTags).values(tagValues);
+        }
+
+        const [row] = await tx
+            .update(generatedQuestionSessions)
+            .set({ questions: questionRows.map(r => r.id) })
+            .where(eq(generatedQuestionSessions.id, session.id))
+            .returning();
+
+        return row;
+    });
+
+    return c.json(mapSession(updated), 201);
 };
 
 generatedSessionAPI.safeOpenapi(generateSessionSpec, generateSessionHandler);
