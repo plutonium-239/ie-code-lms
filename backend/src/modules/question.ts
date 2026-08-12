@@ -221,8 +221,8 @@ const getQuestionsByProcessHandler: SafeRouteHandler<typeof getQuestionsByProces
         query.status ? eq(questions.status, query.status) : undefined,
         query.difficulty ? eq(questions.difficulty, query.difficulty) : undefined,
         query.query ? ilike(questions.text, `%${query.query}%`) : undefined,
-        query.source === "Bank" ? isNull(questions.generatedSessionId) : undefined,
-        query.source === "Inline" ? isNotNull(questions.generatedSessionId) : undefined,
+        query.source === "Manual" ? isNull(questions.generatedSessionId) : undefined,
+        query.source === "AI" ? isNotNull(questions.generatedSessionId) : undefined,
         tagIds
             ? inArray(
                   questions.id,

@@ -24,9 +24,10 @@ No request body.
 | Param / Query | Type                                            | Required | Notes                                                           |
 |:--------------|:------------------------------------------------|:---------|:----------------------------------------------------------------|
 | `process_id`  | `UUID` (path)                                   | Yes      | Process to list users for.                                      |
+| `batch_id`    | `UUID` (query)                                  | No       | Batch to list users for within the process.                     |
 | `page`        | `integer` (query)                               | No       | Page number for pagination.                                     |
 | `limit`       | `integer` (query)                               | No       | Items per page.                                                 |
-| `query`       | `string` (query)                                | No       | Search filter. Matches name or email containing this substring. |
+| `query`       | `string` (query)                                | No       | Search filter. Matches name, email, or empId containing this substring. |
 | `role`        | `enum('Admin' / 'Trainer' / 'Trainee')` (query) | No       | Filter by role within the process.                              |
 
 #### Database objects touched
@@ -35,12 +36,14 @@ No request body.
 - Query by `id` = `process_id` to confirm the process exists.
 
 **`user_processes` join table**
-- Query by `process_id` = `process_id` to get all enrolled user IDs and their roles.
+- To get all enrolled user IDs and their roles:
+	- Query by `batch_id` = `batch_id` if `batch_id` is provided
+	- Query by `process_id` = `process_id`
 - If `role` is provided, filter where `role` = `role`.
 
 **`users` table**
 - Query by `id` IN (the retrieved `user_id` values).
-- If `query` is provided, filter where `name` ILIKE `%query%` OR `email` ILIKE `%query%`.
+- If `query` is provided, filter where `name` ILIKE `%query%` OR `email` ILIKE `%query%` OR `emp_id` ILIKE `%query%`.
 - Apply `LIMIT` and `OFFSET` based on `page` and `limit`.
 
 #### Data transformations

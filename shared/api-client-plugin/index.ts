@@ -236,7 +236,7 @@ export function apiClientPlugin(opts: { output: string; specDir: string }): Plug
 
         buildStart() {
             if (!server) {
-                regenerate().catch(e => console.error(`[api-client] Generation failed: ${e}`));
+                return regenerate().catch(e => console.error(`[api-client] Generation failed: ${e}`));
             }
         },
 

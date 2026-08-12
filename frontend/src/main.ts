@@ -1,6 +1,6 @@
 import { mount } from "svelte";
 
-import "./lib/styles/design-system.css";
+import "./lib/styles/design-system.tailwind.css";
 import { configureApiClient } from "./api/call";
 import { initAnalytics } from "./lib/analytics";
 import App from "./App.svelte";

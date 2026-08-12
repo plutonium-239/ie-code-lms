@@ -134,7 +134,7 @@ export const BatchSpec = z.object({
     name: z.string(),
     processId: z.uuid(),
     startDate: z.iso.date().nullable(),
-
+    userCount: z.int(),
     createdAt: z.iso.datetime(),
 });
 

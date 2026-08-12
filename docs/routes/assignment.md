@@ -80,7 +80,7 @@ No request body.
 |:--------------|:--------------------------------------------------------------------------------|:---------|:-------------------------------------------------------------------|
 | `process_id`  | `UUID` (path)                                                                   | Yes      | Process context.                                                   |
 | `user_id`     | `UUID` (path)                                                                   | Yes      | User to list assignments for.                                      |
-| `status`      | `enum('Pending' / 'In Progress' / 'Completed' / 'Archived' / 'Failed')` (query) | No       | Filter by assignment status.                                       |
+| `status`      | `enum('Pending' / 'In Progress' / 'Completed' / 'Archived' / 'Failed')` (query) | No       | Filter by assignment status. Note: "Overdue" is not a stored status — it is computed on the frontend from `dueDate` + non-completed status. |
 | `query`       | `string` (query)                                                                | No       | Search filter. Matches assignment title containing this substring. |
 | `page`        | `integer` (query)                                                               | No       | Page number for pagination.                                        |
 | `limit`       | `integer` (query)                                                               | No       | Items per page.                                                    |
@@ -111,7 +111,7 @@ No request body.
 ## `GET /v1/assignment/process/{process_id}`
 
 ### Purpose
-Retrieve all assignments within a specific process.
+Retrieve all assignments within a specific process. This is an admin overview endpoint — the frontend groups assignments by task/content and shows per-group assignee counts and statuses. It does not support search or pagination because the grouping model does not fit flat-list pagination (groups would be split across pages).
 
 ### What the route does
 1. Validates the `process_id` path parameter.

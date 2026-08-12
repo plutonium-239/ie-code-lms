@@ -20,7 +20,7 @@ export const UserSchema = z
     .openapi("user");
 
 // User schema with role (for process-scoped responses)
-const UserWithRoleSchema = UserSchema.extend({ role: z.enum(userRoleValues) }).openapi("userWithRole");
+export const UserWithRoleSchema = UserSchema.extend({ role: z.enum(userRoleValues) }).openapi("userWithRole");
 
 // # Get Users By Process
 
@@ -31,6 +31,7 @@ export const getUsersByProcessSpec = createRoute({
     request: {
         params: z.object({ process_id: z.uuid() }),
         query: z.object({
+            batch_id: z.uuid().optional(),
             page: z.coerce.number().int().optional(),
             limit: z.coerce.number().int().optional(),
             query: z.string().optional(),
