@@ -24,6 +24,7 @@ No request body.
 | Param / Query | Type                                            | Required | Notes                                                           |
 |:--------------|:------------------------------------------------|:---------|:----------------------------------------------------------------|
 | `process_id`  | `UUID` (path)                                   | Yes      | Process to list users for.                                      |
+| `batch_id`    | `UUID` (query)                                  | No       | Batch to list users for within the process.                     |
 | `page`        | `integer` (query)                               | No       | Page number for pagination.                                     |
 | `limit`       | `integer` (query)                               | No       | Items per page.                                                 |
 | `query`       | `string` (query)                                | No       | Search filter. Matches name or email containing this substring. |
@@ -35,7 +36,9 @@ No request body.
 - Query by `id` = `process_id` to confirm the process exists.
 
 **`user_processes` join table**
-- Query by `process_id` = `process_id` to get all enrolled user IDs and their roles.
+- To get all enrolled user IDs and their roles:
+	- Query by `batch_id` = `batch_id` if `batch_id` is provided
+	- Query by `process_id` = `process_id`
 - If `role` is provided, filter where `role` = `role`.
 
 **`users` table**

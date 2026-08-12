@@ -31,6 +31,7 @@ export const getUsersByProcessSpec = createRoute({
     request: {
         params: z.object({ process_id: z.uuid() }),
         query: z.object({
+            batch_id: z.uuid().optional(),
             page: z.coerce.number().int().optional(),
             limit: z.coerce.number().int().optional(),
             query: z.string().optional(),
