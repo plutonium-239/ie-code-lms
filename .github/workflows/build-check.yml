@@ -113,10 +113,6 @@ jobs:
         run: bun run check
 
       - name: Build
-        env:
-          # A placeholder is fine — this build is thrown away. It only has to be
-          # set so the bundle does not fail on a missing value.
-          VITE_API_URL: https://example.invalid
         run: bun run build:frontend
 
   # ---------------------------------------------------------------------------

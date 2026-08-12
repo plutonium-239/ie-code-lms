@@ -89,8 +89,8 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
     setCookie(c, "auth", token, {
         httpOnly: true,
         secure: true,
-        sameSite: "Strict",
-        path: "/",
+        sameSite: "None",
+        path: "/api",
         maxAge: 60 * 60 * 24 * 7,
     });
 
@@ -105,14 +105,22 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
 
     const cookies = getSignedCookies({
         keyPairId: env.AWS_CF_KEY_PAIR_ID,
-        // atob works here because PEM keys have all bytes < 128, so the binary string returned by atob === utf-8 
+        // atob works here because PEM keys have all bytes < 128, so the binary string returned by atob === utf-8
         privateKey: atob(env.AWS_CF_PRIVATE_KEY),
         policy: JSON.stringify(policy),
     });
 
-    setCookie(c, "CloudFront-Key-Pair-Id", cookies["CloudFront-Key-Pair-Id"], { httpOnly: true, secure: true });
-    setCookie(c, "CloudFront-Signature", cookies["CloudFront-Signature"], { httpOnly: true, secure: true });
-    setCookie(c, "CloudFront-Policy", cookies["CloudFront-Policy"]!, { httpOnly: true, secure: true });
+    setCookie(c, "CloudFront-Key-Pair-Id", cookies["CloudFront-Key-Pair-Id"], {
+        httpOnly: true,
+        secure: true,
+        path: "/media",
+    });
+    setCookie(c, "CloudFront-Signature", cookies["CloudFront-Signature"], {
+        httpOnly: true,
+        secure: true,
+        path: "/media",
+    });
+    setCookie(c, "CloudFront-Policy", cookies["CloudFront-Policy"]!, { httpOnly: true, secure: true, path: "/media" });
 
     return c.json({ roles }, 200);
 };
@@ -122,10 +130,10 @@ authAPI.safeOpenapi(loginSpec, loginHandler);
 // # ── Logout ────────────────────────────────────────────
 
 const logoutHandler: SafeRouteHandler<typeof logoutSpec> = async c => {
-    deleteCookie(c, "auth", { path: "/" });
-    deleteCookie(c, "CloudFront-Key-Pair-Id");
-    deleteCookie(c, "CloudFront-Signature");
-    deleteCookie(c, "CloudFront-Policy");
+    deleteCookie(c, "auth", { path: "/api" });
+    deleteCookie(c, "CloudFront-Key-Pair-Id", { path: "/media" });
+    deleteCookie(c, "CloudFront-Signature", { path: "/media" });
+    deleteCookie(c, "CloudFront-Policy", { path: "/media" });
     return c.body(null, 204);
 };
 

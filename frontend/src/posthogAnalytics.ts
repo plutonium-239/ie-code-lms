@@ -1,11 +1,10 @@
 import posthog, { type Properties } from "posthog-js";
 
 // The PostHog project API key is baked in at build time by the deploy
-// workflow, the same way VITE_API_URL is: each GitHub environment (dev /
-// prod) carries its own key, so the two deployments report into separate
-// PostHog projects and dev traffic never pollutes prod analytics. When the
-// key is unset (local dev, or an environment without analytics) nothing is
-// initialised and every helper below is a no-op.
+// workflow: each GitHub environment (dev / prod) carries its own key, so the
+// two deployments report into separate PostHog projects and dev traffic never
+// pollutes prod analytics. When the key is unset (local dev, or an environment
+// without analytics) nothing is initialised and every helper below is a no-op.
 const key = import.meta.env.VITE_POSTHOG_KEY;
 
 export function initPosthog(): void {

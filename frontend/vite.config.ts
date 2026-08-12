@@ -10,8 +10,7 @@ import { z } from "zod";
 
 const envSchema = z.object({
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-    PORT: z.coerce.number().default(5173),
-    VITE_API_URL: z.url(),
+    PORT: z.coerce.number().default(3001),
 });
 
 export default defineConfig(({ mode }) => {
@@ -35,7 +34,10 @@ export default defineConfig(({ mode }) => {
         server: {
             port: parsed.data.PORT,
             strictPort: true,
-            proxy: { "/media": { target: "https://d36gk4lyovvr3f.cloudfront.net/", changeOrigin: true } },
+            proxy: {
+                "/api": { target: "http://localhost:3000", changeOrigin: true, rewrite: p => p.replace(/^\/api/, "") },
+                "/media": { target: "https://d36gk4lyovvr3f.cloudfront.net/", changeOrigin: true },
+            },
         },
         mode: parsed.data.NODE_ENV,
         clearScreen: false,
