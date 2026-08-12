@@ -6,11 +6,11 @@
 
 **Information shown:**
 - A heading, with an explanation (for managers) that drafts stay hidden from trainees until published.
-- For each content item: an indication of its type (video, presentation, PDF, document, spreadsheet, or embedded link), its difficulty level, title, a short description, its duration, its category, its topics, and (for managers) its state (Draft / Published / Archived).
+- For each content item: an indication of its type (video, presentation, PDF, document, spreadsheet, or embedded link), its difficulty level, title, a short description, its duration, its tags, and (for managers) its state (Draft / Published / Archived).
 - A count of how many items are being shown out of the total.
-- On viewing an item: its type, title, difficulty, category, duration, qualifying criteria (including a passing score where relevant), description, topics, and the material itself.
-- On previewing a draft (managers): the same details plus a set of AI-suggested topics for review (with counts of accepted, rejected, and pending), the material itself, and an indication of whether the item is ready to publish.
-- The create/edit details captured by managers: title (checked for availability), content type, difficulty, the file (or an embed link, with accepted formats shown), description, qualifying criteria, category, duration, topics, lines of business, and a meta description; upload progress is shown while a file uploads.
+- On viewing an item: its type, title, difficulty, duration, description, tags, and the material itself.
+- On previewing a draft (managers): the same details plus a set of AI-suggested topics for review (with counts of accepted, rejected, and pending, sourced from the tags module), the material itself, and an indication of whether the item is ready to publish.
+- The create/edit details captured by managers: title (checked for availability), content type, difficulty, the file (or an embed link, with accepted formats shown), description, and duration; upload progress is shown while a file uploads.
 
 **What the user can accomplish:**
 - Everyone: filter by content type and view or preview items.

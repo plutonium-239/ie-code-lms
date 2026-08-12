@@ -139,7 +139,7 @@ export const getQuestionsByProcessSpec = createRoute({
         query: z.object({
             page: z.coerce.number().int().optional(),
             limit: z.coerce.number().int().optional(),
-            source: z.string().optional(),
+            source: z.enum(["Manual", "AI"]).optional(),
             type: z.enum(["Objective", "Subjective"]).optional(),
             status: z.enum(["Draft", "Published", "Archived", "Deleted"]).optional(),
             difficulty: z.enum(["Beginner", "Intermediate", "Advanced"]).optional(),

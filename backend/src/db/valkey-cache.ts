@@ -88,13 +88,8 @@ export class ValkeyCache extends Cache {
     }
 }
 
-export function valkeyCache(opts?: {
-    url?: string;
-    db?: number;
-    globalTtl?: number;
-    global?: boolean;
-}): ValkeyCache {
-    // ioredis issues SELECT <db> on connect, isolating this app's keyspace on a shared Valkey endpoint. 
+export function valkeyCache(opts?: { url?: string; db?: number; globalTtl?: number; global?: boolean }): ValkeyCache {
+    // ioredis issues SELECT <db> on connect, isolating this app's keyspace on a shared Valkey endpoint.
     // Requires a non cluster mode instance.
     const redis = opts?.url ? new IORedis(opts.url, { db: opts?.db }) : new IORedis({ db: opts?.db });
     return new ValkeyCache(redis, opts);

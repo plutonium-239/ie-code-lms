@@ -41,7 +41,13 @@ const getUsersByProcessHandler: SafeRouteHandler<typeof getUsersByProcessSpec> =
 
     const userConditions = and(
         inArray(users.id, userIds),
-        query.query ? or(ilike(users.name, `%${query.query}%`), ilike(users.email, `%${query.query}%`)) : undefined,
+        query.query
+            ? or(
+                  ilike(users.name, `%${query.query}%`),
+                  ilike(users.email, `%${query.query}%`),
+                  ilike(users.empId, `%${query.query}%`),
+              )
+            : undefined,
     );
 
     const page = query.page ?? 1;

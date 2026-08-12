@@ -14,7 +14,7 @@ on:
   workflow_call:
     inputs:
       environment:
-        description: 'GitHub Environment to deploy to (dev | prod)'
+        description: "GitHub Environment to deploy to (dev | prod)"
         required: true
         type: string
 
@@ -77,18 +77,29 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # Type errors should stop a deploy, not surface in the browser. `check`
-      # runs svelte-check + tsgo across the app and node configs.
-      - name: Type-check
-        run: bun run --cwd frontend check
-
+      # `build` must run BEFORE `check`: the codegen Vite plugins (api-client,
+      # sv-router) write gitignored files in `buildStart` — `src/api/api-client.ts`
+      # and `.router/router.ts`. A fresh CI checkout has neither, so running
+      # `check` first fails every `@/api/api-client` and `sv-router/generated`
+      # import. Build generates them; check then validates types; S3 sync only
+      # runs if both pass, so a type error still blocks the deploy.
       - name: Build
         env:
           # Baked into the bundle at build time — Vite substitutes
           # import.meta.env.VITE_API_URL literally, so this must be set HERE,
           # not on the hosting side. Changing it requires a rebuild.
           VITE_API_URL: ${{ secrets.VITE_API_URL }}
-        run: bun run build:frontend
+        run: bun run --cwd frontend build
+
+      # Type errors should stop a deploy, not surface in the browser. `check`
+      # runs svelte-check + tsgo across the app and node configs. Runs after
+      # build so the generated files it imports exist.
+      - name: Type-check
+        env:
+          # svelte-check tries to use vite configuration, which enforces this to be not empty.
+          # so this is a dummy value just for the check.
+          VITE_API_URL: "dummy://empty"
+        run: bun run --cwd frontend check
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6

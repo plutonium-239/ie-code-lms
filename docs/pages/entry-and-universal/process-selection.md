@@ -9,7 +9,7 @@
 - The role the user is signed in as.
 - A short statement of what the user can do here (create/continue, or choose from what's assigned), differing by role.
 - Three summary figures: the number of Processes available to them, their role/access, and their general flow (create-or-continue vs. join-and-learn).
-- For each Process available to them: its name, an identifier, the user's role within that Process, a description (or a note that none was provided), the lines of business it covers (a few shown with an overflow indicator for the rest), who created it, when it was created, and associated imagery.
+- For each Process available to them: its name, an identifier, the user's role within that Process, a description (or a note that none was provided), the lines of business it covers (a few shown with an overflow indicator for the rest), when it was created, and associated imagery.
 - A personal menu showing the user's name, role, and email, with ways to reach their profile or sign out.
 
 **What the user can accomplish:**

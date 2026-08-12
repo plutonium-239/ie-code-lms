@@ -129,12 +129,12 @@ All fields are optional. Partial updates are supported.
 ## `GET /v1/task/process/{process_id}`
 
 ### Purpose
-Retrieve paginated tasks for a specific process, with optional type and status filters.
+Retrieve paginated tasks for a specific process, with optional title/description search and type/status filters.
 
 ### What the route does
 1. Validates the `process_id` path parameter and optional query parameters.
 2. Verifies the process exists.
-3. Queries tasks by `process_id`, optionally filtering by type and status.
+3. Queries tasks by `process_id`, optionally filtering by title/description search, type, and status.
 4. Returns the paginated results.
 
 ### How it does it
@@ -142,13 +142,14 @@ Retrieve paginated tasks for a specific process, with optional type and status f
 #### Request body schema
 No request body.
 
-| Param / Query | Type                                                           | Required | Notes                         |
-|:--------------|:---------------------------------------------------------------|:---------|:------------------------------|
-| `process_id`  | `UUID` (path)                                                  | Yes      | Process to list tasks for.    |
-| `page`        | `integer` (query)                                              | No       | Page number for pagination.   |
-| `limit`       | `integer` (query)                                              | No       | Items per page.               |
-| `type`        | `enum('Quiz' / 'Simulation')` (query)                          | No       | Filter by task type.          |
-| `status`      | `enum('Draft' / 'Published' / 'Archived' / 'Deleted')` (query) | No       | Filter by publication status. |
+| Param / Query | Type                                                           | Required | Notes                                          |
+|:--------------|:---------------------------------------------------------------|:---------|:-----------------------------------------------|
+| `process_id`  | `UUID` (path)                                                  | Yes      | Process to list tasks for.                     |
+| `page`        | `integer` (query)                                              | No       | Page number for pagination.                     |
+| `limit`       | `integer` (query)                                              | No       | Items per page.                                 |
+| `query`       | `string` (query)                                               | No       | Search filter. Matches title or description.    |
+| `type`        | `enum('Quiz' / 'Simulation' / 'Randomized Quiz')` (query)     | No       | Filter by task type.                            |
+| `status`      | `enum('Draft' / 'Published' / 'Archived' / 'Deleted')` (query) | No       | Filter by publication status.                   |
 
 #### Database objects touched
 
@@ -157,6 +158,7 @@ No request body.
 
 **`tasks` table**
 - Query by `process_id` = `process_id`.
+- If `query` is provided, filter where `title` ILIKE `%query%` OR `description` ILIKE `%query%`.
 - If `type` is provided, filter where `type` = `type`.
 - If `status` is provided, filter where `status` = `status`.
 - Apply `LIMIT` and `OFFSET` based on `page` and `limit`.

@@ -6,7 +6,7 @@ import {
     TaskSchema,
     updateTaskSpec,
 } from "@lms/shared/spec/task.spec";
-import { and, count, eq, inArray, sum } from "drizzle-orm";
+import { and, count, eq, ilike, inArray, or, sum } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "../db/client.ts";
@@ -287,6 +287,7 @@ const getTasksByProcessHandler: SafeRouteHandler<typeof getTasksByProcessSpec> =
     if (!process) return c.json({ message: "Process not found" }, 404);
 
     const conditions = and(
+        query.query ? or(ilike(tasks.title, query.query), ilike(tasks.description, query.query)) : undefined,
         eq(tasks.processId, process_id),
         query.type ? eq(tasks.type, query.type) : undefined,
         query.status ? eq(tasks.status, query.status) : undefined,

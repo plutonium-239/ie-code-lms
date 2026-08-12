@@ -114,6 +114,7 @@ export const getTasksByProcessSpec = createRoute({
             .object({
                 page: z.coerce.number().int(),
                 limit: z.coerce.number().int(),
+                query: z.string(),
                 type: z.enum(taskTypeValues),
                 status: z.enum(publishStatusValues),
             })

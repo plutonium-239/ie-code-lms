@@ -12,7 +12,6 @@
   "dependencies": {
     "@lms/shared": "workspace:*",
     "@lucide/svelte": "^1.26.0",
-    "pdfjs-dist": "^6.1.200",
     "sv-router": "^0.18.0",
     "svoast": "^3.0.3"
   },
@@ -23,6 +22,7 @@
     "@types/bun": "latest",
     "@types/node": "^24.13.2",
     "@typescript/native-preview": "^7.0.0-dev.20260707.2",
+    "lightningcss": "^1.32.0",
     "svelte": "^5.56.4",
     "svelte-check": "^4.7.1",
     "tailwindcss": "^4.3.2",
