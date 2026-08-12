@@ -175,6 +175,7 @@ OpenAPI docs (Scalar) are served at `/docs` and `/openapi.json` **only when `NOD
 ### 5. Caching (`backend/src/db/valkey-cache.ts`)
 
 An optional **Valkey/Redis** cache layer plugs into Drizzle's cache API. It is enabled only when `VALKEY_URL` is set in env. The Valkey endpoint is shared with another application, so this app isolates its keyspace on a separate logical database (`VALKEY_DB`, default `1`) via `SELECT` — the other app uses db 0. This requires a non-cluster Valkey instance (cluster mode rejects `SELECT`). When enabled with `{ global: true }`, it caches query results automatically (`strategy: "all"`) with a default TTL of 60s. Cache is invalidated on mutations via `onMutate({ tables })` — any cached key touching a mutated table is deleted. To use the cache explicitly on a query, pass Drizzle's cache options; otherwise the global strategy handles it.
+> [!NOTE]: Our particular ElastiCache Serverless instance does support `SELECT`, so logical-DB isolation works.
 
 ### 6. External Services
 

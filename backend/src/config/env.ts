@@ -24,7 +24,8 @@ const envSchema = z.object({
     AWS_REGION: z.string(),
     AWS_S3_BUCKET_NAME: z.string(),
     AWS_CF_KEY_PAIR_ID: z.string(),
-    AWS_CF_PRIVATE_KEY: z.string(),
+    // the base64 encoded version of the private key, to preserve newlines.
+    AWS_CF_PRIVATE_KEY: z.base64(),
 
     VALKEY_URL: z.url().optional(),
     // The ElastiCache endpoint is SHARED with another application, which uses logical db 0.
