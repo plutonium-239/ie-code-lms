@@ -33,9 +33,6 @@ jobs:
       # their OWN bucket and their OWN CloudFront distribution — nothing here
       # falls back to a shared default, so a missing value is a hard error
       # rather than a silent publish over the other environment's site.
-      #
-      # VITE_API_URL is checked here too, not just before the sync: it is baked
-      # into the bundle, so discovering it late would mean rebuilding anyway.
       - name: Verify environment configuration
         env:
           AWS_KEY: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -43,10 +40,9 @@ jobs:
           AWS_REGION: ${{ secrets.AWS_REGION }}
           BUCKET: ${{ secrets.S3_BUCKET_FRONTEND }}
           DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
         run: |
           MISSING=""
-          for v in AWS_KEY AWS_SECRET AWS_REGION BUCKET DISTRIBUTION_ID VITE_API_URL; do
+          for v in AWS_KEY AWS_SECRET AWS_REGION BUCKET DISTRIBUTION_ID; do
             [ -n "${!v}" ] || MISSING="$MISSING $v"
           done
           if [ -n "$MISSING" ]; then
@@ -85,10 +81,6 @@ jobs:
       # runs if both pass, so a type error still blocks the deploy.
       - name: Build
         env:
-          # Baked into the bundle at build time — Vite substitutes
-          # import.meta.env.VITE_API_URL literally, so this must be set HERE,
-          # not on the hosting side. Changing it requires a rebuild.
-          VITE_API_URL: ${{ secrets.VITE_API_URL }}
           # PostHog is OPTIONAL, so these are not in the fail-fast check: with
           # no key the bundle ships with analytics disabled. Each environment
           # sets its own key so dev and prod report into separate PostHog
@@ -101,10 +93,6 @@ jobs:
       # runs svelte-check + tsgo across the app and node configs. Runs after
       # build so the generated files it imports exist.
       - name: Type-check
-        env:
-          # svelte-check tries to use vite configuration, which enforces this to be not empty.
-          # so this is a dummy value just for the check.
-          VITE_API_URL: "dummy://empty"
         run: bun run --cwd frontend check
 
       - name: Configure AWS credentials

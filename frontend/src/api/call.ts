@@ -17,14 +17,9 @@ export type CallResult = {
     data: unknown;
 };
 
-let baseUrl = import.meta.env.VITE_API_URL;
 let defaultHeaders: Record<string, string> = {};
 
-export function configureApiClient(opts: {
-    baseUrl?: string;
-    headers?: Record<string, string>;
-}) {
-    if (opts.baseUrl !== undefined) baseUrl = opts.baseUrl;
+export function configureApiClient(opts: { headers?: Record<string, string> }) {
     if (opts.headers !== undefined) defaultHeaders = opts.headers;
 }
 
@@ -34,7 +29,8 @@ export async function callImpl<T = CallResult>(
     method: string,
     input?: CallInput,
 ): Promise<T> {
-    let url = `${baseUrl}${prefix}${path}`;
+    // /api prefix is stripped by the CloudFront /api/* behavior before forwarding to Lambda
+    let url = `/api${prefix}${path}`;
 
     if (input?.param) {
         for (const [key, value] of Object.entries(input.param)) {
@@ -58,7 +54,8 @@ export async function callImpl<T = CallResult>(
         headers["Content-Type"] = "application/json";
         body = JSON.stringify(input.json);
     }
-    const res = await fetch(url, { method, headers, body, credentials: "include" });
+    // same-origin: cookies attach automatically
+    const res = await fetch(url, { method, headers, body });
 
     if (res.status === 204 || (res.status === 201 && res.headers.get("Content-Length") === "0")) {
         return { status: res.status, data: null } as T;
