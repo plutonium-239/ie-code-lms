@@ -6,16 +6,9 @@
 // The generated client (api-client.ts) calls this with concrete prefix, path, method, and input.
 // Type safety comes from the generated function signatures; this is loosely typed at runtime.
 
-export type CallInput = {
-    param?: Record<string, string>;
-    query?: Record<string, unknown>;
-    json?: unknown;
-};
+export type CallInput = { param?: Record<string, string>; query?: Record<string, unknown>; json?: unknown };
 
-export type CallResult = {
-    status: number;
-    data: unknown;
-};
+export type CallResult = { status: number; data: unknown };
 
 let defaultHeaders: Record<string, string> = {};
 

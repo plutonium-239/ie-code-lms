@@ -92,8 +92,8 @@ export function valkeyCache(opts?: { url?: string; db?: number; globalTtl?: numb
     // ioredis issues SELECT <db> on connect, isolating this app's keyspace on a shared Valkey endpoint.
     // Requires a non cluster mode instance.
     const redis = opts?.url ? new IORedis(opts.url, { db: opts?.db }) : new IORedis({ db: opts?.db });
-    redis.on('error', err => {
-        console.error("[!] Redis cache connection error", err)
-    })
+    redis.on("error", err => {
+        console.error("[!] Redis cache connection error", err);
+    });
     return new ValkeyCache(redis, opts);
 }
