@@ -3,9 +3,12 @@ import {
     empIdAvailabilitySpec,
     getMeSpec,
     getUsersByProcessSpec,
+    lookupUsersSpec,
     updateUserSpec,
+    UserSchema,
 } from "@lms/shared/spec/user.spec";
 import { and, eq, ilike, inArray, or } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { userProcesses } from "../db/schema/jointables.ts";
@@ -14,6 +17,16 @@ import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 import { promoteObject } from "../utils/s3.ts";
 
 export const userAPI = new SafeOpenAPIHono();
+
+function mapUser(user: typeof users.$inferSelect): z.infer<typeof UserSchema> {
+    return {
+        ...user,
+        createdAt: user.createdAt.toISOString(),
+        mobileNumber: user.mobileNumber ?? undefined,
+        permissions: user.permissions ?? undefined,
+        profilePicture: user.profilePicture ?? undefined,
+    };
+}
 
 // ── Get Users By Process ────────────────────────────────
 
@@ -57,17 +70,7 @@ const getUsersByProcessHandler: SafeRouteHandler<typeof getUsersByProcessSpec> =
     const result = await db.select().from(users).where(userConditions).limit(limit).offset(offset);
 
     return c.json(
-        result.map(u => ({
-            id: u.id,
-            name: u.name,
-            email: u.email,
-            empId: u.empId,
-            mobileNumber: u.mobileNumber ?? undefined,
-            permissions: u.permissions ?? undefined,
-            profilePicture: u.profilePicture ?? undefined,
-            createdAt: u.createdAt.toISOString(),
-            role: roleMap.get(u.id)!,
-        })),
+        result.map(u => ({ ...mapUser(u), role: roleMap.get(u.id)! })),
         200,
     );
 };
@@ -82,19 +85,7 @@ const getMeHandler: SafeRouteHandler<typeof getMeSpec> = async c => {
     const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     if (!user) return c.json({ message: "User not found" }, 404);
 
-    return c.json(
-        {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            empId: user.empId,
-            mobileNumber: user.mobileNumber ?? undefined,
-            permissions: user.permissions ?? undefined,
-            profilePicture: user.profilePicture ?? undefined,
-            createdAt: user.createdAt.toISOString(),
-        },
-        200,
-    );
+    return c.json(mapUser(user), 200);
 };
 
 userAPI.safeOpenapi(getMeSpec, getMeHandler);
@@ -112,19 +103,7 @@ const updateUserHandler: SafeRouteHandler<typeof updateUserSpec> = async c => {
 
     if (body.profilePicture) await promoteObject(body.profilePicture);
 
-    return c.json(
-        {
-            id: updated.id,
-            name: updated.name,
-            email: updated.email,
-            empId: updated.empId,
-            mobileNumber: updated.mobileNumber ?? undefined,
-            permissions: updated.permissions ?? undefined,
-            profilePicture: updated.profilePicture ?? undefined,
-            createdAt: updated.createdAt.toISOString(),
-        },
-        200,
-    );
+    return c.json(mapUser(updated), 200);
 };
 
 userAPI.safeOpenapi(updateUserSpec, updateUserHandler);
@@ -152,3 +131,27 @@ const empIdAvailabilityHandler: SafeRouteHandler<typeof empIdAvailabilitySpec> =
 };
 
 userAPI.safeOpenapi(empIdAvailabilitySpec, empIdAvailabilityHandler);
+
+// ── Lookup Users ────────────────────────────────────────
+
+const lookupUsersHandler: SafeRouteHandler<typeof lookupUsersSpec> = async c => {
+    const query = c.req.valid("query");
+
+    const conditions = query.query
+        ? or(
+              ilike(users.name, `%${query.query}%`),
+              ilike(users.email, `%${query.query}%`),
+              ilike(users.empId, `%${query.query}%`),
+          )
+        : undefined;
+
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const offset = (page - 1) * limit;
+
+    const result = await db.select().from(users).where(conditions).limit(limit).offset(offset);
+
+    return c.json(result.map(mapUser), 200);
+};
+
+userAPI.safeOpenapi(lookupUsersSpec, lookupUsersHandler);

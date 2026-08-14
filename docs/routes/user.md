@@ -188,3 +188,40 @@ No request body.
 
 #### Response contract
 - `200 OK` - `{ available: boolean }`. `true` if no user with this empId exists; `false` otherwise.
+
+---
+
+## `GET /v1/user/lookup`
+
+### Purpose
+Search users by name, email, or employee ID across the entire system, independent of any process enrollment.
+
+### What the route does
+1. Validates the optional query parameters.
+2. Filters `users` by a substring match on name, email, or empId.
+3. Paginates the result.
+4. Returns the matching users.
+
+### How it does it
+
+#### Request body schema
+No request body.
+
+| Param / Query | Type     | Required | Notes                                                                                       |
+|:--------------|:---------|:---------|:--------------------------------------------------------------------------------------------|
+| `query`       | `string` | No       | Substring search. Matches name, email, or empId containing this substring (case-insensitive). |
+| `page`        | `integer`| No       | Page number for pagination. Defaults to 1.                                                  |
+| `limit`       | `integer`| No       | Items per page. Defaults to 20.                                                             |
+
+#### Database objects touched
+
+**`users` table**
+- If `query` is provided, filter where `name` ILIKE `%query%` OR `email` ILIKE `%query%` OR `emp_id` ILIKE `%query%`.
+- Apply `LIMIT` and `OFFSET` based on `page` and `limit`.
+
+#### Data transformations
+- Pagination offset calculated as `(page - 1) * limit`.
+- Results are returned as `UserSchema[]` (no `role` — lookup is process-agnostic).
+
+#### Response contract
+- `200 OK` - Returns `UserSchema[]`. Empty array if no users match.

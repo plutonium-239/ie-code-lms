@@ -115,7 +115,36 @@ export const empIdAvailabilitySpec = createRoute({
     description: "Check if an Employee ID is already registered",
 });
 
+// # Lookup Users
+
+export const lookupUsersSpec = createRoute({
+    method: "get",
+    path: "/lookup",
+    tags: [APITags.Users.name],
+    request: {
+        query: z.object({
+            query: z.string().optional(),
+            page: z.coerce.number().int().optional(),
+            limit: z.coerce.number().int().optional(),
+        }),
+    },
+    responses: {
+        200: {
+            content: { "application/json": { schema: UserSchema.array() } },
+            description: "Matching users across all processes",
+        },
+    },
+    description: "Search users by name, email, or employee ID across the entire system",
+});
+
 export const userSpecs = {
     prefix: "/user",
-    routes: [getUsersByProcessSpec, getMeSpec, updateUserSpec, emailAvailabilitySpec, empIdAvailabilitySpec],
+    routes: [
+        getUsersByProcessSpec,
+        getMeSpec,
+        updateUserSpec,
+        emailAvailabilitySpec,
+        empIdAvailabilitySpec,
+        lookupUsersSpec,
+    ],
 } as const satisfies SpecGroup;
