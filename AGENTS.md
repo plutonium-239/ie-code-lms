@@ -4,7 +4,7 @@
 
 ## Project Overview
 
-A **flat Bun monorepo** for a Learning Management System. Three workspace packages (`backend`, `frontend`, `shared`) managed by Bun workspaces. This is a **rewrite from a legacy MongoDB/Node stack** to PostgreSQL/Hono/AWS Lambda.
+A **flat Bun monorepo** for a Learning Management System. Four workspace packages (`backend`, `frontend`, `shared`, `ai`) managed by Bun workspaces. This is a PostgreSQL/Hono/AWS Lambda tech stack.
 
 - **Runtime / package manager**: Bun (not Node/npm)
 - **Backend**: Hono + `@hono/zod-openapi` + Drizzle ORM + PostgreSQL
@@ -29,7 +29,7 @@ A **flat Bun monorepo** for a Learning Management System. Three workspace packag
 │   │   │   ├── drizzle.config.ts # Drizzle Kit config (outputs to root drizzle/)
 │   │   │   └── scalar.config.ts  # Scalar API docs config
 │   │   ├── middlewares/
-│   │   │   └── auth.ts           # requireAuth — JWT verification, sets userId + roles in context
+│   │   │   └── auth.ts           # requireAuth — JWT verification, sets userId in context
 │   │   └── utils/
 │   │       ├── route-typing.ts   # SafeOpenAPIHono / SafeRouteHandler
 │   │       ├── ai.ts             # Calls external AI_SERVICE_URL (auto-tag, generate questions)
@@ -71,18 +71,16 @@ Run everything from the **repo root** unless noted.
 | `bun run fmt:check`      | oxfmt check (CI)                                            |
 | `bun run quality`        | lint + fmt check                                            |
 
-**Backend-only (inside `backend/`):**
+**Backend-only (inside `backend/` or with `bun run --cwd backend`):**
 - `bun run build:bun` — bundle for Bun target (`dist/index.js`)
 - `bun run build:node` — bundle for Node target (`dist/index-node.js`)
-- `bun run zip` — create `lambda.zip` from `dist/index.js`
-- `bun run deploy` — build + zip + update AWS Lambda function (requires AWS creds; runs `npm-run-all2`)
 - Drizzle Kit commands: `bunx drizzle-kit` inside `backend/` (uses `config/drizzle.config.ts`, outputs to root `drizzle/`)
 
 ## Architecture & Data Flow
 
 ### 1. OpenAPI-First Contract (`shared/spec/*.spec.ts`)
 
-The API surface is **defined in the shared package first**, then implemented in the backend and consumed by the frontend. Each spec file exports `createRoute()` configs containing:
+The API surface is **defined in the shared package and documentation first**, then implemented in the backend and consumed by the frontend. Each spec file exports `createRoute()` configs containing:
 - HTTP method and path (paths have **no prefix** — the mount prefix is provided by the `*Specs` export, see below)
 - Zod schemas for params, query, body
 - Zod schemas for every documented response status code
@@ -104,8 +102,25 @@ See `shared/spec/README.md` for the full spec authoring rules. Key points:
 - Don't use deprecated Zod types — `z.email()` not `z.string().email()`.
 - Register named models for the OpenAPI doc with `.openapi("name")` on Zod object schemas (e.g. `UserSchema.openapi("user")`).
 - **Do not create an `index.ts` that re-exports specs** — import directly from the source file (e.g. `from "@lms/shared/spec/auth.spec"`).
+- Always keep route documentation up to date in `docs/routes/<route>.md`. The format and more instructions are defined in the docs READMEs.
 
-### 2. Backend Modules (`backend/src/modules/*.ts`)
+### 2. Documentation (`docs/`)
+
+`docs/` is the **ground truth** for how the system behaves. Specs and handlers implement the docs, not the other way around. When implementing a new module, read `docs/routes/<module>.md` first for the exact method, path, query params, body shape, and response contract. A behavior change ships with its doc update in the same PR.
+
+The folder has three doc types with distinct purposes:
+
+- **`docs/routes/`** — one file per spec file. Each route is a `## <route>` block following the template in `docs/README.md`.
+- **`docs/flows/`** — cross-cutting behavior spanning multiple routes/modules: e.g. `quiz-scoring.md` (objective quiz scoring algorithm), `content-access.md` (CloudFront signed cookies for RBAC). A cross-cutting feature needs a flow doc when existing ones have analogues.
+- **`docs/pages/`** — documents **what information appears on each screen and why**, deliberately saying nothing about layout, ordering, or interaction patterns. Organized by audience: `entry-and-universal/`, `trainee/`, `trainer-admin/`.
+
+The shared concepts in `docs/pages/README.md` are **domain rules that constrain code across the whole app**.
+
+`docs/DEPLOYMENT.md` covers the deploy pipeline — note that `VITE_API_URL` is baked at build time (not a runtime setting), and there is no branch protection by design (the `prod` environment's required reviewers is the only gate). Env var changes must update this file alongside `env.ts`.
+
+Markdown is not formatted by oxfmt (`.oxfmtrc.json` ignores `*.md`); don't run formatters on docs.
+
+### 3. Backend Modules (`backend/src/modules/*.ts`)
 
 Each domain has a router module. **Crucially**, you must use the custom classes from `route-typing.ts`:
 
@@ -136,7 +151,7 @@ The `SafeOpenAPIHono` wrapper **intercepts `c.json()` at runtime** and:
 
 **Do not bypass `safeOpenapi()`** — the regular `openapi()` method does not enforce response contracts. (The root app in `index.ts` uses plain `OpenAPIHono` because it only chains routers; that's fine.)
 
-### 3. Routing & Auth (`index.ts`)
+### 4. Routing & Auth (`index.ts`)
 
 Route groups are mounted in `index.ts`. Mount prefixes come from the `*Specs` exports (no hardcoded paths). Auth is applied **per group** with `app.use(`${prefix}/*`, requireAuth)` **before** `app.route(prefix, ...)`:
 
@@ -156,7 +171,7 @@ To check a user's per-process role (e.g. for a 403 gate), query the `user_proces
 
 OpenAPI docs (Scalar) are served at `/docs` and `/openapi.json` **only when `NODE_ENV === "development"`**.
 
-### 4. Database Layer (`backend/src/db/schema/`)
+### 5. Database Layer (`backend/src/db/schema/`)
 
 - **ORM**: Drizzle ORM (`node-postgres` driver) with `pg-core`
 - **Schema files are split by dependency layer** (important — imports must respect this ordering):
@@ -172,19 +187,19 @@ OpenAPI docs (Scalar) are served at `/docs` and `/openapi.json` **only when `NOD
 - **Raw SQL reference**: `shared/db-defn/effective-schema.psql` is the canonical PostgreSQL DDL (schema + all migrations folded together). New migrations go in `shared/db-defn/migration-YYYY-MM-DD.psql`.
 - **Never modify Drizzle schema files to satisfy type checks or specs.** The Drizzle schema must always reflect the actual database. If a column constraint or type needs to change, write a migration SQL file in `shared/db-defn/` first, ask the user to run it (do not run yourself), then update the Drizzle schema to match. Never deviate the schema from the database.
 
-### 5. Caching (`backend/src/db/valkey-cache.ts`)
+### 6. Caching (`backend/src/db/valkey-cache.ts`)
 
-An optional **Valkey/Redis** cache layer plugs into Drizzle's cache API. It is enabled only when `VALKEY_URL` is set in env. The Valkey endpoint is shared with another application, so this app isolates its keyspace on a separate logical database (`VALKEY_DB`, default `1`) via `SELECT` — the other app uses db 0. This requires a non-cluster Valkey instance (cluster mode rejects `SELECT`). When enabled with `{ global: true }`, it caches query results automatically (`strategy: "all"`) with a default TTL of 60s. Cache is invalidated on mutations via `onMutate({ tables })` — any cached key touching a mutated table is deleted. To use the cache explicitly on a query, pass Drizzle's cache options; otherwise the global strategy handles it.
+An optional **Valkey/Redis** cache layer plugs into Drizzle's cache API. It is enabled only when `VALKEY_URL` is set in env. The Valkey endpoint is shared with another application, so this app isolates its keyspace on a separate logical database (`VALKEY_LOGICAL_DB`, default `1`) via `SELECT` — the other app uses db 0. This requires a non-cluster Valkey instance (cluster mode rejects `SELECT`). When enabled with `{ global: true }`, it caches query results automatically (`strategy: "all"`) with a default TTL of 60s. Cache is invalidated on mutations via `onMutate({ tables })` — any cached key touching a mutated table is deleted. To use the cache explicitly on a query, pass Drizzle's cache options; otherwise the global strategy handles it.
 > [!NOTE]: Our particular ElastiCache Serverless instance does support `SELECT`, so logical-DB isolation works.
 
-### 6. External Services
+### 7. External Services
 
 - **AI service** (`utils/ai.ts`): calls `AI_SERVICE_URL` for two features:
   - `autoTagContent` / `autoTagContentAsync` — fire-and-forget tagging of newly created content that has an `s3Key`. Called from the content create handler.
   - `generateQuestions` — used by the generated-session module to create AI question sets.
 - **Email** (`utils/email.ts`): nodemailer over gmail. `sendRegistrationMail` uses the HTML template in `shared/registration-email.template.html` (imported as a raw string via `shared/html.d.ts`). Email failures are caught and logged — they never fail the request.
 
-### 7. Backend Environment Variables (`backend/src/config/env.ts`)
+### 8. Backend Environment Variables (`backend/src/config/env.ts`)
 
 Zod-validated; the app **exits with code 1** on startup if any required env var is missing/invalid. `backend/.env` is gitignored. Required vars:
 
@@ -192,10 +207,12 @@ Zod-validated; the app **exits with code 1** on startup if any required env var 
 - `JWT_SECRET_KEY` (string), `JWT_EXPIRY` (default `7d`)
 - `SMTP_EMAIL_USER`, `SMTP_EMAIL_PASSWORD`, `SMTP_HOST` (default gmail), `SMTP_PORT` (default 587)
 - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`
-- **`VALKEY_URL`** (optional — enables caching), **`VALKEY_DB`** (default `1` — logical database on a shared non-cluster Valkey; another app uses db 0)
-- `NODE_ENV` (`development` | `production` | `test`), `PORT` (default 3080)
+- `AWS_CF_KEY_PAIR_ID`, `AWS_CF_PRIVATE_KEY` (base64-encoded; CloudFront signed cookies/URLs for content RBAC)
+- `CORS_ORIGINS` (comma-separated list of allowed origins)
+- **`VALKEY_URL`** (optional — enables caching), **`VALKEY_LOGICAL_DB`** (default `1` — logical database on a shared non-cluster Valkey; another app uses db 0)
+- `NODE_ENV` (`development` | `production` | `test`), `PORT` (default 3000 in dev; Dockerfile overrides to 8080 for Lambda Web Adapter)
 
-### 8. Frontend Typed API Client (`shared/api-client-plugin`)
+### 9. Frontend Typed API Client (`shared/api-client-plugin`)
 
 The frontend gets a fully typed API client **without importing anything from the backend**. The types come from the same Zod schemas in `shared/spec` that the backend uses for validation.
 
@@ -226,7 +243,7 @@ client.process.batchCreate.$post({ param: { process_id }, json: { ... } })
 
 See `shared/api-client-plugin/README.md` for implementation details.
 
-### 9. Frontend Guidelines
+### 10. Frontend Guidelines
 - Do not use `<div>`s or `<button>`s with an `onClick` for navigation. Use `<a>` with `href` in all possible cases. If that is not feasible, use `<button>`s and not `<div>`s. This is Svelte not JSX.
 - Prefer to never use `$effect`s - `$derived` can do almost everything. Using/over-using `$effect` is usually a sign the frontend architecture is not well planned. Once again, this is Svelte not JSX.
 - **Never redefine API response types locally.** Always derive them from the shared Zod schemas: `import type { XSchema } from "@lms/shared/spec/..."` + `import type { z } from "zod"` + `type X = z.infer<typeof XSchema>`. If a response schema isn't exported from its spec, export it.
@@ -257,7 +274,7 @@ See `shared/api-client-plugin/README.md` for implementation details.
 - **Paths**: backend `tsconfig.json` maps `"@lms/shared/*"` to `"../shared/*"`.
 - **Date serialization**: Drizzle returns `Date` objects for timestamps; handlers convert to ISO strings via `.toISOString()` in a `map*` helper before returning. Specs use `z.iso.datetime()`.
 - **Null vs undefined**: DB nullable columns yield `null`, but specs often expect `undefined` for optional fields. The `map*` helpers convert with `?? undefined`. When constructing inserts, pass `?? null` for optional FKs.
-- **Section comments**: use `// # <route>` in spec files and `// ── <Route> ──` in modules to separate endpoints.
+- **Section comments**: use `// # <route>` in spec files and `// # <Route>` in modules to separate endpoints.
 
 ## Handler Patterns
 
