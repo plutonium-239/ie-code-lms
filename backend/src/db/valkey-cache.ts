@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/bun";
 import { entityKind, is, Table } from "drizzle-orm";
 import { getTableName } from "drizzle-orm";
 import { Cache } from "drizzle-orm/cache/core";
@@ -24,14 +25,21 @@ export class ValkeyCache extends Cache {
         return this.useGlobally ? "all" : "explicit";
     }
 
+    // The op names and cache.* attributes below are not decorative — they are
+    // exactly what Sentry's Cache dashboard keys off to compute hit rate and
+    // time saved. Renaming them silently empties that dashboard.
     override async get(key: string): Promise<any[] | undefined> {
-        const res = await this.kv.get(key);
-        if (res === null) return undefined;
-        try {
-            return JSON.parse(res);
-        } catch {
-            return undefined;
-        }
+        return Sentry.startSpan({ op: "cache.get", name: key, attributes: { "cache.key": [key] } }, async span => {
+            const res = await this.kv.get(key);
+            span.setAttribute("cache.hit", res !== null);
+            if (res === null) return undefined;
+            span.setAttribute("cache.item_size", res.length);
+            try {
+                return JSON.parse(res);
+            } catch {
+                return undefined;
+            }
+        });
     }
 
     override async put(
@@ -42,8 +50,16 @@ export class ValkeyCache extends Cache {
         config?: CacheConfig,
     ): Promise<void> {
         const ttl = config?.px ?? (config?.ex ? config.ex * 1000 : this.globalTtl);
+        const payload = JSON.stringify(response);
 
-        await this.kv.set(key, JSON.stringify(response), "PX", ttl);
+        await Sentry.startSpan(
+            {
+                op: "cache.put",
+                name: key,
+                attributes: { "cache.key": [key], "cache.item_size": payload.length },
+            },
+            () => this.kv.set(key, payload, "PX", ttl),
+        );
 
         for (const table of tables) {
             const keys = this.usedTablesPerKey[table];
@@ -71,14 +87,27 @@ export class ValkeyCache extends Cache {
         }
 
         if (keysToDelete.size > 0 || tagsArray.length > 0) {
-            const pipeline = this.kv.pipeline();
-            for (const tag of tagsArray) {
-                pipeline.del(tag);
-            }
-            for (const key of keysToDelete) {
-                pipeline.del(key);
-            }
-            await pipeline.exec();
+            const evicted = [...tagsArray, ...keysToDelete];
+            // One span for the whole pipeline, because that is one round trip.
+            // Emitting a span per key would inflate the trace with work the
+            // network never actually did separately.
+            await Sentry.startSpan(
+                {
+                    op: "cache.remove",
+                    name: `evict ${evicted.length} key(s)`,
+                    attributes: { "cache.key": evicted },
+                },
+                () => {
+                    const pipeline = this.kv.pipeline();
+                    for (const tag of tagsArray) {
+                        pipeline.del(tag);
+                    }
+                    for (const key of keysToDelete) {
+                        pipeline.del(key);
+                    }
+                    return pipeline.exec();
+                },
+            );
 
             for (const table of tablesArray) {
                 const tableName = is(table, Table) ? getTableName(table) : (table as string);

@@ -27,6 +27,17 @@ const envSchema = z.object({
     // the base64 encoded version of the private key, to preserve newlines.
     AWS_CF_PRIVATE_KEY: z.base64(),
 
+    // Absent = Sentry disabled entirely (local dev, or an environment without
+    // it configured). Never required, so a missing value degrades to no
+    // telemetry rather than failing the boot.
+    SENTRY_DSN: z.url().optional(),
+    // Fraction of requests traced, 0–1. Unset lets config/sentry.ts pick a
+    // per-environment default rather than forcing one here.
+    SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).optional(),
+    // Set to the image's commit SHA by the deploy workflow so events group by
+    // deploy and match their uploaded source maps.
+    SENTRY_RELEASE: z.string().optional(),
+
     VALKEY_URL: z.url().optional(),
     // The ElastiCache endpoint is SHARED with another application, which uses logical db 0.
     VALKEY_LOGICAL_DB: z.coerce.number().int().min(0).max(15).default(1),

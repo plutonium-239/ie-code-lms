@@ -7,6 +7,7 @@ interface ImportMetaEnv {
     // in any environment without analytics, which disables PostHog entirely.
     readonly VITE_POSTHOG_KEY?: string;
     readonly VITE_POSTHOG_HOST?: string;
+    readonly VITE_SENTRY_DSN?: string;
 }
 
 interface ImportMeta {
