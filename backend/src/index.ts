@@ -39,7 +39,7 @@ import { userAPI } from "./modules/user";
 initSentry();
 
 // using SafeOpenAPIHono doesn't matter here because this is just chaining routers together
-const app = new OpenAPIHono();
+const app = new OpenAPIHono().basePath("/api");
 const allowedOrigins = env.CORS_ORIGINS.split(",").map(s => s.trim());
 
 // sentryTracing FIRST: it opens the span that every later span nests inside,

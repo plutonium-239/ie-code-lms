@@ -35,5 +35,5 @@ export default {
     modelsSectionLabel: "Models",
     slug: "lms-api",
     title: "LMS API",
-    url: "/openapi.json",
+    url: "/api/openapi.json",
 } as ApiReferenceConfiguration;
