@@ -26,10 +26,11 @@ export function initSentry(): void {
         enableLogs: true,
         tracesSampleRate: 1,
         // THE line that joins frontend and backend into ONE trace: the browser
-        // only attaches sentry-trace/baggage headers to requests whose URL
-        // matches. Same-origin "/api" calls plus the Lambda Function URL cover
-        // both the current setup and the CloudFront /api/* one.
-        tracePropagationTargets: [/^\//, /lambda-url\.[a-z0-9-]+\.on\.aws/],
+        // attaches sentry-trace/baggage headers only to requests whose URL
+        // matches. call.ts now issues same-origin "/api/..." requests that
+        // CloudFront forwards to Lambda, so a relative-path match is all that
+        // is needed — and it never leaks trace headers to a third-party host.
+        tracePropagationTargets: [/^\/api\//],
     });
 }
 
