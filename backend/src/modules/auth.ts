@@ -17,7 +17,7 @@ const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET_KEY);
 
 export const authAPI = new SafeOpenAPIHono();
 
-// # ── Register ──────────────────────────────────────────
+// # Register
 
 const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
     const body = c.req.valid("json");
@@ -59,7 +59,7 @@ const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
 authAPI.use("/register", requireAuth);
 authAPI.safeOpenapi(registerSpec, registerHandler);
 
-// # ── Login ─────────────────────────────────────────────
+// # Login
 
 const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
     const body = c.req.valid("json");
@@ -127,7 +127,7 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
 
 authAPI.safeOpenapi(loginSpec, loginHandler);
 
-// # ── Logout ────────────────────────────────────────────
+// # Logout
 
 const logoutHandler: SafeRouteHandler<typeof logoutSpec> = async c => {
     deleteCookie(c, "auth", { path: "/api" });
@@ -139,7 +139,7 @@ const logoutHandler: SafeRouteHandler<typeof logoutSpec> = async c => {
 
 authAPI.safeOpenapi(logoutSpec, logoutHandler);
 
-// # ── Forgot Password ───────────────────────────────────
+// # Forgot Password
 
 const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async c => {
     const body = c.req.valid("json");
@@ -176,7 +176,7 @@ const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async
 
 authAPI.safeOpenapi(forgotPasswordSpec, forgotPasswordHandler);
 
-// # ── Reset Password ────────────────────────────────────
+// # Reset Password
 
 const resetPasswordHandler: SafeRouteHandler<typeof resetPasswordSpec> = async c => {
     const body = c.req.valid("json");

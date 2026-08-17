@@ -81,7 +81,7 @@ async function verifyTraineeInBatch(batchId: string, traineeId: string): Promise
     return !!row;
 }
 
-// ── Batch Summary ───────────────────────────────────────
+// # Batch Summary
 
 const getBatchSummaryHandler: SafeRouteHandler<typeof getBatchSummarySpec> = async c => {
     const { batch_id } = c.req.valid("param");
@@ -197,7 +197,7 @@ const getBatchSummaryHandler: SafeRouteHandler<typeof getBatchSummarySpec> = asy
 
 analyticsAPI.safeOpenapi(getBatchSummarySpec, getBatchSummaryHandler);
 
-// ── Batch Bottlenecks ──────────────────────────────────
+// # Batch Bottlenecks
 
 const getBatchBottlenecksHandler: SafeRouteHandler<typeof getBatchBottlenecksSpec> = async c => {
     const { batch_id } = c.req.valid("param");
@@ -335,7 +335,7 @@ const getBatchBottlenecksHandler: SafeRouteHandler<typeof getBatchBottlenecksSpe
 
 analyticsAPI.safeOpenapi(getBatchBottlenecksSpec, getBatchBottlenecksHandler);
 
-// ── Batch Attempts ─────────────────────────────────────
+// # Batch Attempts
 
 const getBatchAttemptsHandler: SafeRouteHandler<typeof getBatchAttemptsSpec> = async c => {
     const { batch_id } = c.req.valid("param");
@@ -463,7 +463,7 @@ const getBatchAttemptsHandler: SafeRouteHandler<typeof getBatchAttemptsSpec> = a
 
 analyticsAPI.safeOpenapi(getBatchAttemptsSpec, getBatchAttemptsHandler);
 
-// ── Trainee Overview ───────────────────────────────────
+// # Trainee Overview
 
 const getTraineeOverviewHandler: SafeRouteHandler<typeof getTraineeOverviewSpec> = async c => {
     const { batch_id, trainee_id } = c.req.valid("param");
@@ -522,7 +522,7 @@ const getTraineeOverviewHandler: SafeRouteHandler<typeof getTraineeOverviewSpec>
 
 analyticsAPI.safeOpenapi(getTraineeOverviewSpec, getTraineeOverviewHandler);
 
-// ── Trainee Attempts Timeline ──────────────────────────
+// # Trainee Attempts Timeline
 
 const getTraineeAttemptsTimelineHandler: SafeRouteHandler<typeof getTraineeAttemptsTimelineSpec> = async c => {
     const { batch_id, trainee_id } = c.req.valid("param");

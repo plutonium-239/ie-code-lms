@@ -18,7 +18,7 @@ import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const taskAPI = new SafeOpenAPIHono();
 
-// ── Helpers ─────────────────────────────────────────────
+// # Helpers
 
 async function getTaskQuestionIds(taskId: string): Promise<string[]> {
     const rows = await db
@@ -66,7 +66,7 @@ function mapTask(task: typeof tasks.$inferSelect, questionIds: string[]): z.infe
     };
 }
 
-// ── Create Task ─────────────────────────────────────────
+// # Create Task
 
 const createTaskHandler: SafeRouteHandler<typeof createTaskSpec> = async c => {
     const body = c.req.valid("json");
@@ -164,7 +164,7 @@ const createTaskHandler: SafeRouteHandler<typeof createTaskSpec> = async c => {
 
 taskAPI.safeOpenapi(createTaskSpec, createTaskHandler);
 
-// ── Update Task ─────────────────────────────────────────
+// # Update Task
 
 const protectedFields = ["type", "questions", "passingPercentage"] as const;
 
@@ -277,7 +277,7 @@ const updateTaskHandler: SafeRouteHandler<typeof updateTaskSpec> = async c => {
 
 taskAPI.safeOpenapi(updateTaskSpec, updateTaskHandler);
 
-// ── Get Tasks By Process ────────────────────────────────
+// # Get Tasks By Process
 
 const getTasksByProcessHandler: SafeRouteHandler<typeof getTasksByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -308,7 +308,7 @@ const getTasksByProcessHandler: SafeRouteHandler<typeof getTasksByProcessSpec> =
 
 taskAPI.safeOpenapi(getTasksByProcessSpec, getTasksByProcessHandler);
 
-// ── Get Task By ID ──────────────────────────────────────
+// # Get Task By ID
 
 const getTaskByIdHandler: SafeRouteHandler<typeof getTaskByIdSpec> = async c => {
     const { task_id } = c.req.valid("param");
@@ -322,7 +322,7 @@ const getTaskByIdHandler: SafeRouteHandler<typeof getTaskByIdSpec> = async c => 
 
 taskAPI.safeOpenapi(getTaskByIdSpec, getTaskByIdHandler);
 
-// ── Check Title Availability ────────────────────────────
+// # Check Title Availability
 
 const checkTaskTitleHandler: SafeRouteHandler<typeof checkTaskTitleSpec> = async c => {
     const { process_id } = c.req.valid("param");

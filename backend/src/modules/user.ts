@@ -28,7 +28,7 @@ function mapUser(user: typeof users.$inferSelect): z.infer<typeof UserSchema> {
     };
 }
 
-// ── Get Users By Process ────────────────────────────────
+// # Get Users By Process
 
 const getUsersByProcessHandler: SafeRouteHandler<typeof getUsersByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -77,7 +77,7 @@ const getUsersByProcessHandler: SafeRouteHandler<typeof getUsersByProcessSpec> =
 
 userAPI.safeOpenapi(getUsersByProcessSpec, getUsersByProcessHandler);
 
-// ── Get Me ──────────────────────────────────────────────
+// # Get Me
 
 const getMeHandler: SafeRouteHandler<typeof getMeSpec> = async c => {
     const userId = c.get("userId");
@@ -90,7 +90,7 @@ const getMeHandler: SafeRouteHandler<typeof getMeSpec> = async c => {
 
 userAPI.safeOpenapi(getMeSpec, getMeHandler);
 
-// ── Update User ─────────────────────────────────────────
+// # Update User
 
 const updateUserHandler: SafeRouteHandler<typeof updateUserSpec> = async c => {
     const userId = c.get("userId");
@@ -108,7 +108,7 @@ const updateUserHandler: SafeRouteHandler<typeof updateUserSpec> = async c => {
 
 userAPI.safeOpenapi(updateUserSpec, updateUserHandler);
 
-// ── Email Availability ──────────────────────────────────
+// # Email Availability
 
 const emailAvailabilityHandler: SafeRouteHandler<typeof emailAvailabilitySpec> = async c => {
     const { email } = c.req.valid("query");
@@ -120,7 +120,7 @@ const emailAvailabilityHandler: SafeRouteHandler<typeof emailAvailabilitySpec> =
 
 userAPI.safeOpenapi(emailAvailabilitySpec, emailAvailabilityHandler);
 
-// ── EmpId Availability ──────────────────────────────────
+// # EmpId Availability
 
 const empIdAvailabilityHandler: SafeRouteHandler<typeof empIdAvailabilitySpec> = async c => {
     const { empId } = c.req.valid("query");
@@ -132,7 +132,7 @@ const empIdAvailabilityHandler: SafeRouteHandler<typeof empIdAvailabilitySpec> =
 
 userAPI.safeOpenapi(empIdAvailabilitySpec, empIdAvailabilityHandler);
 
-// ── Lookup Users ────────────────────────────────────────
+// # Lookup Users
 
 const lookupUsersHandler: SafeRouteHandler<typeof lookupUsersSpec> = async c => {
     const query = c.req.valid("query");

@@ -37,7 +37,7 @@ import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const courseAPI = new SafeOpenAPIHono();
 
-// ── Helpers ─────────────────────────────────────────────
+// # Helpers
 
 async function getCourseStructure(courseId: string) {
     const modules = await db
@@ -145,7 +145,7 @@ function mapItemProgress(
     };
 }
 
-// ── Create Course ───────────────────────────────────────
+// # Create Course
 
 const createCourseHandler: SafeRouteHandler<typeof createCourseSpec> = async c => {
     const body = c.req.valid("json");
@@ -200,7 +200,7 @@ const createCourseHandler: SafeRouteHandler<typeof createCourseSpec> = async c =
 
 courseAPI.safeOpenapi(createCourseSpec, createCourseHandler);
 
-// ── Get All Courses ─────────────────────────────────────
+// # Get All Courses
 
 const getAllCoursesHandler: SafeRouteHandler<typeof getAllCoursesSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -217,7 +217,7 @@ const getAllCoursesHandler: SafeRouteHandler<typeof getAllCoursesSpec> = async c
 
 courseAPI.safeOpenapi(getAllCoursesSpec, getAllCoursesHandler);
 
-// ── Get Course By ID ────────────────────────────────────
+// # Get Course By ID
 
 const getCourseByIdHandler: SafeRouteHandler<typeof getCourseByIdSpec> = async c => {
     const { course_id } = c.req.valid("param");
@@ -231,7 +231,7 @@ const getCourseByIdHandler: SafeRouteHandler<typeof getCourseByIdSpec> = async c
 
 courseAPI.safeOpenapi(getCourseByIdSpec, getCourseByIdHandler);
 
-// ── Update Course ───────────────────────────────────────
+// # Update Course
 
 const updateCourseHandler: SafeRouteHandler<typeof updateCourseSpec> = async c => {
     const { course_id } = c.req.valid("param");
@@ -296,7 +296,7 @@ const updateCourseHandler: SafeRouteHandler<typeof updateCourseSpec> = async c =
 
 courseAPI.safeOpenapi(updateCourseSpec, updateCourseHandler);
 
-// ── Get Assignee List ───────────────────────────────────
+// # Get Assignee List
 
 const getAssigneeListHandler: SafeRouteHandler<typeof getAssigneeListSpec> = async c => {
     const { course_id } = c.req.valid("param");
@@ -311,7 +311,7 @@ const getAssigneeListHandler: SafeRouteHandler<typeof getAssigneeListSpec> = asy
 
 courseAPI.safeOpenapi(getAssigneeListSpec, getAssigneeListHandler);
 
-// ── Assign Users to Course ──────────────────────────────
+// # Assign Users to Course
 
 const assignCourseHandler: SafeRouteHandler<typeof assignCourseSpec> = async c => {
     const { course_id } = c.req.valid("param");
@@ -350,7 +350,7 @@ const assignCourseHandler: SafeRouteHandler<typeof assignCourseSpec> = async c =
 
 courseAPI.safeOpenapi(assignCourseSpec, assignCourseHandler);
 
-// ── Check Title Availability ────────────────────────────
+// # Check Title Availability
 
 const checkCourseTitleHandler: SafeRouteHandler<typeof checkCourseTitleSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -367,7 +367,7 @@ const checkCourseTitleHandler: SafeRouteHandler<typeof checkCourseTitleSpec> = a
 
 courseAPI.safeOpenapi(checkCourseTitleSpec, checkCourseTitleHandler);
 
-// ── Get My Enrollments ──────────────────────────────────
+// # Get My Enrollments
 
 const getMyEnrollmentsHandler: SafeRouteHandler<typeof getMyEnrollmentsSpec> = async c => {
     const { process_id, user_id } = c.req.valid("param");
@@ -388,7 +388,7 @@ const getMyEnrollmentsHandler: SafeRouteHandler<typeof getMyEnrollmentsSpec> = a
 
 courseAPI.safeOpenapi(getMyEnrollmentsSpec, getMyEnrollmentsHandler);
 
-// ── Get All Enrollments For a Process ───────────────────
+// # Get All Enrollments For a Process
 
 const getEnrollmentsByProcessHandler: SafeRouteHandler<typeof getEnrollmentsByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -410,7 +410,7 @@ const getEnrollmentsByProcessHandler: SafeRouteHandler<typeof getEnrollmentsByPr
 
 courseAPI.safeOpenapi(getEnrollmentsByProcessSpec, getEnrollmentsByProcessHandler);
 
-// ── Get Enrollment By ID ────────────────────────────────
+// # Get Enrollment By ID
 
 const getEnrollmentByIdHandler: SafeRouteHandler<typeof getEnrollmentByIdSpec> = async c => {
     const { enrollment_id } = c.req.valid("param");
@@ -427,7 +427,7 @@ const getEnrollmentByIdHandler: SafeRouteHandler<typeof getEnrollmentByIdSpec> =
 
 courseAPI.safeOpenapi(getEnrollmentByIdSpec, getEnrollmentByIdHandler);
 
-// ── Get Enrollment Progress ─────────────────────────────
+// # Get Enrollment Progress
 
 async function getOrderedItems(courseId: string) {
     const modules = await db
@@ -509,7 +509,7 @@ const getEnrollmentProgressHandler: SafeRouteHandler<typeof getEnrollmentProgres
 
 courseAPI.safeOpenapi(getEnrollmentProgressSpec, getEnrollmentProgressHandler);
 
-// ── Start Course Item ───────────────────────────────────
+// # Start Course Item
 
 const startCourseItemHandler: SafeRouteHandler<typeof startCourseItemSpec> = async c => {
     const { enrollment_id, item_id } = c.req.valid("param");
@@ -614,7 +614,7 @@ const startCourseItemHandler: SafeRouteHandler<typeof startCourseItemSpec> = asy
 
 courseAPI.safeOpenapi(startCourseItemSpec, startCourseItemHandler);
 
-// ── Submit Course Item ──────────────────────────────────
+// # Submit Course Item
 
 const submitCourseItemHandler: SafeRouteHandler<typeof submitCourseItemSpec> = async c => {
     const { enrollment_id, item_id } = c.req.valid("param");
@@ -740,7 +740,7 @@ const submitCourseItemHandler: SafeRouteHandler<typeof submitCourseItemSpec> = a
 
 courseAPI.safeOpenapi(submitCourseItemSpec, submitCourseItemHandler);
 
-// ── Reassign Enrollment ─────────────────────────────────
+// # Reassign Enrollment
 
 const reassignEnrollmentHandler: SafeRouteHandler<typeof reassignEnrollmentSpec> = async c => {
     const { enrollment_id } = c.req.valid("param");

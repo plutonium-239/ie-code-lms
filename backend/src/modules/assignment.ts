@@ -21,7 +21,7 @@ import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const assignmentAPI = new SafeOpenAPIHono();
 
-// ── Helpers ─────────────────────────────────────────────
+// # Helpers
 
 function mapAssignment(assignment: typeof assignments.$inferSelect): z.infer<typeof AssignmentSchema> {
     return {
@@ -39,7 +39,7 @@ function mapAssignment(assignment: typeof assignments.$inferSelect): z.infer<typ
     };
 }
 
-// ── Create Assignment ───────────────────────────────────
+// # Create Assignment
 
 const createAssignmentHandler: SafeRouteHandler<typeof createAssignmentSpec> = async c => {
     const body = c.req.valid("json");
@@ -93,7 +93,7 @@ const createAssignmentHandler: SafeRouteHandler<typeof createAssignmentSpec> = a
 
 assignmentAPI.safeOpenapi(createAssignmentSpec, createAssignmentHandler);
 
-// ── Get Assignments By User ─────────────────────────────
+// # Get Assignments By User
 
 const getAssignmentsByUserHandler: SafeRouteHandler<typeof getAssignmentsByUserSpec> = async c => {
     const { process_id, user_id } = c.req.valid("param");
@@ -122,7 +122,7 @@ const getAssignmentsByUserHandler: SafeRouteHandler<typeof getAssignmentsByUserS
 
 assignmentAPI.safeOpenapi(getAssignmentsByUserSpec, getAssignmentsByUserHandler);
 
-// ── Get Assignments By Process ──────────────────────────
+// # Get Assignments By Process
 
 const getAssignmentsByProcessHandler: SafeRouteHandler<typeof getAssignmentsByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -136,7 +136,7 @@ const getAssignmentsByProcessHandler: SafeRouteHandler<typeof getAssignmentsByPr
 
 assignmentAPI.safeOpenapi(getAssignmentsByProcessSpec, getAssignmentsByProcessHandler);
 
-// ── Get Assignment By ID ────────────────────────────────
+// # Get Assignment By ID
 
 const getAssignmentByIdHandler: SafeRouteHandler<typeof getAssignmentByIdSpec> = async c => {
     const { assignment_id } = c.req.valid("param");
@@ -149,7 +149,7 @@ const getAssignmentByIdHandler: SafeRouteHandler<typeof getAssignmentByIdSpec> =
 
 assignmentAPI.safeOpenapi(getAssignmentByIdSpec, getAssignmentByIdHandler);
 
-// ── Start Assignment ────────────────────────────────────
+// # Start Assignment
 
 const startAssignmentHandler: SafeRouteHandler<typeof startAssignmentSpec> = async c => {
     const { assignment_id } = c.req.valid("param");
@@ -224,7 +224,7 @@ const startAssignmentHandler: SafeRouteHandler<typeof startAssignmentSpec> = asy
 
 assignmentAPI.safeOpenapi(startAssignmentSpec, startAssignmentHandler);
 
-// ── Submit Assignment ───────────────────────────────────
+// # Submit Assignment
 
 const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = async c => {
     const { assignment_id } = c.req.valid("param");
@@ -331,7 +331,7 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
 
 assignmentAPI.safeOpenapi(submitAssignmentSpec, submitAssignmentHandler);
 
-// ── Reassign Assignment ────────────────────────────────
+// # Reassign Assignment
 
 const reassignAssignmentHandler: SafeRouteHandler<typeof reassignAssignmentSpec> = async c => {
     const { assignment_id } = c.req.valid("param");
@@ -369,7 +369,7 @@ const reassignAssignmentHandler: SafeRouteHandler<typeof reassignAssignmentSpec>
 
 assignmentAPI.safeOpenapi(reassignAssignmentSpec, reassignAssignmentHandler);
 
-// ── Assign Trainees ─────────────────────────────────────
+// # Assign Trainees
 
 const assignTraineesHandler: SafeRouteHandler<typeof assignTraineesSpec> = async c => {
     const body = c.req.valid("json");

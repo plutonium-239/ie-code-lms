@@ -35,7 +35,7 @@ function mapSession(session: typeof generatedQuestionSessions.$inferSelect): z.i
     };
 }
 
-// ── Generate Session ────────────────────────────────────
+// # Generate Session
 
 const generateSessionHandler: SafeRouteHandler<typeof generateSessionSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -165,7 +165,7 @@ const generateSessionHandler: SafeRouteHandler<typeof generateSessionSpec> = asy
 
 generatedSessionAPI.safeOpenapi(generateSessionSpec, generateSessionHandler);
 
-// ── Get All Sessions ────────────────────────────────────
+// # Get All Sessions
 
 const getAllSessionsHandler: SafeRouteHandler<typeof getAllSessionsSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -183,7 +183,7 @@ const getAllSessionsHandler: SafeRouteHandler<typeof getAllSessionsSpec> = async
 
 generatedSessionAPI.safeOpenapi(getAllSessionsSpec, getAllSessionsHandler);
 
-// ── Bulk Change Session Status ──────────────────────────
+// # Bulk Change Session Status
 
 const bulkChangeSessionStatusHandler: SafeRouteHandler<typeof bulkChangeSessionStatusSpec> = async c => {
     const { session_id } = c.req.valid("param");

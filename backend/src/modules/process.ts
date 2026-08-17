@@ -25,7 +25,7 @@ import { promoteObject } from "../utils/s3.ts";
 
 export const processAPI = new SafeOpenAPIHono();
 
-// ── Helpers ───────────────────────────────────────────
+// # Helpers
 
 function generateCode(name: string): string {
     const slug = name
@@ -43,11 +43,11 @@ const assertProcess = async (id: string) => {
     return p;
 };
 
-function fmtDateReturn(process_: typeof processes.$inferSelect): z.infer<typeof ProcessSchema> {
+function mapProcess(process_: typeof processes.$inferSelect): z.infer<typeof ProcessSchema> {
     return { ...process_, createdAt: process_.createdAt.toISOString(), updatedAt: process_.updatedAt.toISOString() };
 }
 
-// ── Create Process ────────────────────────────────────
+// # Create Process
 
 const createProcessHandler: SafeRouteHandler<typeof createProcessSpec> = async c => {
     const body = c.req.valid("json");
@@ -78,12 +78,12 @@ const createProcessHandler: SafeRouteHandler<typeof createProcessSpec> = async c
     if (body.profilePicture) await promoteObject(body.profilePicture);
     if (body.bannerImage) await promoteObject(body.bannerImage);
 
-    return c.json(fmtDateReturn(process), 201);
+    return c.json(mapProcess(process), 201);
 };
 
 processAPI.safeOpenapi(createProcessSpec, createProcessHandler);
 
-// ── Update Process ────────────────────────────────────
+// # Update Process
 
 const updateProcessHandler: SafeRouteHandler<typeof updateProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -101,21 +101,21 @@ const updateProcessHandler: SafeRouteHandler<typeof updateProcessSpec> = async c
     if (body.profilePicture) await promoteObject(body.profilePicture);
     if (body.bannerImage) await promoteObject(body.bannerImage);
 
-    return c.json(fmtDateReturn(updated), 200);
+    return c.json(mapProcess(updated), 200);
 };
 
 processAPI.safeOpenapi(updateProcessSpec, updateProcessHandler);
 
-// ── Get All Processes ─────────────────────────────────
+// # Get All Processes
 
 const getAllProcessesHandler: SafeRouteHandler<typeof getAllProcessesSpec> = async c => {
     const all = await db.select().from(processes);
-    return c.json(all.map(fmtDateReturn), 200);
+    return c.json(all.map(mapProcess), 200);
 };
 
 processAPI.safeOpenapi(getAllProcessesSpec, getAllProcessesHandler);
 
-// ── Get Processes By User ─────────────────────────────
+// # Get Processes By User
 
 const getProcessesByUserHandler: SafeRouteHandler<typeof getProcessesByUserSpec> = async c => {
     const { user_id } = c.req.valid("param");
@@ -133,12 +133,12 @@ const getProcessesByUserHandler: SafeRouteHandler<typeof getProcessesByUserSpec>
     const procIds = userProcs.map(up => up.processId);
     const result = await db.select().from(processes).where(inArray(processes.id, procIds));
 
-    return c.json(result.map(fmtDateReturn), 200);
+    return c.json(result.map(mapProcess), 200);
 };
 
 processAPI.safeOpenapi(getProcessesByUserSpec, getProcessesByUserHandler);
 
-// ── Get Process By ID ─────────────────────────────────
+// # Get Process By ID
 
 const getProcessByIdHandler: SafeRouteHandler<typeof getProcessByIdSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -156,12 +156,12 @@ const getProcessByIdHandler: SafeRouteHandler<typeof getProcessByIdSpec> = async
         if (userProcess.length > 0 && userProcess[0].isBlocked) return c.json({ message: "Process not found" }, 404);
     }
 
-    return c.json(fmtDateReturn(process), 200);
+    return c.json(mapProcess(process), 200);
 };
 
 processAPI.safeOpenapi(getProcessByIdSpec, getProcessByIdHandler);
 
-// ── Create Batch in Process ───────────────────────────
+// # Create Batch in Process
 
 const createBatchHandler: SafeRouteHandler<typeof createBatchInProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -185,7 +185,7 @@ const createBatchHandler: SafeRouteHandler<typeof createBatchInProcessSpec> = as
 
 processAPI.safeOpenapi(createBatchInProcessSpec, createBatchHandler);
 
-// ── Get Batches By Process ────────────────────────────
+// # Get Batches By Process
 
 const getBatchesHandler: SafeRouteHandler<typeof getBatchesByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -223,7 +223,7 @@ const getBatchesHandler: SafeRouteHandler<typeof getBatchesByProcessSpec> = asyn
 
 processAPI.safeOpenapi(getBatchesByProcessSpec, getBatchesHandler);
 
-// ── Add Users to Batch ────────────────────────────────
+// # Add Users to Batch
 
 const addUsersToBatchHandler: SafeRouteHandler<typeof addUsersToProcessSpec> = async c => {
     const { batch_id } = c.req.valid("param");
@@ -257,7 +257,7 @@ const addUsersToBatchHandler: SafeRouteHandler<typeof addUsersToProcessSpec> = a
 
 processAPI.safeOpenapi(addUsersToProcessSpec, addUsersToBatchHandler);
 
-// ── Enroll Users Directly into Process ────────────────
+// # Enroll Users Directly into Process
 
 const directEnrollHandler: SafeRouteHandler<typeof directEnrollSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -290,7 +290,7 @@ const directEnrollHandler: SafeRouteHandler<typeof directEnrollSpec> = async c =
 
 processAPI.safeOpenapi(directEnrollSpec, directEnrollHandler);
 
-// ── Get Process Stats ─────────────────────────────────
+// # Get Process Stats
 
 const getProcessStatsHandler: SafeRouteHandler<typeof getProcessStatsSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -318,7 +318,7 @@ const getProcessStatsHandler: SafeRouteHandler<typeof getProcessStatsSpec> = asy
 
 processAPI.safeOpenapi(getProcessStatsSpec, getProcessStatsHandler);
 
-// ── Block / Unblock User ──────────────────────────────
+// # Block / Unblock User
 
 const blockUserHandler: SafeRouteHandler<typeof blockUserSpec> = async c => {
     const { process_id, user_id } = c.req.valid("param");

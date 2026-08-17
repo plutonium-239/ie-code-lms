@@ -18,7 +18,7 @@ export const assetAPI = new SafeOpenAPIHono();
 const MAX_FILE_SIZE = 200 * 1024 * 1024; // 200 MB
 const UPLOAD_URL_TTL = 600; // 10 minutes
 
-// ── Presigned Upload URL ──────────────────────────────
+// # Presigned Upload URL
 
 const presignedUploadHandler: SafeRouteHandler<typeof presignedUploadSpec> = async c => {
     const { filename, contentType, contentLength, useCase, processId } = c.req.valid("json");
@@ -50,7 +50,7 @@ const presignedUploadHandler: SafeRouteHandler<typeof presignedUploadSpec> = asy
 
 assetAPI.safeOpenapi(presignedUploadSpec, presignedUploadHandler);
 
-// ── Permission helpers ────────────────────────────────
+// # Permission helpers
 
 async function checkPermission(
     useCase: string,

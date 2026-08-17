@@ -17,7 +17,7 @@ import { mapTag } from "./tag.ts";
 
 export const questionAPI = new SafeOpenAPIHono();
 
-// ── Helpers ─────────────────────────────────────────────
+// # Helpers
 
 async function attachOptions(questionId: string) {
     return db
@@ -84,7 +84,7 @@ function mapQuestion(
     };
 }
 
-// ── Create Question ─────────────────────────────────────
+// # Create Question
 
 const createQuestionHandler: SafeRouteHandler<typeof createQuestionSpec> = async c => {
     const body = c.req.valid("json");
@@ -135,7 +135,7 @@ const createQuestionHandler: SafeRouteHandler<typeof createQuestionSpec> = async
 
 questionAPI.safeOpenapi(createQuestionSpec, createQuestionHandler);
 
-// ── Update Question ─────────────────────────────────────
+// # Update Question
 
 const protectedFields = ["text", "type", "allowMultiple", "maxMarks", "options"] as const;
 
@@ -187,7 +187,7 @@ const updateQuestionHandler: SafeRouteHandler<typeof updateQuestionSpec> = async
 
 questionAPI.safeOpenapi(updateQuestionSpec, updateQuestionHandler);
 
-// ── Check Question Text Availability ────────────────────
+// # Check Question Text Availability
 
 const checkQuestionTitleHandler: SafeRouteHandler<typeof checkQuestionTitleSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -204,7 +204,7 @@ const checkQuestionTitleHandler: SafeRouteHandler<typeof checkQuestionTitleSpec>
 
 questionAPI.safeOpenapi(checkQuestionTitleSpec, checkQuestionTitleHandler);
 
-// ── Get Questions By Process ────────────────────────────
+// # Get Questions By Process
 
 const getQuestionsByProcessHandler: SafeRouteHandler<typeof getQuestionsByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");

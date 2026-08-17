@@ -35,7 +35,7 @@ async function mapContent(content: typeof contents.$inferSelect): Promise<z.infe
     };
 }
 
-// ── Create Content ──────────────────────────────────────
+// # Create Content
 
 const createContentHandler: SafeRouteHandler<typeof createContentSpec> = async c => {
     const body = c.req.valid("json");
@@ -66,7 +66,7 @@ const createContentHandler: SafeRouteHandler<typeof createContentSpec> = async c
 
 contentAPI.safeOpenapi(createContentSpec, createContentHandler);
 
-// ── Update Content ──────────────────────────────────────
+// # Update Content
 
 const updateContentHandler: SafeRouteHandler<typeof updateContentSpec> = async c => {
     const { content_id } = c.req.valid("param");
@@ -86,7 +86,7 @@ const updateContentHandler: SafeRouteHandler<typeof updateContentSpec> = async c
 
 contentAPI.safeOpenapi(updateContentSpec, updateContentHandler);
 
-// ── Get Content By Process ──────────────────────────────
+// # Get Content By Process
 
 const getContentByProcessHandler: SafeRouteHandler<typeof getContentByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -112,7 +112,7 @@ const getContentByProcessHandler: SafeRouteHandler<typeof getContentByProcessSpe
 
 contentAPI.safeOpenapi(getContentByProcessSpec, getContentByProcessHandler);
 
-// ── Get Content By ID ───────────────────────────────────
+// # Get Content By ID
 
 const getContentByIdHandler: SafeRouteHandler<typeof getContentByIdSpec> = async c => {
     const { content_id } = c.req.valid("param");
@@ -123,7 +123,7 @@ const getContentByIdHandler: SafeRouteHandler<typeof getContentByIdSpec> = async
 
 contentAPI.safeOpenapi(getContentByIdSpec, getContentByIdHandler);
 
-// ── Check Title Availability ────────────────────────────
+// # Check Title Availability
 
 const checkContentTitleHandler: SafeRouteHandler<typeof checkContentTitleSpec> = async c => {
     const { process_id } = c.req.valid("param");
