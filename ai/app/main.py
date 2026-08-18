@@ -15,17 +15,28 @@ if settings.sentry_dsn:
 
     @app.middleware("http")
     async def flush_sentry(request: Request, call_next):
-        """Send buffered Sentry data before Lambda freezes the container.
+        """Flush buffered Sentry data, but only when it actually matters.
 
-        Sentry ships events from a background worker. Lambda suspends the whole
-        execution environment the moment a response is returned, so anything
-        still buffered is not delivered until the next invocation thaws it — or
-        is lost outright when the container is reaped. Flushing here trades a
-        little latency for reliable delivery; the timeout caps that trade so a
-        slow Sentry cannot become a slow API.
+        Sentry ships events from a background worker, and Lambda suspends the
+        whole execution environment the moment a response is returned, so
+        anything still buffered waits for the next invocation to thaw the
+        container (or is lost if it is reaped while idle).
+
+        Flushing blocks the response on a network round trip to Sentry, so doing
+        it unconditionally taxes EVERY request. Traces and info logs can afford
+        to wait for the next thaw; a failure cannot, because an alert that never
+        arrives is worse than a slow response. So only failures flush.
         """
-        response = await call_next(request)
-        sentry_sdk.flush(timeout=2)
+        try:
+            response = await call_next(request)
+        except Exception:
+            # The FastAPI integration has already captured this; make sure it
+            # leaves the container before the freeze, then let it propagate.
+            sentry_sdk.flush(timeout=1)
+            raise
+
+        if response.status_code >= 500:
+            sentry_sdk.flush(timeout=1)
         return response
 
 logger.debug("Including AI router with prefix /api/v1")

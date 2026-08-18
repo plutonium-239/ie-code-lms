@@ -16,6 +16,10 @@ export const sentryTracing = createMiddleware(async (c, next) => {
     const sentryTrace = c.req.header("sentry-trace");
     const baggage = c.req.header("baggage");
 
+    // Set when this request produced something we cannot afford to lose. Only
+    // then is the response held open to flush — see the note at the bottom.
+    let hasError = false;
+
     await Sentry.continueTrace({ sentryTrace, baggage }, () =>
         Sentry.startSpan(
             {
@@ -31,6 +35,7 @@ export const sentryTracing = createMiddleware(async (c, next) => {
                 } catch (err) {
                     // Hono's onError would swallow this before Sentry saw it.
                     Sentry.captureException(err);
+                    hasError = true;
                     throw err;
                 }
 
@@ -45,6 +50,7 @@ export const sentryTracing = createMiddleware(async (c, next) => {
                 // A handled 4xx/5xx never throws, so it would otherwise be
                 // recorded as a successful span.
                 if (c.res.status >= 500) {
+                    hasError = true;
                     span.setStatus({ code: 2, message: "internal_error" });
                     // A handler that RETURNS a 500 rather than throwing never
                     // reaches the catch above, so the failure would never show
@@ -60,10 +66,18 @@ export const sentryTracing = createMiddleware(async (c, next) => {
         ),
     );
 
-    // Lambda FREEZES the execution environment the moment the response is
-    // returned, so anything still sitting in Sentry's buffer is not sent until
-    // the next invocation thaws it — or is lost if the container is reaped.
-    // Flushing here costs a little latency and is the price of reliable data.
-    // The timeout bounds that cost: a slow Sentry never becomes a slow API.
-    await Sentry.flush(2000);
+    // Flushing blocks the response until Sentry's HTTP POST completes — a
+    // measured 100-400ms round trip from ap-south-1. Doing that on EVERY request
+    // (which an unconditional flush does, because the console integration means
+    // there is always something buffered) is the single most expensive thing
+    // this middleware could do.
+    //
+    // So it is now conditional. On the happy path nothing is flushed: Lambda
+    // freezes with data still buffered, and it goes out when the next
+    // invocation thaws the container. Traces and logs can afford that delay,
+    // and a container reaped while idle loses only telemetry.
+    //
+    // Errors cannot afford it — an alert that never arrives is worse than a
+    // slow response — so those still flush, with a tighter budget than before.
+    if (hasError) await Sentry.flush(1000);
 });

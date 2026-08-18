@@ -34,11 +34,16 @@ export function initSentry(): void {
         // trace that produced them.
         enableLogs: true,
         integrations: [
-            // Every console.* call in the codebase becomes a Sentry log without
-            // rewriting a single call site — including Hono's request logger and
-            // the pool's idle-client handler in db/client.ts. `debug` is left
-            // out on purpose: it is noisy and counts against the log quota.
-            Sentry.consoleLoggingIntegration({ levels: ["log", "info", "warn", "error"] }),
+            // console.warn/error become Sentry logs without rewriting a single
+            // call site — e.g. the pool's idle-client handler in db/client.ts.
+            //
+            // `log`/`info`/`debug` are deliberately EXCLUDED. Hono's logger()
+            // emits a console.log per request, so including them meant every
+            // request left something in the buffer, which in turn meant the
+            // flush in middlewares/sentry.ts could never be skipped. Narrowing
+            // this is what makes the happy path free — and it stops routine
+            // request logs burning the log quota.
+            Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }),
         ],
         // Sampling is a cost control: traces are billed per span, and a free
         // plan is exhausted quickly at 100%. Full sampling while developing,
