@@ -221,7 +221,7 @@ export const enrollmentItemProgress = pgTable(
         type: assignmentTypeEnum().notNull(),
         status: progressStatusEnum().default("Locked").notNull(),
         marks: integer(),
-        percentageScore: numeric("percentage_score", { precision: 4, scale: 2 }),
+        percentageScore: numeric("percentage_score", { precision: 5, scale: 2 }),
         attempt: integer().default(0).notNull(),
         qualified: boolean().default(false),
         submittedAnswers: jsonb("submitted_answers"),
@@ -344,7 +344,7 @@ export const assignmentResponses = pgTable(
         response: jsonb(),
         randQuestions: uuid("rand_questions").array(),
         marks: integer().notNull(),
-        percentageScore: numeric("percentage_score", { precision: 4, scale: 2 }),
+        percentageScore: numeric("percentage_score", { precision: 5, scale: 2 }),
         passed: boolean().notNull(),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)

@@ -1,0 +1,8 @@
+-- Widen percentage_score from NUMERIC(4,2) to NUMERIC(5,2) to allow 100.00 (perfect score).
+-- NUMERIC(4,2) has a max of 99.99; a 100% score overflows the column.
+BEGIN;
+
+ALTER TABLE assignment_responses ALTER COLUMN percentage_score TYPE NUMERIC(5,2);
+ALTER TABLE enrollment_item_progress ALTER COLUMN percentage_score TYPE NUMERIC(5,2);
+
+COMMIT;

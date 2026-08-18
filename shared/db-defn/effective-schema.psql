@@ -329,7 +329,7 @@ CREATE TABLE enrollment_item_progress (
     type assignment_type_enum NOT NULL,
     status progress_status_enum DEFAULT 'Locked' NOT NULL,
     marks INTEGER,
-    percentage_score NUMERIC(4,2),
+    percentage_score NUMERIC(5,2),
     attempt INT DEFAULT 0 NOT NULL,
     qualified BOOLEAN DEFAULT false,
     submitted_answers JSONB, -- Best stored as JSONB to preserve exact state/snapshot
@@ -397,7 +397,7 @@ CREATE TABLE assignment_responses (
     response JSONB, -- Complex payload (Subjective/Objective mixed)
     rand_questions UUID[], -- Selected questions for randomized quiz attempts
     marks INTEGER NOT NULL,
-    percentage_score NUMERIC(4,2),
+    percentage_score NUMERIC(5,2),
     passed BOOLEAN NOT NULL,
     
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,

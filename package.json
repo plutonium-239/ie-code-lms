@@ -16,7 +16,8 @@
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
-    "quality": "bun run lint && bun run fmt:check"
+    "quality": "bun run lint && bun run fmt:check",
+    "new-migration": "bun shared/migration_helper"
   },
   "dependencies": {
     "zod": "^4.4.3"
