@@ -291,6 +291,7 @@ CREATE TABLE course_items (
     content_id UUID REFERENCES contents(id) ON DELETE SET NULL,
     task_id UUID REFERENCES tasks(id) ON DELETE SET NULL,
     is_practice BOOLEAN,
+    max_attempts INT DEFAULT 3 NOT NULL,
     -- is_required BOOLEAN DEFAULT true,
     -- Polymorphic check
     CONSTRAINT chk_item_reference CHECK (

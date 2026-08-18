@@ -115,6 +115,7 @@ export const courseItems = pgTable(
         contentId: uuid("content_id"),
         taskId: uuid("task_id"),
         isPractice: boolean("is_practice"),
+        maxAttempts: integer("max_attempts").default(3).notNull(),
     },
     table => [
         foreignKey({
