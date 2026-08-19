@@ -1,9 +1,10 @@
-import * as Sentry from "@sentry/bun";
 import { entityKind, is, Table } from "drizzle-orm";
 import { getTableName } from "drizzle-orm";
 import { Cache } from "drizzle-orm/cache/core";
 import type { CacheConfig } from "drizzle-orm/cache/core/types";
 import IORedis from "ioredis";
+
+import { startSpan } from "../config/sentry.ts";
 
 export class ValkeyCache extends Cache {
     static readonly [entityKind]: string = "ValkeyCache";
@@ -29,7 +30,7 @@ export class ValkeyCache extends Cache {
     // exactly what Sentry's Cache dashboard keys off to compute hit rate and
     // time saved. Renaming them silently empties that dashboard.
     override async get(key: string): Promise<any[] | undefined> {
-        return Sentry.startSpan({ op: "cache.get", name: key, attributes: { "cache.key": [key] } }, async span => {
+        return startSpan({ op: "cache.get", name: key, attributes: { "cache.key": [key] } }, async span => {
             const res = await this.kv.get(key);
             span.setAttribute("cache.hit", res !== null);
             if (res === null) return undefined;
@@ -52,7 +53,7 @@ export class ValkeyCache extends Cache {
         const ttl = config?.px ?? (config?.ex ? config.ex * 1000 : this.globalTtl);
         const payload = JSON.stringify(response);
 
-        await Sentry.startSpan(
+        await startSpan(
             {
                 op: "cache.put",
                 name: key,
@@ -91,7 +92,7 @@ export class ValkeyCache extends Cache {
             // One span for the whole pipeline, because that is one round trip.
             // Emitting a span per key would inflate the trace with work the
             // network never actually did separately.
-            await Sentry.startSpan(
+            await startSpan(
                 {
                     op: "cache.remove",
                     name: `evict ${evicted.length} key(s)`,

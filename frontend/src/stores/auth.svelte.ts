@@ -1,5 +1,7 @@
 import { userPermissionValues, userRoleValues } from "@lms/shared/enums";
 
+import { identifySentryUser } from "@/sentryMonitoring";
+
 export type Permission = (typeof userPermissionValues)[number];
 export type ProcessRole = (typeof userRoleValues)[number];
 
@@ -52,6 +54,11 @@ export function setSession(user: CurrentUser, roles: Record<string, ProcessRole>
     state.user = user;
     state.roles = roles;
     localStorage.setItem(ROLES_KEY, JSON.stringify(roles));
+    // Attribution is attached HERE rather than at the login screen because
+    // routes/hooks.ts also calls this to restore a session on reload. Wiring it
+    // to the login form alone would leave every refreshed tab reporting errors
+    // anonymously for the rest of the session.
+    identifySentryUser(user.empId, user.email ?? undefined);
 }
 
 export function clearSession() {

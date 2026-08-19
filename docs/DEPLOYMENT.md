@@ -346,6 +346,9 @@ function fails on cold start with no useful HTTP response — check CloudWatch.
 | `AWS_CF_KEY_PAIR_ID` | yes | CloudFront signed-URL key pair |
 | `AWS_CF_PRIVATE_KEY` | yes | PEM body; newlines must survive — see below |
 | `VALKEY_URL` | no | optional cache |
+| `SENTRY_DSN` | no | **omitting it silently disables all backend monitoring** — see below |
+| `SENTRY_TRACES_SAMPLE_RATE` | no | 0–1; defaults to `1` in dev, `0.1` in production |
+| `SENTRY_RELEASE` | no | commit SHA; groups events by deploy and matches source maps |
 | `CORS_ORIGINS` | yes | comma-separated; must include the frontend origin |
 | `NODE_ENV` | recommended | set `development` on the **dev** function, `production` on prod — see below |
 
@@ -392,9 +395,29 @@ one fails later at call time rather than at boot):
 | `SARVAM_API_KEY` | — |
 | `S3_BUCKET_NAME` | asset bucket |
 | `DATABASE_URL` | Postgres URL (asyncpg) |
+| `SENTRY_DSN` | **omitting it silently disables all AI monitoring** — see below |
+| `SENTRY_ENVIRONMENT` | defaults to `development`; set `production` on the prod function or prod errors are filed under dev |
+| `SENTRY_TRACES_SAMPLE_RATE` | 0–1, defaults to `0.1` |
 
 Give this function an execution role with read access to the asset bucket rather
 than static keys.
+
+#### Sentry variables fail quietly — check them after every environment change
+
+Both services treat a missing `SENTRY_DSN` as "monitoring intentionally off":
+the SDK is never initialised, every capture call becomes a no-op, and the
+service starts and serves traffic normally. That is deliberate, so local runs
+and un-provisioned environments do not need a Sentry account — but it means a
+function provisioned without the variable deploys **green with no error
+reporting at all**, and nothing in the logs says so.
+
+So after creating or reprovisioning either function, confirm the DSN is set and
+that events actually arrive. Each service uses its **own** Sentry project, so the
+two DSNs differ; the frontend's is a *build-time* GitHub secret
+(`VITE_SENTRY_DSN`), not a Lambda variable, because Vite bakes it into the
+bundle. On the AI function also set `SENTRY_ENVIRONMENT=production`: it defaults
+to `development`, so production incidents would otherwise be filed under the dev
+environment and miss production alert rules.
 
 ### 3.4 Frontend S3 + CloudFront
 

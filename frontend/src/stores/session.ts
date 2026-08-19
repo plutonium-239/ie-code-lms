@@ -1,5 +1,6 @@
 import { client } from "@/api/api-client";
 import { resetAnalytics } from "@/posthogAnalytics";
+import { clearSentryUser } from "@/sentryMonitoring";
 import { clearSession } from "@/stores/auth.svelte";
 import { clearProcessMap } from "@/stores/process.svelte";
 import { navigate } from "@/stores/router";
@@ -17,5 +18,8 @@ export async function signOut(): Promise<void> {
     clearSession();
     clearProcessMap();
     resetAnalytics();
+    // Without this the next person to use a shared machine inherits the
+    // previous user's identity on every error report.
+    clearSentryUser();
     await navigate("/");
 }

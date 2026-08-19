@@ -1,8 +1,8 @@
-import * as Sentry from "@sentry/bun";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
 import env from "../config/env";
+import { startSpan } from "../config/sentry.ts";
 import { valkeyCache } from "./valkey-cache";
 
 const pool = new Pool({
@@ -45,7 +45,7 @@ function instrumentQueryable<T extends { query: (...args: never[]) => unknown }>
     target.query = ((...args: unknown[]) => {
         const first = args[0];
         const sql = typeof first === "string" ? first : (first as { text?: string } | undefined)?.text;
-        return Sentry.startSpan(
+        return startSpan(
             {
                 op: "db.query",
                 name: sql ?? "query",

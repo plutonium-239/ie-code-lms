@@ -19,9 +19,9 @@ import { logger } from "hono/logger";
 
 import env from "./config/env";
 import scalarConfig from "./config/scalar.config";
-import { initSentry } from "./config/sentry";
+import { initSentry } from "./config/sentry.ts";
 import { requireAuth } from "./middlewares/auth";
-import { sentryTracing } from "./middlewares/sentry";
+import { sentryTracing } from "./middlewares/sentry.ts";
 import { analyticsAPI } from "./modules/analytics";
 import { assetAPI } from "./modules/asset";
 import { assignmentAPI } from "./modules/assignment";

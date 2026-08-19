@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/bun";
 
-import env from "./env";
+import env from "./env.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EVERY span in this codebase is created by hand. That is deliberate, not an
@@ -20,6 +20,13 @@ import env from "./env";
 // Adding a new backing service means adding its spans there too; nothing will
 // appear automatically.
 // ─────────────────────────────────────────────────────────────────────────────
+
+// The rest of the backend imports these from HERE, never from "@sentry/bun"
+// directly. AGENTS.md requires the runtime stay swappable, and a Bun-specific
+// package spread across db/ and middlewares/ would make swapping it a
+// multi-file edit through generic application code. Confined this way, moving
+// to @sentry/node (or off Sentry entirely) is a change to this one file.
+export { captureException, captureMessage, continueTrace, flush, startSpan } from "@sentry/bun";
 
 export function initSentry(): void {
     // No DSN: local dev and any environment without Sentry configured. Every
