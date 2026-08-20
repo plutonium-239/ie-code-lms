@@ -348,7 +348,7 @@ function fails on cold start with no useful HTTP response — check CloudWatch.
 | `VALKEY_URL` | no | optional cache |
 | `SENTRY_DSN` | no | **omitting it silently disables all backend monitoring** — see below |
 | `SENTRY_TRACES_SAMPLE_RATE` | no | 0–1; defaults to `1` in dev, `0.1` in production |
-| `SENTRY_RELEASE` | no | commit SHA; groups events by deploy and matches source maps |
+| `SENTRY_RELEASE` | no | **set automatically** — baked into the image as the commit SHA by the deploy workflow. Only set it on the function to override |
 | `CORS_ORIGINS` | yes | comma-separated; must include the frontend origin |
 | `NODE_ENV` | recommended | set `development` on the **dev** function, `production` on prod — see below |
 
