@@ -43,13 +43,13 @@ const getUsersByProcessHandler: SafeRouteHandler<typeof getUsersByProcessSpec> =
         query.role ? eq(userProcesses.role, query.role) : undefined,
     );
     const enrollmentRows = await db
-        .select({ userId: userProcesses.userId, role: userProcesses.role })
+        .select({ userId: userProcesses.userId, role: userProcesses.role, isBlocked: userProcesses.isBlocked })
         .from(userProcesses)
         .where(upConditions);
 
     if (enrollmentRows.length === 0) return c.json([], 200);
 
-    const roleMap = new Map(enrollmentRows.map(e => [e.userId, e.role]));
+    const roleMap = new Map(enrollmentRows.map(e => [e.userId, { role: e.role, isBlocked: e.isBlocked }]));
     const userIds = Array.from(roleMap.keys());
 
     const userConditions = and(
@@ -70,7 +70,7 @@ const getUsersByProcessHandler: SafeRouteHandler<typeof getUsersByProcessSpec> =
     const result = await db.select().from(users).where(userConditions).limit(limit).offset(offset);
 
     return c.json(
-        result.map(u => ({ ...mapUser(u), role: roleMap.get(u.id)! })),
+        result.map(u => ({ ...mapUser(u), role: roleMap.get(u.id)!.role, isBlocked: roleMap.get(u.id)!.isBlocked })),
         200,
     );
 };

@@ -21,13 +21,13 @@
 		try {
 			const res = await client.auth.login.$post({ json: { empId, password } });
 			if (res.status === 200) {
-				const data = res.data as { roles: Record<string, string> };
+				const data = res.data as { roles: Record<string, string>; isTempPassword: boolean };
 				const meRes = await client.user.me.$get({});
 				if (meRes.status === 200) {
 					const me = meRes.data as { id: string; name: string; email: string | null; empId: string };
-					setSession(me, data.roles as Record<string, ProcessRole>);
+					setSession(me, data.roles as Record<string, ProcessRole>, data.isTempPassword);
 					identifyUser(me.empId, me);
-					void navigate("/processes");
+					void navigate(data.isTempPassword ? "/set-password" : "/processes");
 				}
 			} else if (res.status === 401) {
 				error = (res.data as { message: string })?.message ?? "Invalid employee ID or password";

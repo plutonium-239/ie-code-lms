@@ -20,7 +20,10 @@ export const UserSchema = z
     .openapi("user");
 
 // User schema with role (for process-scoped responses)
-export const UserWithRoleSchema = UserSchema.extend({ role: z.enum(userRoleValues) }).openapi("userWithRole");
+export const UserScopedToProcessSchema = UserSchema.extend({
+    role: z.enum(userRoleValues),
+    isBlocked: z.boolean(),
+}).openapi("userWithRole");
 
 // # Get Users By Process
 
@@ -40,7 +43,7 @@ export const getUsersByProcessSpec = createRoute({
     },
     responses: {
         200: {
-            content: { "application/json": { schema: UserWithRoleSchema.array() } },
+            content: { "application/json": { schema: UserScopedToProcessSchema.array() } },
             description: "List of users for the process",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },

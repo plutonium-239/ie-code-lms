@@ -46,8 +46,13 @@ export const loginSpec = createRoute({
     request: { body: { content: { "application/json": { schema: loginReqSchema } } } },
     responses: {
         200: {
-            content: { "application/json": { schema: z.object({ roles: z.record(z.string(), z.string()) }) } },
-            description: "Login successful. JWT is set as an HttpOnly, Secure, SameSite=Strict cookie.",
+            content: {
+                "application/json": {
+                    schema: z.object({ roles: z.record(z.string(), z.string()), isTempPassword: z.boolean() }),
+                },
+            },
+            description:
+                "Login successful. JWT is set as an HttpOnly, Secure, SameSite=Strict cookie. `isTempPassword` is true when the user has not yet changed their initial password.",
         },
         401: {
             content: { "application/json": { schema: ErrorSchema } },
@@ -119,7 +124,32 @@ export const resetPasswordSpec = createRoute({
     description: "Complete the password reset flow using an empId and 4-digit OTP",
 });
 
+// # set password (first-time login)
+
+const setPasswordReqSchema = z
+    .object({ newPassword: z.string(), confirmPassword: z.string() })
+    .refine(data => data.newPassword === data.confirmPassword, {
+        message: "Passwords don't match",
+        path: ["confirmPassword"],
+    });
+
+export const setPasswordSpec = createRoute({
+    method: "post",
+    path: "/set-password",
+    tags: [APITags.Auth.name],
+    request: { body: { content: { "application/json": { schema: setPasswordReqSchema } } } },
+    responses: {
+        204: { description: "Password set successfully" },
+        422: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Validation failed (e.g. passwords do not match)",
+        },
+    },
+    description:
+        "Set a new password on first login (replaces the temporary <EMPID>@IE password). Requires authentication.",
+});
+
 export const authSpecs = {
     prefix: "/auth",
-    routes: [registerSpec, loginSpec, logoutSpec, forgotPasswordSpec, resetPasswordSpec],
+    routes: [registerSpec, loginSpec, logoutSpec, forgotPasswordSpec, resetPasswordSpec, setPasswordSpec],
 } as const satisfies SpecGroup;
