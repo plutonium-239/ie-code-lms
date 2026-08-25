@@ -22,8 +22,8 @@ export const sentryTracing = createMiddleware(async (c, next) => {
     const sentryTrace = c.req.header("sentry-trace");
     const baggage = c.req.header("baggage");
 
-    // Set when this request produced something we cannot afford to lose. Only
-    // then is the response held open to flush — see the note at the bottom.
+    // Set when this request produced something we cannot afford to lose, which
+    // buys the flush at the bottom a longer timeout — see the note there.
     let hasError = false;
 
     try {
@@ -90,24 +90,28 @@ export const sentryTracing = createMiddleware(async (c, next) => {
     } finally {
         // try/finally, NOT a plain statement after the await: the catch above
         // rethrows, and a rethrow propagates straight out of startSpan and
-        // continueTrace — so a trailing `if (hasError) flush()` would be
-        // SKIPPED for exactly the case it exists to protect. The error would
-        // sit in the buffer while Lambda freezes, which is the failure this
-        // flush exists to prevent.
+        // continueTrace — so a trailing flush would be SKIPPED for exactly the
+        // case it exists to protect.
         //
-        // Flushing blocks the response until Sentry's HTTP POST completes — a
-        // measured 100-400ms round trip from ap-south-1. Doing that on EVERY
-        // request (which an unconditional flush does, because the console
-        // integration means something is always buffered) is the most
-        // expensive thing this middleware could do.
+        // The flush is UNCONDITIONAL, and that is the only reason traces reach
+        // Sentry at all. The SDK hands every envelope — SPANS INCLUDED — to an
+        // async transport, and Lambda SUSPENDS the execution environment the
+        // instant the handler's promise resolves. An in-flight POST is not
+        // dependably "resumed on the next thaw": the socket is normally dead by
+        // then, and a container reaped while idle takes the whole buffer with
+        // it. On a low-traffic function that loses effectively every trace,
+        // while errors still arrive because they were the only thing flushed —
+        // which is exactly the "errors but no traces" symptom. Sentry's own
+        // serverless wrappers force a flush before returning for this reason.
         //
-        // So it is conditional. On the happy path nothing is flushed: Lambda
-        // freezes with data still buffered and it goes out when the next
-        // invocation thaws the container. Traces and logs can afford that
-        // delay, and a container reaped while idle loses only telemetry.
+        // The cost lands only where there is something to send: on a request
+        // the sampler dropped, nothing is buffered and this returns
+        // immediately. On a sampled one it is a measured 100-400ms round trip
+        // from ap-south-1. tracesSampleRate is the knob for that cost — not
+        // this flush.
         //
-        // Errors cannot afford it — an alert that never arrives is worse than
-        // a slow response — so those still flush, on every exit path.
-        if (hasError) await flush(1000);
+        // Errors get the longer budget: an alert that never arrives is worse
+        // than a slow response.
+        await flush(hasError ? 2000 : 1000);
     }
 });

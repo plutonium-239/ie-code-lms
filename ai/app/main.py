@@ -15,28 +15,31 @@ if settings.sentry_dsn:
 
     @app.middleware("http")
     async def flush_sentry(request: Request, call_next):
-        """Flush buffered Sentry data, but only when it actually matters.
+        """Push buffered Sentry data out before Lambda freezes the container.
 
-        Sentry ships events from a background worker, and Lambda suspends the
-        whole execution environment the moment a response is returned, so
-        anything still buffered waits for the next invocation to thaw the
-        container (or is lost if it is reaped while idle).
+        Sentry ships events — TRANSACTIONS INCLUDED — from a background worker,
+        and Lambda suspends the whole execution environment the moment a response
+        is returned. Buffered data does not dependably resume on the next thaw:
+        the connection is normally dead by then, and a container reaped while
+        idle takes the buffer with it. On a low-traffic function that loses
+        essentially every trace, so the flush cannot be conditional — flushing
+        only failures is what produces "errors arrive but traces never do".
 
-        Flushing blocks the response on a network round trip to Sentry, so doing
-        it unconditionally taxes EVERY request. Traces and info logs can afford
-        to wait for the next thaw; a failure cannot, because an alert that never
-        arrives is worse than a slow response. So only failures flush.
+        It costs a round trip to Sentry per request. Where that matters, turn
+        SENTRY_TRACES_SAMPLE_RATE down: an unsampled request has nothing
+        buffered and returns from flush immediately. Failures get the longer
+        budget, because an alert that never arrives is worse than a slow
+        response.
         """
         try:
             response = await call_next(request)
         except Exception:
             # The FastAPI integration has already captured this; make sure it
             # leaves the container before the freeze, then let it propagate.
-            sentry_sdk.flush(timeout=1)
+            sentry_sdk.flush(timeout=2)
             raise
 
-        if response.status_code >= 500:
-            sentry_sdk.flush(timeout=1)
+        sentry_sdk.flush(timeout=2 if response.status_code >= 500 else 1)
         return response
 
 logger.debug("Including AI router with prefix /api/v1")
