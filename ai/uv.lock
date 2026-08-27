@@ -423,7 +423,7 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.18" },
     { name = "python-pptx", specifier = ">=1.0.0" },
     { name = "sarvamai", specifier = ">=0.1.0" },
-    { name = "sentry-sdk", specifier = ">=2.67.1" },
+    { name = "sentry-sdk", specifier = ">=2.68.0" },
     { name = "tiktoken", specifier = ">=0.7.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.44.0" },
 ]

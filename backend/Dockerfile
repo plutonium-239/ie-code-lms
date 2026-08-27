@@ -39,9 +39,6 @@ ENV NODE_ENV=production PORT=8080
 WORKDIR /var/task
 COPY --from=build /src/backend/dist/index.js .
 
-# Placed after the COPY on purpose: this value changes every commit, and so does
-# that layer, so it costs no extra cache. A Lambda environment variable of the
-# same name still overrides it, exactly as NODE_ENV does above.
 ARG SENTRY_RELEASE=""
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
 # src/index.ts ends in `export default app`, and Bun serves any default export

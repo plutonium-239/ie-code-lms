@@ -93,8 +93,6 @@ jobs:
           context: .
           file: backend/Dockerfile
           push: true
-          # Stamped into the image as ENV SENTRY_RELEASE so Sentry can tie an
-          # event to the commit that produced it. Same value as the image tag.
           build-args: |
             SENTRY_RELEASE=${{ github.sha }}
           # Lambda only accepts a plain single-platform Docker manifest. Buildx

@@ -6,11 +6,9 @@ class Settings(BaseSettings):
     sarvam_api_key: str = ""
     s3_bucket_name: str = ""
     database_url: str = ""
-    # Empty = Sentry disabled (local dev, or an environment without it set up).
+    # Empty disables Sentry.
     sentry_dsn: str = ""
     sentry_environment: str = "development"
-    # Fraction of requests traced, 0-1. Traces are billed per span, so this stays
-    # well below 1 in production.
     sentry_traces_sample_rate: float = 0.1
 
     model_config = {"env_file": ".env", "extra": "ignore"}
