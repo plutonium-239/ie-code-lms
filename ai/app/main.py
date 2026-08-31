@@ -1,6 +1,6 @@
 import sentry_sdk
 from fastapi import FastAPI
-from sentry_sdk.integrations.loguru import LoguruIntegration
+from sentry_sdk.integrations.loguru import LoggingLevels, LoguruIntegration
 
 from app.config import settings
 from app.logging import logger
@@ -11,7 +11,7 @@ sentry_sdk.init(
     environment=settings.sentry_environment,
     traces_sample_rate=settings.sentry_traces_sample_rate,
     enable_logs=True,
-    integrations=[LoguruIntegration(capture_sentry_logs=True)],
+    integrations=[LoguruIntegration(capture_sentry_logs=True, sentry_logs_level=LoggingLevels.WARNING, event_level=LoggingLevels.CRITICAL)],
 )
 
 app = FastAPI(

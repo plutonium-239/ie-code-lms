@@ -1,5 +1,6 @@
 import { getSignedCookies } from "@aws-sdk/cloudfront-signer";
 import { forgotPasswordSpec, loginSpec, logoutSpec, registerSpec, resetPasswordSpec } from "@lms/shared/spec/auth.spec";
+import { captureException, flush } from "@sentry/bun";
 import bcrypt from "bcryptjs";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { deleteCookie, setCookie } from "hono/cookie";
@@ -46,11 +47,7 @@ const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
         .returning();
 
     if (newUser.email) {
-        try {
-            await sendRegistrationMail(newUser.email, newUser.name, tempPassword);
-        } catch (err) {
-            console.error("[EMAIL] Failed to send registration email:", err);
-        }
+        await sendRegistrationMail(newUser.email, newUser.name, tempPassword);
     }
 
     return c.json({ id: newUser.id }, 201);
@@ -167,6 +164,9 @@ const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async
             await sendMail(user.email, "Password Reset", `<p>Your password reset OTP is: <strong>${otp}</strong></p>`);
         } catch (err) {
             console.error("[EMAIL] Failed to send password reset email:", err);
+            // request still returns 204, so the 5xx flush never runs for it
+            captureException(err);
+            void flush(2000);
         }
         return c.body(null, 204);
     }

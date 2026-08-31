@@ -1,4 +1,5 @@
 import { PutObjectTaggingCommand, S3Client } from "@aws-sdk/client-s3";
+import { captureException, flush } from "@sentry/bun";
 
 import env from "../config/env.ts";
 
@@ -24,5 +25,8 @@ export async function promoteObject(s3Key: string): Promise<void> {
         );
     } catch (err) {
         console.error(`[S3] Failed to promote object ${s3Key}:`, err);
+        // callers return 2xx, so the 5xx flush never runs for it
+        captureException(err);
+        void flush(2000);
     }
 }

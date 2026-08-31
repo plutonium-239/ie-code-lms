@@ -1,3 +1,5 @@
+import { captureException, flush } from "@sentry/bun";
+
 import env from "../config/env.ts";
 
 type AutoTagRequest = {
@@ -42,12 +44,17 @@ export async function autoTagContent(payload: AutoTagRequest): Promise<void> {
         body: JSON.stringify(payload),
     });
     if (!res.ok) {
-        console.error(`[AI] auto-tag failed for content ${payload.id}: ${res.status} ${await res.text()}`);
+        throw new Error(`[AI] auto-tag failed for content ${payload.id}: ${res.status} ${await res.text()}`);
     }
 }
 
 export function autoTagContentAsync(payload: AutoTagRequest): void {
-    autoTagContent(payload).catch(err => console.error("[AI] auto-tag error:", err));
+    autoTagContent(payload).catch(err => {
+        console.error("[AI] auto-tag error:", err);
+        // can reject after the response is sent, so the 5xx flush never runs
+        captureException(err);
+        void flush(2000);
+    });
 }
 
 export async function generateQuestions(payload: GenerateQuestionsRequest): Promise<GenerateQuestionsResponse> {

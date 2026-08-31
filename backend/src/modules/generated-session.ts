@@ -4,6 +4,7 @@ import {
     generateSessionSpec,
     getAllSessionsSpec,
 } from "@lms/shared/spec/generated-session.spec";
+import { captureException } from "@sentry/bun";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
@@ -56,6 +57,7 @@ const generateSessionHandler: SafeRouteHandler<typeof generateSessionSpec> = asy
         });
     } catch (err) {
         console.error("[AI] question generation failed:", err);
+        captureException(err);
         return c.json({ message: "AI service failed to generate questions" }, 502);
     }
 

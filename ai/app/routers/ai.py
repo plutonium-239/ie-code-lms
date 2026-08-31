@@ -62,7 +62,7 @@ async def generate_questions_endpoint(req: GenerateQuestionsRequest):
         )
         return GeneratedQuestionsResult(questions=questions)
     except Exception as e:
-        logger.error(f"Question generation failed for process_id={req.process_id}: {e}")
+        logger.opt(exception=e).critical(f"Question generation failed for process_id={req.process_id}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -91,5 +91,5 @@ async def auto_tag(req: AutoTagRequest) -> None:
         logger.success(f"Auto-tagging completed for title={req.title}")
         return result
     except Exception as e:
-        logger.error(f"Auto-tagging failed for title={req.title}: {e}")
+        logger.opt(exception=e).critical(f"Auto-tagging failed for title={req.title}")
         raise HTTPException(status_code=500, detail=str(e))

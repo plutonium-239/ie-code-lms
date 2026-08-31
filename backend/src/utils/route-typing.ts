@@ -1,5 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { RouteConfig, RouteHandler } from "@hono/zod-openapi";
+import { captureException } from "@sentry/bun";
 import type { Context, ContextVariableMap, Env, Schema, TypedResponse } from "hono";
 import { z } from "zod";
 
@@ -74,11 +75,12 @@ export class SafeOpenAPIHono<
                 // 1. Check if this specific HTTP status code is even documented in the spec
                 const specForStatus = route.responses?.[statusStr];
                 if (!specForStatus) {
-                    console.error(
+                    const message =
                         `🚨 [API Contract Breach] Undocumented HTTP Status Code!\n` +
-                            `Route: ${route.method.toUpperCase()} ${route.path}\n` +
-                            `Detail: Handler attempted to return an undocumented HTTP ${status} status via c.json().`,
-                    );
+                        `Route: ${route.method.toUpperCase()} ${route.path}\n` +
+                        `Detail: Handler attempted to return an undocumented HTTP ${status} status via c.json().`;
+                    console.error(message);
+                    captureException(new Error(message));
                     return originalJson(
                         {
                             error: "Internal Server Error",
@@ -96,12 +98,13 @@ export class SafeOpenAPIHono<
                     const result = schema.safeParse(object);
 
                     if (!result.success) {
-                        console.error(
+                        const issues = z.treeifyError(result.error);
+                        const message =
                             `🚨 [API Contract Breach] Outbound response failed schema validation!\n` +
-                                `Route: ${route.method.toUpperCase()} ${route.path} (Status: ${status})\n` +
-                                `Errors:`,
-                            JSON.stringify(z.treeifyError(result.error), null, 2),
-                        );
+                            `Route: ${route.method.toUpperCase()} ${route.path} (Status: ${status})\n` +
+                            `Errors: ${JSON.stringify(issues, null, 2)}`;
+                        console.error(message);
+                        captureException(new Error(message));
 
                         return originalJson(
                             {
@@ -120,11 +123,12 @@ export class SafeOpenAPIHono<
                 // 3. If the status is documented but has no JSON body spec (like an HTTP 204)
                 const expectsJson = !!(specForStatus as any).content?.["application/json"];
                 if (!expectsJson) {
-                    console.error(
+                    const message =
                         `🚨 [API Contract Breach] Mismatched Content-Type!\n` +
-                            `Route: ${route.method.toUpperCase()} ${route.path}\n` +
-                            `Detail: c.json() was called for status ${status}, but the OpenAPI specification defines no JSON payload for this response.`,
-                    );
+                        `Route: ${route.method.toUpperCase()} ${route.path}\n` +
+                        `Detail: c.json() was called for status ${status}, but the OpenAPI specification defines no JSON payload for this response.`;
+                    console.error(message);
+                    captureException(new Error(message));
                     return originalJson(
                         { error: "Internal Server Error", message: "API contract violation: Content-Type mismatch." },
                         500,
