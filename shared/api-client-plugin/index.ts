@@ -11,6 +11,22 @@ function camelCase(s: string): string {
     return s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 }
 
+// Collects query keys whose spec-declared type is an array, unwrapping
+// optional/nullable/default/pipe wrappers around the field schema
+function arrayQueryKeys(querySchema: unknown): string[] {
+    const shape = (querySchema as any)?.shape ?? (querySchema as any)?.def?.shape;
+    if (!shape) return [];
+    const keys: string[] = [];
+    for (const [key, field] of Object.entries<any>(shape)) {
+        let s: any = field;
+        while (s?.def?.innerType || (s?.def?.in && s?.def?.out)) {
+            s = s.def.innerType ?? s.def.out;
+        }
+        if (s?.def?.type === "array") keys.push(key);
+    }
+    return keys;
+}
+
 function findSpecExportName(module: Record<string, unknown>, route: RouteConfig): string | null {
     for (const [key, value] of Object.entries(module)) {
         if (value === route && key.endsWith("Spec")) {
@@ -88,7 +104,10 @@ function generateRouteFn(specName: string, route: RouteConfig, prefix: string, i
     }
     const responseType = responseParts.join(" | ") || "{ status: number; data: null }";
 
-    const call = `callImpl<${responseType}>("${prefix}", "${route.path}", "${route.method.toUpperCase()}", input)`;
+    const arrayKeys = arrayQueryKeys((route.request as any)?.query);
+    const call = `callImpl<${responseType}>("${prefix}", "${route.path}", "${route.method.toUpperCase()}", input${
+        arrayKeys.length ? `, ${JSON.stringify(arrayKeys)}` : ""
+    })`;
 
     return `${indent}$${method}: (input: ${inputType}): Promise<${responseType}> => ${call},`;
 }

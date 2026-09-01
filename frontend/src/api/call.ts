@@ -21,6 +21,7 @@ export async function callImpl<T = CallResult>(
     path: string,
     method: string,
     input?: CallInput,
+    arrayQueryKeys: string[] = [],
 ): Promise<T> {
     // /api prefix is stripped by the CloudFront /api/* behavior before forwarding to Lambda
     let url = `/api${prefix}${path}`;
@@ -33,8 +34,20 @@ export async function callImpl<T = CallResult>(
 
     if (input?.query) {
         const params = new URLSearchParams();
+        const arrayKeys = new Set(arrayQueryKeys);
         for (const [key, value] of Object.entries(input.query)) {
-            if (value !== undefined) params.append(key, String(value));
+            if (value === undefined) continue;
+            if (arrayKeys.has(key)) {
+                const items = (Array.isArray(value) ? value : [value]).filter(v => v !== undefined);
+                for (const item of items) params.append(key, String(item));
+                if (items.length === 1) {
+                    // Hono's query validator only yields an array when a key occurs 2+ times,
+                    // so a single-element array needs to get encoded as the key twice
+                    params.append(key, String(items[0]));
+                }
+            } else {
+                params.append(key, String(value));
+            }
         }
         const qs = params.toString();
         if (qs) url += `?${qs}`;
