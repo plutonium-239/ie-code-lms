@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { blur, fly, type TransitionConfig } from "svelte/transition";
     import { flip } from "svelte/animate";
+    import { blur, fly, type TransitionConfig } from "svelte/transition";
+
     import { toast } from "@/lib/toast/toast.svelte";
     import ToastItem from "@/lib/toast/ToastItem.svelte";
 
@@ -53,10 +54,7 @@
         node.style.left = `${rect.left}px`;
         node.style.width = `${rect.width}px`;
         node.style.margin = "0";
-        return {
-            duration: 200,
-            css: t => `opacity: ${t}; transform: scale(${0.92 + 0.08 * t})`,
-        };
+        return { duration: 200, css: t => `opacity: ${t}; transform: scale(${0.92 + 0.08 * t})` };
     }
 </script>
 
@@ -71,8 +69,13 @@
         onpointerleave={onPointerLeave}
         class="fixed z-9000 flex gap-2 w-fit pointer-events-none {positionClass[position]}"
     >
-        {#each toasts as t,i (t.id)}
-            <div style:z-index={9100 - i} animate:flip={{ duration: 200 }} in:fly={{ y: 16, duration: 200 }} out:exitToast>
+        {#each toasts as t, i (t.id)}
+            <div
+                style:z-index={9100 - i}
+                animate:flip={{ duration: 200 }}
+                in:fly={{ y: 16, duration: 200 }}
+                out:exitToast
+            >
                 <ToastItem params={t} {paused} />
             </div>
         {/each}

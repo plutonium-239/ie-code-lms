@@ -2,13 +2,7 @@
     import type { ToastParams, ToastType } from "@/lib/toast/toast.svelte";
     import { toast } from "@/lib/toast/toast.svelte";
 
-    let {
-        params,
-        paused = false,
-    }: {
-        params: ToastParams;
-        paused?: boolean;
-    } = $props();
+    let { params, paused = false }: { params: ToastParams; paused?: boolean } = $props();
 
     // classes per toast type.
     const typeBg: Record<ToastType, string> = {
@@ -32,24 +26,27 @@
     aria-atomic="true"
     class="{typeBg[params.type]} flex w-fit ml-auto relative overflow-hidden shadow-lg pointer-events-auto rounded-md"
 >
-    <div class="[writing-mode:vertical-lr] rotate-180 text-center text-xs font-mono bg-black/15">{params.type.toUpperCase().slice(0,4)}</div>
+    <div class="[writing-mode:vertical-lr] rotate-180 text-center text-sm font-mono bg-black/15">
+        {params.type.toUpperCase().slice(0, 4)}
+    </div>
     <div class="flex items-center gap-3 py-3 pr-4 pl-3">
         {#if params.type === "loading"}
-            <span class="mt-0.5 animate-spin inline-block w-4 h-4 border-2 border-white/40 border-t-white rounded-full"></span>
+            <span class="mt-0.5 animate-spin inline-block w-4 h-4 border-2 border-white/40 border-t-white rounded-full"
+            ></span>
         {/if}
         <div class="flex-1 min-w-0">
             {#if params.title}
-                <h3 class="font-bold text-sm leading-tight">{params.title}</h3>
+                <h3 class="font-bold text-base leading-tight">{params.title}</h3>
             {/if}
             {#if params.description}
-                <div class="text-xs opacity-90 mt-0.5">{params.description}</div>
+                <div class="text-sm opacity-90 mt-0.5">{params.description}</div>
             {/if}
         </div>
         {#if typeof params.dismiss === "string"}
             <button
                 type="button"
                 onclick={dismiss}
-                class="shrink-0 self-center px-2.5 py-1 rounded text-xs font-semibold bg-white/15 hover:bg-white/25 transition-colors"
+                class="shrink-0 self-center px-2.5 py-1 rounded text-sm font-semibold bg-white/15 hover:bg-white/25 transition-colors"
             >
                 {params.dismiss}
             </button>
@@ -70,7 +67,7 @@
     </div>
     {#if Number.isFinite(params.duration)}
         <div
-            class="toast-bar {paused ? "is-paused" : ""} absolute bottom-0 left-0 h-1 bg-white/30"
+            class="toast-bar {paused ? 'is-paused' : ''} absolute bottom-0 left-0 h-1 bg-white/30"
             style="animation-duration: {params.duration}ms"
             onanimationend={dismiss}
         ></div>
