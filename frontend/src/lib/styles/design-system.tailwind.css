@@ -111,6 +111,13 @@
         @apply transition-all duration-300;
     }
 
+    /* Layerchart moves tooltips/marks via direct DOM updates (JS springs); the global
+       transition above fights those updates and makes tooltips sluggish. */
+    [class^="lc-"],
+    [class*=" lc-"] {
+        transition: none;
+    }
+
     h1,
     h2,
     h3,
