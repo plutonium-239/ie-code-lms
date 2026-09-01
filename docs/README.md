@@ -46,8 +46,9 @@ one line purpose.
 
 Don't add any other headings.
 Mention any response-related rules in the response contract and other general rules in the data transformation.
-Don't need to mention the files in which the db schemas are located. 
+Don't need to mention the files in which the db schemas are located.
 Don't repeat the whole schema either.
 
 Some things to keep in mind for implementing the routes:
+
 - Validation is already completed before the code will reach the handler you will write. You do not/should not validate manually. This includes sending 422 errors.
