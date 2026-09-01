@@ -13,6 +13,10 @@ ARG PYTHON_VERSION=3.12
 # Actions, and the `xz -t` check below turns any future bad payload into a clear error.
 FROM alpine:3 AS ffmpeg
 ARG FFMPEG_URL=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-lgpl.tar.xz
+
+# Bump this date to force a fresh `apk upgrade` (picks up new Alpine security patches).
+# This is to solve trivy finding new vulns in package versions that are already in docker's build cache (would not be updated otherwise).
+ARG APK_REFRESH=2026-09-01
 RUN apk add --no-cache curl tar xz \
  && curl -fsSL --retry 3 --retry-all-errors -o /tmp/ff.tar.xz "$FFMPEG_URL" \
  && { xz -t /tmp/ff.tar.xz || { echo "ERROR: $FFMPEG_URL returned a non-xz payload:"; head -c 300 /tmp/ff.tar.xz; exit 1; }; } \

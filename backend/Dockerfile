@@ -19,6 +19,9 @@ RUN bun run --cwd backend build:bun
 FROM oven/bun:${BUN_VERSION}-alpine
 # The bun image is rebuilt on Bun's release cadence, not Alpine's security
 
+# Bump this date to force a fresh `apk upgrade` (picks up new Alpine security patches).
+# This is to solve trivy finding new vulns in package versions that are already in docker's build cache (would not be updated otherwise).
+ARG APK_REFRESH=2026-09-01
 RUN apk upgrade --no-cache
 # Bun has no Lambda runtime interface client. The Lambda Web Adapter is one:
 # it registers as an external extension, ships its own RIC, and translates each
