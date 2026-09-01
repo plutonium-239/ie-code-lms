@@ -8,9 +8,9 @@
     "ai"
   ],
   "scripts": {
-    "dev": "bun run --filter '*' dev",
-    "build:backend": "bun run --filter @lms/backend build:bun",
-    "build:frontend": "bun run --filter @lms/frontend build",
+    "dev": "mprocs --config mprocs.yaml",
+    "build:backend": "bun run --cwd backend build:bun",
+    "build:frontend": "bun run --cwd frontend build",
     "check": "bun run --cwd backend check && bun run --cwd frontend check",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
@@ -26,6 +26,7 @@
     "@typescript/native-preview": "^7.0.0-dev.20260707.2",
     "concurrently": "^10.0.3",
     "drizzle-kit": "^0.31.10",
+    "mprocs": "^0.9.6",
     "oxfmt": "^0.51.0",
     "oxlint": "^1.74.0"
   },

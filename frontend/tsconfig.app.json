@@ -16,7 +16,10 @@
     "allowJs": true,
     "checkJs": true,
     "moduleDetection": "force",
-    "paths": { "@/*": ["src/*"], "sv-router/generated": [".router/router.ts"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "sv-router/generated": ["./.router/router.ts"]
+    }
   },
   "include": ["src/**/*.ts", "src/**/*.js", "src/**/*.svelte"]
 }
