@@ -1,3 +1,4 @@
+import "./startup-timer.ts";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { analyticsSpecs } from "@lms/shared/spec/analytics.spec";
 import { APITags } from "@lms/shared/spec/api_tags";
@@ -80,3 +81,5 @@ if (env.NODE_ENV === "development") {
 
 export const handler = handle(app);
 export default app;
+
+console.timeEnd("[startup] init");
