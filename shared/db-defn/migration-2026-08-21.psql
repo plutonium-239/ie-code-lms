@@ -1,0 +1,41 @@
+-- Follow-up to migration-2026-08-20: merge the join tables into attempts + fix assignments.
+-- 1. Add process_id back to assignments (was dropped in the prior migration; needed for
+--    the "list all assignments in a process" query without a join to meta_assignments).
+-- 2. Rename assignments.assignee_id → trainee_id (standardize with course_enrollments).
+-- 3. Merge assignment_responses and enrollment_item_progress into attempts by adding
+--    type, assignment_id, enrollment_id, and item_id columns with a check constraint.
+--    New attempt_type_enum ('Assignment', 'CourseItem') distinguishes the parent context.
+--    Attempts are only created for Task-type items (handler-enforced, not DB-checked).
+-- 4. Drop the now-redundant join tables.
+-- All affected tables are empty, so no data migration is needed.
+BEGIN;
+
+-- 1. New enum for attempt parent context.
+CREATE TYPE attempt_type_enum AS ENUM ('Assignment', 'CourseItem');
+
+-- 2. Add process_id back to assignments.
+ALTER TABLE assignments
+	ADD COLUMN process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE;
+
+-- 3. Rename assignee_id → trainee_id on assignments.
+ALTER TABLE assignments
+	RENAME COLUMN assignee_id TO trainee_id;
+
+-- 4. Merge join tables into attempts: add type + parent linkage columns.
+ALTER TABLE attempts
+	ADD COLUMN type attempt_type_enum NOT NULL,
+	ADD COLUMN assignment_id UUID REFERENCES assignments(id) ON DELETE CASCADE,
+	ADD COLUMN enrollment_id UUID REFERENCES course_enrollments(id) ON DELETE CASCADE,
+	ADD COLUMN item_id UUID REFERENCES course_items(id) ON DELETE CASCADE;
+
+ALTER TABLE attempts
+	ADD CONSTRAINT chk_attempt_parent CHECK (
+        (type = 'Assignment' AND assignment_id IS NOT NULL AND enrollment_id IS NULL AND item_id IS NULL) OR
+        (type = 'CourseItem' AND enrollment_id IS NOT NULL AND item_id IS NOT NULL AND assignment_id IS NULL)
+    );
+
+-- 5. Drop the now-redundant join tables.
+DROP TABLE assignment_responses;
+DROP TABLE enrollment_item_progress;
+
+COMMIT;

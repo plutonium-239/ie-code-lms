@@ -10,13 +10,19 @@ import {
     text,
     timestamp,
     unique,
-    uniqueIndex,
     uuid,
     varchar,
 } from "drizzle-orm/pg-core";
 
 import { contents } from "./content_questions";
-import { assignmentStatusEnum, assignmentTypeEnum, progressStatusEnum, publishStatusEnum, taskTypeEnum } from "./enums";
+import {
+    assignmentStatusEnum,
+    assignmentTypeEnum,
+    attemptStatusEnum,
+    attemptTypeEnum,
+    publishStatusEnum,
+    taskTypeEnum,
+} from "./enums";
 import { processes, users } from "./users_processes";
 
 export const tasks = pgTable(
@@ -105,33 +111,56 @@ export const courseModules = pgTable(
     ],
 );
 
-export const courseItems = pgTable(
-    "course_items",
+export const metaAssignments = pgTable(
+    "meta_assignments",
     {
         id: uuid().defaultRandom().primaryKey().notNull(),
-        moduleId: uuid("module_id").notNull(),
-        sortOrder: integer("sort_order").notNull(),
+        processId: uuid("process_id").notNull(),
         type: assignmentTypeEnum().notNull(),
-        contentId: uuid("content_id"),
         taskId: uuid("task_id"),
+        contentId: uuid("content_id"),
+        title: varchar({ length: 255 }),
+        dueDate: timestamp("due_date", { withTimezone: true, mode: "date" }).notNull(),
+        maxAttempts: integer("max_attempts").default(3).notNull(),
+        passingPercentage: integer("passing_percentage"),
         isPractice: boolean("is_practice"),
+        createdBy: uuid("created_by").notNull(),
+        updatedBy: uuid("updated_by").notNull(),
+        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
+        updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+            .default(sql`CURRENT_TIMESTAMP`)
+            .notNull(),
     },
     table => [
         foreignKey({
-            columns: [table.moduleId],
-            foreignColumns: [courseModules.id],
-            name: "course_items_module_id_fkey",
+            columns: [table.processId],
+            foreignColumns: [processes.id],
+            name: "meta_assignments_process_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.taskId],
+            foreignColumns: [tasks.id],
+            name: "meta_assignments_task_id_fkey",
         }).onDelete("cascade"),
         foreignKey({
             columns: [table.contentId],
             foreignColumns: [contents.id],
-            name: "course_items_content_id_fkey",
-        }).onDelete("set null"),
-        foreignKey({ columns: [table.taskId], foreignColumns: [tasks.id], name: "course_items_task_id_fkey" }).onDelete(
-            "set null",
-        ),
+            name: "meta_assignments_content_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.createdBy],
+            foreignColumns: [users.id],
+            name: "meta_assignments_created_by_fkey",
+        }),
+        foreignKey({
+            columns: [table.updatedBy],
+            foreignColumns: [users.id],
+            name: "meta_assignments_updated_by_fkey",
+        }),
         check(
-            "chk_item_reference",
+            "chk_meta_assignment_reference",
             or(
                 and(
                     eq(table.type, "Content" as (typeof assignmentTypeEnum.enumValues)[number]),
@@ -146,7 +175,7 @@ export const courseItems = pgTable(
             )!,
         ),
         check(
-            "chk_item_quiz_mode",
+            "chk_meta_assignment_quiz_mode",
             or(
                 and(
                     eq(table.type, "Content" as (typeof assignmentTypeEnum.enumValues)[number]),
@@ -155,6 +184,39 @@ export const courseItems = pgTable(
                 eq(table.type, "Task" as (typeof assignmentTypeEnum.enumValues)[number]),
             )!,
         ),
+        check(
+            "chk_meta_assignment_passing",
+            or(
+                and(
+                    eq(table.type, "Task" as (typeof assignmentTypeEnum.enumValues)[number]),
+                    isNotNull(table.passingPercentage),
+                ),
+                eq(table.type, "Content" as (typeof assignmentTypeEnum.enumValues)[number]),
+            )!,
+        ),
+    ],
+);
+
+export const courseItems = pgTable(
+    "course_items",
+    {
+        id: uuid().defaultRandom().primaryKey().notNull(),
+        moduleId: uuid("module_id").notNull(),
+        sortOrder: integer("sort_order").notNull(),
+        metaAssignmentId: uuid("meta_assignment_id").notNull(),
+    },
+    table => [
+        foreignKey({
+            columns: [table.moduleId],
+            foreignColumns: [courseModules.id],
+            name: "course_items_module_id_fkey",
+        }).onDelete("cascade"),
+        foreignKey({
+            columns: [table.metaAssignmentId],
+            foreignColumns: [metaAssignments.id],
+            name: "course_items_meta_assignment_id_fkey",
+        }).onDelete("cascade"),
+        unique("course_items_meta_assignment_id_key").on(table.metaAssignmentId),
     ],
 );
 
@@ -168,7 +230,6 @@ export const courseEnrollments = pgTable(
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
         status: assignmentStatusEnum().default("Pending").notNull(),
-        dueDate: timestamp("due_date", { withTimezone: true, mode: "date" }).notNull(),
         reassignedIndex: integer("reassigned_index").default(0).notNull(),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
@@ -211,60 +272,14 @@ export const courseEnrollments = pgTable(
     ],
 );
 
-export const enrollmentItemProgress = pgTable(
-    "enrollment_item_progress",
-    {
-        id: uuid().defaultRandom().primaryKey().notNull(),
-        enrollmentId: uuid("enrollment_id").notNull(),
-        moduleId: uuid("module_id").notNull(),
-        itemId: uuid("item_id").notNull(),
-        type: assignmentTypeEnum().notNull(),
-        status: progressStatusEnum().default("Locked").notNull(),
-        marks: integer(),
-        percentageScore: numeric("percentage_score", { precision: 4, scale: 2 }),
-        attempt: integer().default(0).notNull(),
-        qualified: boolean().default(false),
-        submittedAnswers: jsonb("submitted_answers"),
-        randQuestions: uuid("rand_questions").array(),
-        createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
-            .default(sql`CURRENT_TIMESTAMP`)
-            .notNull(),
-    },
-    table => [
-        foreignKey({
-            columns: [table.enrollmentId],
-            foreignColumns: [courseEnrollments.id],
-            name: "enrollment_item_progress_enrollment_id_fkey",
-        }).onDelete("cascade"),
-        foreignKey({
-            columns: [table.moduleId],
-            foreignColumns: [courseModules.id],
-            name: "enrollment_item_progress_module_id_fkey",
-        }).onDelete("cascade"),
-        foreignKey({
-            columns: [table.itemId],
-            foreignColumns: [courseItems.id],
-            name: "enrollment_item_progress_item_id_fkey",
-        }).onDelete("cascade"),
-        unique("enrollment_item_progress_enrollment_id_item_id_key").on(table.enrollmentId, table.itemId),
-    ],
-);
-
 export const assignments = pgTable(
     "assignments",
     {
         id: uuid().defaultRandom().primaryKey().notNull(),
-        taskId: uuid("task_id"),
-        contentId: uuid("content_id"),
-        title: varchar({ length: 255 }),
-        assigneeId: uuid("assignee_id").notNull(),
+        metaAssignmentId: uuid("meta_assignment_id").notNull(),
+        traineeId: uuid("trainee_id").notNull(),
         processId: uuid("process_id").notNull(),
-        type: assignmentTypeEnum().notNull(),
         status: assignmentStatusEnum().default("Pending").notNull(),
-        dueDate: timestamp("due_date", { withTimezone: true, mode: "date" }).notNull(),
-        maxAttempts: integer("max_attempts").default(3).notNull(),
-        passingPercentage: integer("passing_percentage"),
-        isPractice: boolean("is_practice"),
         reassignedIndex: integer("reassigned_index").default(0).notNull(),
         createdBy: uuid("created_by").notNull(),
         updatedBy: uuid("updated_by").notNull(),
@@ -277,17 +292,14 @@ export const assignments = pgTable(
     },
     table => [
         foreignKey({
-            columns: [table.assigneeId],
-            foreignColumns: [users.id],
-            name: "assignments_assignee_id_fkey",
+            columns: [table.metaAssignmentId],
+            foreignColumns: [metaAssignments.id],
+            name: "assignments_meta_assignment_id_fkey",
         }).onDelete("cascade"),
-        foreignKey({ columns: [table.taskId], foreignColumns: [tasks.id], name: "assignments_task_id_fkey" }).onDelete(
-            "cascade",
-        ),
         foreignKey({
-            columns: [table.contentId],
-            foreignColumns: [contents.id],
-            name: "assignments_content_id_fkey",
+            columns: [table.traineeId],
+            foreignColumns: [users.id],
+            name: "assignments_trainee_id_fkey",
         }).onDelete("cascade"),
         foreignKey({
             columns: [table.processId],
@@ -296,56 +308,29 @@ export const assignments = pgTable(
         }).onDelete("cascade"),
         foreignKey({ columns: [table.createdBy], foreignColumns: [users.id], name: "assignments_created_by_fkey" }),
         foreignKey({ columns: [table.updatedBy], foreignColumns: [users.id], name: "assignments_updated_by_fkey" }),
-        check(
-            "chk_assignment_reference",
-            or(
-                and(
-                    eq(table.type, "Content" as (typeof assignmentTypeEnum.enumValues)[number]),
-                    isNotNull(table.contentId),
-                    isNull(table.taskId),
-                ),
-                and(
-                    eq(table.type, "Task" as (typeof assignmentTypeEnum.enumValues)[number]),
-                    isNotNull(table.taskId),
-                    isNull(table.contentId),
-                ),
-            )!,
+        unique("assignments_meta_assignment_id_trainee_id_reassigned_index_key").on(
+            table.metaAssignmentId,
+            table.traineeId,
+            table.reassignedIndex,
         ),
-        check(
-            "chk_assignment_quiz_mode",
-            or(
-                and(
-                    eq(table.type, "Content" as (typeof assignmentTypeEnum.enumValues)[number]),
-                    isNull(table.isPractice),
-                ),
-                eq(table.type, "Task" as (typeof assignmentTypeEnum.enumValues)[number]),
-            )!,
-        ),
-        uniqueIndex("assignments_task_assignee_reassigned_key")
-            .on(table.taskId, table.assigneeId, table.reassignedIndex, table.isPractice)
-            .where(isNotNull(table.taskId)),
-        uniqueIndex("assignments_content_assignee_reassigned_key")
-            .on(table.contentId, table.assigneeId, table.reassignedIndex)
-            .where(isNotNull(table.contentId)),
     ],
 );
 
-export const assignmentResponses = pgTable(
-    "assignment_responses",
+export const attempts = pgTable(
+    "attempts",
     {
         id: uuid().defaultRandom().primaryKey().notNull(),
-        assignmentId: uuid("assignment_id").notNull(),
-        traineeId: uuid("trainee_id").notNull(),
-        processId: uuid("process_id").notNull(),
-        seen: boolean().default(false).notNull(),
-        completed: boolean().default(false).notNull(),
-        completionDate: timestamp("completion_date", { withTimezone: true, mode: "date" }),
-        attempt: integer().default(1).notNull(),
-        response: jsonb(),
+        attemptNumber: integer("attempt_number").notNull(),
+        status: attemptStatusEnum().default("In Progress").notNull(),
+        type: attemptTypeEnum().notNull(),
+        assignmentId: uuid("assignment_id"),
+        enrollmentId: uuid("enrollment_id"),
+        itemId: uuid("item_id"),
+        completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
+        answers: jsonb(),
         randQuestions: uuid("rand_questions").array(),
-        marks: integer().notNull(),
-        percentageScore: numeric("percentage_score", { precision: 4, scale: 2 }),
-        passed: boolean().notNull(),
+        marks: integer(),
+        percentageScore: numeric("percentage_score", { precision: 5, scale: 2 }),
         createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
             .default(sql`CURRENT_TIMESTAMP`)
             .notNull(),
@@ -357,17 +342,34 @@ export const assignmentResponses = pgTable(
         foreignKey({
             columns: [table.assignmentId],
             foreignColumns: [assignments.id],
-            name: "assignment_responses_assignment_id_fkey",
+            name: "attempts_assignment_id_fkey",
         }).onDelete("cascade"),
         foreignKey({
-            columns: [table.traineeId],
-            foreignColumns: [users.id],
-            name: "assignment_responses_trainee_id_fkey",
+            columns: [table.enrollmentId],
+            foreignColumns: [courseEnrollments.id],
+            name: "attempts_enrollment_id_fkey",
         }).onDelete("cascade"),
         foreignKey({
-            columns: [table.processId],
-            foreignColumns: [processes.id],
-            name: "assignment_responses_process_id_fkey",
+            columns: [table.itemId],
+            foreignColumns: [courseItems.id],
+            name: "attempts_item_id_fkey",
         }).onDelete("cascade"),
+        check(
+            "chk_attempt_parent",
+            or(
+                and(
+                    eq(table.type, "Assignment" as (typeof attemptTypeEnum.enumValues)[number]),
+                    isNotNull(table.assignmentId),
+                    isNull(table.enrollmentId),
+                    isNull(table.itemId),
+                ),
+                and(
+                    eq(table.type, "CourseItem" as (typeof attemptTypeEnum.enumValues)[number]),
+                    isNotNull(table.enrollmentId),
+                    isNotNull(table.itemId),
+                    isNull(table.assignmentId),
+                ),
+            )!,
+        ),
     ],
 );

@@ -1,0 +1,7 @@
+procs:
+  frontend:
+    shell: "bun run --cwd frontend dev"
+  backend:
+    shell: "bun run --cwd backend dev"
+  ai:
+    shell: "bun run --cwd ai dev"

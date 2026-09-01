@@ -1,18 +1,15 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
-import { assignmentStatusValues, assignmentTypeValues, progressStatusValues, publishStatusValues } from "../enums";
+import { assignmentStatusValues, publishStatusValues } from "../enums";
 import { APITags } from "./api_tags";
-import type { SpecGroup } from "./common";
-import { ErrorSchema } from "./common";
+import { createMetaAssignmentSchema } from "./assignment.spec";
+import { AttemptSchema, ErrorSchema, MetaAssignmentSchema, type SpecGroup } from "./common";
 
 export const ItemSchema = z.object({
     id: z.uuid(),
     moduleId: z.uuid(),
     sortOrder: z.int(),
-    type: z.enum(assignmentTypeValues),
-    contentId: z.uuid().optional(),
-    taskId: z.uuid().optional(),
-    isPractice: z.boolean().nullable(),
+    metaAssignment: MetaAssignmentSchema,
 });
 
 export const ModuleSchema = z.object({
@@ -40,7 +37,7 @@ export const CourseSchema = z
     })
     .openapi("course");
 
-// Shared Enrollment Schema
+// Shared Enrollment Schema — computed dueDate is the max of item due dates across the course.
 export const EnrollmentSchema = z
     .object({
         id: z.uuid(),
@@ -49,6 +46,7 @@ export const EnrollmentSchema = z
         processId: z.uuid(),
         createdBy: z.uuid(),
         status: z.enum(assignmentStatusValues),
+        reassignedIndex: z.int(),
         dueDate: z.iso.datetime(),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
@@ -61,15 +59,7 @@ const createModuleReqSchema = z.object({
     title: z.string(),
     description: z.string().optional(),
     sortOrder: z.int(),
-    items: z.array(
-        z.object({
-            sortOrder: z.int(),
-            type: z.enum(assignmentTypeValues),
-            contentId: z.uuid().optional(),
-            taskId: z.uuid().optional(),
-            isPractice: z.boolean().optional(),
-        }),
-    ),
+    items: createMetaAssignmentSchema.and(z.object({ sortOrder: z.int() })).array(),
 });
 
 const createCourseReqSchema = CourseSchema.pick({
@@ -166,7 +156,6 @@ export const getAssigneeListSpec = createRoute({
 
 const assignCourseReqSchema = z.object({
     assigneeIds: z.array(z.uuid()).min(1, "At least one assignee ID is required"),
-    dueDate: z.iso.datetime(),
 });
 
 export const assignCourseSpec = createRoute({
@@ -253,27 +242,11 @@ export const getEnrollmentByIdSpec = createRoute({
     description: "Get a specific enrollment by ID",
 });
 
-// # Enrollment Item Progress Schema
-
-export const EnrollmentItemProgressSchema = z
-    .object({
-        id: z.uuid(),
-        enrollmentId: z.uuid(),
-        moduleId: z.uuid(),
-        itemId: z.uuid(),
-        type: z.enum(assignmentTypeValues),
-        status: z.enum(progressStatusValues),
-        marks: z.number().int().optional(),
-        percentageScore: z.number().optional(),
-        attempt: z.int(),
-        qualified: z.boolean(),
-        createdAt: z.iso.datetime(),
-    })
-    .openapi("enrollmentItemProgress");
+// # Enrollment Item Progress — uses the shared AttemptSchema
 
 // # Get Enrollment Progress
 
-const enrollmentProgressItemSchema = ItemSchema.extend({ progress: EnrollmentItemProgressSchema.nullable() });
+const enrollmentProgressItemSchema = ItemSchema.extend({ progress: AttemptSchema.nullable() });
 
 const enrollmentProgressModuleSchema = ModuleSchema.extend({ items: z.array(enrollmentProgressItemSchema) });
 
@@ -305,10 +278,7 @@ export const startCourseItemSpec = createRoute({
     tags: [APITags.Courses.name, APITags.Enrollments.name],
     request: { params: z.object({ enrollment_id: z.uuid(), item_id: z.uuid() }) },
     responses: {
-        200: {
-            content: { "application/json": { schema: EnrollmentItemProgressSchema } },
-            description: "Item started successfully",
-        },
+        200: { content: { "application/json": { schema: AttemptSchema } }, description: "Item started successfully" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment or item not found" },
         422: {
             content: { "application/json": { schema: ErrorSchema } },
@@ -333,10 +303,7 @@ export const submitCourseItemSpec = createRoute({
         body: { content: { "application/json": { schema: submitCourseItemReqSchema } } },
     },
     responses: {
-        200: {
-            content: { "application/json": { schema: EnrollmentItemProgressSchema } },
-            description: "Item submitted successfully",
-        },
+        200: { content: { "application/json": { schema: AttemptSchema } }, description: "Item submitted successfully" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment or item not found" },
         422: {
             content: { "application/json": { schema: ErrorSchema } },

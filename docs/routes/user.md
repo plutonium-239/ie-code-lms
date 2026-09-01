@@ -36,7 +36,7 @@ No request body.
 - Query by `id` = `process_id` to confirm the process exists.
 
 **`user_processes` join table**
-- To get all enrolled user IDs and their roles:
+- To get all enrolled user IDs, their roles, and their blocked status:
 	- Query by `batch_id` = `batch_id` if `batch_id` is provided
 	- Query by `process_id` = `process_id`
 - If `role` is provided, filter where `role` = `role`.
@@ -48,10 +48,10 @@ No request body.
 
 #### Data transformations
 - Pagination offset calculated as `(page - 1) * limit`.
-- The role from `user_processes` is attached to each user in the response.
+- The role and `isBlocked` status from `user_processes` are attached to each user in the response.
 
 #### Response contract
-- `200 OK` - Returns `UserSchema[]`.
+- `200 OK` - Returns `UserScopedToProcessSchema[]` (includes `role` and `isBlocked`).
 - `404 Not Found` - `{ message: "Process not found" }` if the process does not exist.
 
 ---

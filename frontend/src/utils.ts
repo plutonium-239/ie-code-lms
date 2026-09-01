@@ -1,6 +1,6 @@
 // Helpers for direct-to-S3 uploads via presigned URLs (see docs/flows/upload-pipeline.md).
 
-import type { publishStatusValues, uploadUseCaseValues } from "@lms/shared/enums";
+import { assignmentTypeValues, type publishStatusValues, type uploadUseCaseValues } from "@lms/shared/enums";
 
 import { client } from "./api/api-client";
 
@@ -17,6 +17,11 @@ export function statusValue(s: PublishStatus): BadgeStatus {
     if (s === "Archived") return "overdue";
     return "pending";
 }
+
+export const TASK_CONTENT_BADGE: Record<(typeof assignmentTypeValues)[number], BadgeStatus> = {
+    Content: "in-progress",
+    Task: "pending",
+};
 
 // Must match MAX_FILE_SIZE in backend/src/modules/upload.ts
 export const MAX_UPLOAD_SIZE = 200 * 1024 * 1024;
@@ -47,4 +52,14 @@ export async function uploadFile(file: File, useCase: UploadUseCase, processId?:
     if (res.status !== 200) throw new Error(res.data.message ?? "Failed to request upload URL");
     await uploadToS3(res.data.uploadUrl, file);
     return res.data.s3Key;
+}
+
+export function debounce<T>(f: (...args: T[]) => unknown, ms: number) {
+    let id: number;
+    return (...args: T[]) => {
+        clearTimeout(id);
+        id = setTimeout(() => {
+            f(...args);
+        }, ms);
+    };
 }

@@ -113,7 +113,7 @@ export const questions = pgTable(
         allowMultiple: boolean("allow_multiple").default(false).notNull(),
         correctAnswerNote: text("correct_answer_note"),
         subjectiveGuideline: text("subjective_guideline"),
-        maxMarks: integer("max_marks"),
+        maxMarks: integer("max_marks").notNull(),
         difficulty: difficultyLevelEnum().default("Intermediate").notNull(),
         status: publishStatusEnum().default("Draft").notNull(),
         generatedSessionId: uuid("generated_session_id"),

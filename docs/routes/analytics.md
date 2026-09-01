@@ -13,7 +13,7 @@ High-level batch health: how many trainees are on track / behind / ahead, how ma
 1. Validates the `batch_id` path parameter.
 2. Verifies the batch exists.
 3. Resolves the set of trainee IDs enrolled in the batch via `user_processes`.
-4. Aggregates across `assignments`, `assignment_responses`, `course_enrollments`, and `enrollment_item_progress` scoped to those trainees.
+4. Aggregates across `assignments`, `attempts`, `course_enrollments`, and `meta_assignments` scoped to those trainees.
 5. Returns the summary object.
 
 ### How it does it
@@ -28,33 +28,36 @@ No request body.
 #### Database objects touched
 
 **`batches` table**
-- Query by `id` = `batch_id` to confirm the batch exists. Provides `process_id` for subsequent queries.
+- Query by `id` = `batch_id` to confirm the batch exists. Provides `process_id`.
 
 **`user_processes` table**
-- Query by `batch_id` = `batch_id` and `role` = `"Trainee"` and `is_blocked` = `false` to resolve the set of trainee user IDs. All subsequent queries are scoped to this set.
+- Query by `batch_id` and `role` = `"Trainee"` and `is_blocked` = `false` to resolve trainee IDs.
 
 **`assignments` table**
-- Query by `process_id` (from the batch) and `assignee_id` IN batch trainee IDs. For each assignment:
-  - `overallProgress`: if `status` = `"Completed"`, classify as `ahead` if completed ≥3 days before `dueDate`, else `onTrack`. If `status` ≠ `"Completed"` and `now > dueDate`, classify as `behind`. Completion date sourced from `assignment_responses.completionDate`.
-  - `activeTrainees`: add `assigneeId` to the active set if `updatedAt` (or the linked response's `createdAt`) is within the last 7 days.
-  - `contentEngagement`: for `type` = `"Content"`, count total vs. `status` = `"Completed"`.
+- Query by `process_id` and `trainee_id` IN batch trainees. For each assignment:
+  - `overallProgress`: if `status` = `"Completed"`, classify as `ahead` if completed ≥3 days before `dueDate` (from `meta_assignments`), else `onTrack`. If not completed and `now > dueDate`, classify as `behind`.
+  - `activeTrainees`: add `traineeId` if `updatedAt` (or linked attempt's `createdAt`) is within the last 7 days.
+  - `contentEngagement`: for `meta_assignments.type` = `"Content"`, count total vs. `status` = `"Completed"`.
 
-**`assignment_responses` table**
-- Query by `process_id` (from the batch) and `trainee_id` IN batch trainee IDs. Used for completion timestamps, scores, and attempt counts. Feed `completionDate`/`createdAt` into `overallProgress` and `activeTrainees`.
+**`meta_assignments` table**
+- Fetched per assignment for `dueDate`, `type`, `title`.
+
+**`attempts` table**
+- Query by `type` = `"Assignment"` and `assignment_id` IN the assignment IDs. Used for completion timestamps and activity.
 
 **`course_enrollments` table**
-- Query by `process_id` (from the batch) and `trainee_id` IN batch trainee IDs. Contributes to `overallProgress` (enrollment `status` = `"Completed"` → `onTrack`; `"Failed"`/`"Archived"` → `behind`) and `activeTrainees` (`updatedAt`/`createdAt` within 7 days).
+- Query by `process_id` and `trainee_id` IN batch trainees. Contributes to `overallProgress` and `activeTrainees`.
 
-**`enrollment_item_progress` table**
-- For each enrollment, iterate items. `type` = `"Content"` items feed `contentEngagement` (total vs. `status` = `"Completed"`).
+**`attempts` table** (for course items)
+- Query by `type` = `"CourseItem"` and `enrollment_id` IN the enrollment IDs. `type` = `"Content"` items feed `contentEngagement`.
 
 #### Data transformations
 - `activeTrainees` is a count of **unique** trainee IDs across both assignments and course enrollments active in the last 7 days.
-- `contentEngagement` = `round((completedContent / totalContent) * 100, 1)`, defaulting to `0` when there is no content.
-- `overallProgress` counts are plain integers (not percentages).
+- `contentEngagement` = `round((completedContent / totalContent) * 100, 1)`, defaulting to `0`.
+- `overallProgress` counts are plain integers.
 
 #### Response contract
-- `200 OK` - Returns `analyticsProcessSummary`: `{ overallProgress: { onTrack, behind, ahead }, activeTrainees, contentEngagement }`.
+- `200 OK` - Returns `{ overallProgress: { onTrack, behind, ahead }, activeTrainees, contentEngagement }`.
 - `404 Not Found` - `{ message: "Batch not found" }`.
 
 ---
@@ -67,8 +70,8 @@ Identify which modules / content items are slowing trainees down, by average tim
 ### What the route does
 1. Validates the `batch_id` path parameter.
 2. Verifies the batch exists.
-3. Resolves the set of trainee IDs enrolled in the batch.
-4. Groups assignments and course-item progress by their module/content name, scoped to those trainees.
+3. Resolves the set of trainee IDs.
+4. Groups assignments and course-item attempts by their source name, scoped to those trainees.
 5. Returns one bottleneck row per group.
 
 ### How it does it
@@ -83,26 +86,31 @@ No request body.
 #### Database objects touched
 
 **`batches` + `user_processes` tables**
-- Confirm the batch exists. Resolve batch trainee IDs (same as summary).
+- Confirm the batch exists. Resolve batch trainee IDs.
 
-**`assignments` + `assignment_responses` tables**
-- Query assignments by `process_id` (from the batch) and `assignee_id` IN batch trainee IDs. Group key = `assignments.title` (fallback `"Unknown"`).
-  - `avgTime`: average days between `assignments.createdAt` and `assignment_responses.completionDate`.
-  - `avgScore`: average `assignment_responses.marks` for `type` = `"Task"` assignments.
-  - `failureRate`: percentage of assignments where `assignment_responses.attempt` > 1 or `assignment_responses.passed` = `false`.
+**`assignments` + `meta_assignments` tables**
+- Query assignments by `process_id` and `trainee_id` IN batch trainees. Group key = `meta_assignments.title` (fallback `"Unknown"`).
+  - `avgTime`: average days between `assignments.createdAt` and the latest attempt's `completedAt`.
+  - `avgScore`: average `attempts.marks` for `meta_assignments.type` = `"Task"`.
+  - `failureRate`: percentage where `attemptNumber` > 1 or `status` = `"Failed"`.
 
-**`course_enrollments` + `enrollment_item_progress` + `courses` tables**
-- Query enrollments by `process_id` (from the batch) and `trainee_id` IN batch trainee IDs. For each item, group key = `"{course.title} - Item"`.
-  - `avgTime`: average days between `enrollment_item_progress.createdAt` and the item's completion (sourced from the enrollment's `updatedAt` when an item-level completion column is absent).
-  - `avgScore`: average `enrollment_item_progress.marks` for `type` = `"Task"` items.
-  - `failureRate`: percentage of items where `enrollment_item_progress.attempt` > 1 or `status` = `"Failed"`.
+**`attempts` table**
+- Query by `type` = `"Assignment"` and `assignment_id` IN the assignment IDs.
+
+**`course_enrollments` + `course_items` + `meta_assignments` + `courses` tables**
+- Query enrollments by `process_id` and `trainee_id` IN batch trainees. For each item, group key = `"{course.title} - Item"`.
+  - `avgTime`: average days between `enrollment.createdAt` and `enrollment.updatedAt` (proxy).
+  - `avgScore`: average `attempts.marks` for `meta_assignments.type` = `"Task"`.
+  - `failureRate`: percentage where `attemptNumber` > 1 or `status` = `"Failed"`.
+
+**`attempts` table** (for course items)
+- Query by `type` = `"CourseItem"` and `enrollment_id` IN the enrollment IDs.
 
 #### Data transformations
-- `avgTime` rounded to 1 decimal place; `avgScore` to 2; `failureRate` to 1. All default to `0` when their denominator is zero.
-- Result is an array of `{ name, avgTime, avgScore, failureRate }`.
+- `avgTime` rounded to 1 decimal; `avgScore` to 2; `failureRate` to 1. All default to `0` when denominator is zero.
 
 #### Response contract
-- `200 OK` - Returns `analyticsBottleneck[]`.
+- `200 OK` - Returns `{ name, avgTime, avgScore, failureRate }[]`.
 - `404 Not Found` - `{ message: "Batch not found" }`.
 
 ---
@@ -115,9 +123,9 @@ Paginated list of quiz attempts in the batch (from both standalone assignments a
 ### What the route does
 1. Validates the `batch_id` path parameter and optional `page`/`limit` query parameters.
 2. Verifies the batch exists.
-3. Resolves the set of trainee IDs enrolled in the batch.
-4. Loads all `assignment_responses` and course-item responses scoped to those trainees.
-5. Builds a flat list of attempts and a per-task average aggregate.
+3. Resolves the set of trainee IDs.
+4. Loads all assignment and course-item quiz attempts scoped to those trainees.
+5. Builds a flat list of `analyzedAttemptSchema` rows and a per-task average aggregate.
 6. Paginates the `attempts` array; `tasks` is returned unpaginated.
 7. Returns both with a `total` count.
 
@@ -137,30 +145,25 @@ No request body.
 **`batches` + `user_processes` tables**
 - Confirm the batch exists. Resolve batch trainee IDs.
 
-**`assignment_responses` + `assignments` + `tasks` tables**
-- Query responses by `process_id` (from the batch) and `trainee_id` IN batch trainee IDs. For each response:
-  - `taskId`, `title` (from `assignments.title` or `tasks.title`), `score` = `assignment_responses.marks`, `attempt` = `assignment_responses.attempt`, `lastAttemptDate` = `assignment_responses.createdAt`, `traineeId` = `assignment_responses.traineeId`, `assignmentId` = `assignment_responses.assignmentId`.
-  - `maxMarks` and `passingPercentage` from the linked `tasks` row.
-  - `partOf` = `"Assignment"`.
-  - `isPractice`: from the assignment's `is_practice` column.
+**`attempts` + `assignments` + `meta_assignments` + `tasks` tables** (assignment attempts)
+- Query `attempts` by `type` = `"Assignment"`, join `assignments` (for `traineeId`), `meta_assignments` (for `title`, `isPractice`, `type`), `tasks` (for `taskId`, `maxMarks`, `passingPercentage`).
+- Each attempt row produces an `analyzedAttemptSchema` with `type` = `"Assignment"`.
 
-**`enrollment_item_progress` + `course_enrollments` + `course_items` + `courses` + `tasks` tables**
-- For course-item attempts: `taskId` from `course_items.taskId`, `score` = `enrollment_item_progress.marks`, `attempt` = `enrollment_item_progress.attempt`, `lastAttemptDate` = `enrollment_item_progress.createdAt`, `traineeId` = `course_enrollments.traineeId`.
-  - `partOf` = `"Course {course.title}"`.
-  - `maxMarks` and `passingPercentage` from the linked `tasks` row.
-  - `isPractice`: from the course item's `is_practice` column.
+**`attempts` + `course_enrollments` + `course_items` + `meta_assignments` + `courses` + `tasks` tables** (course-item attempts)
+- Query `attempts` by `type` = `"CourseItem"`, join `course_enrollments` (for `traineeId`), `course_items` + `meta_assignments` (for `title`, `isPractice`, `type`), `courses` (for `sourceTitle`), `tasks` (for `taskId`, `maxMarks`, `passingPercentage`).
+- Each attempt row produces an `analyzedAttemptSchema` with `type` = `"CourseItem"`.
 
 **`task_questions` + `question_tags` + `tags` tables**
-- For each task, aggregate tag names via `task_questions` → `question_tags` → `tags`. Populates the `tags` array on each attempt.
+- For each task, aggregate tag names. Populates the `tags` array on each attempt.
 
 #### Data transformations
-- `tasks` aggregate: only Test-mode attempts (`is_practice = false`) contribute to `avgScore` (legacy behavior).
-- `avgScore` per task = `round(sum(scores) / count, 2)`.
-- `assignmentId` is omitted for course-item attempts (no assignment row exists).
-- Pagination: `offset = (page - 1) * limit`. The `attempts` array is sliced to `[offset, offset + limit)`. `total` is the full unpaginated attempt count.
+- `analyzedAttemptSchema` extends `baseAttemptSchema` with: `type`, `taskId`, `title`, `sourceTitle`, `isPractice`, `tags`, `passingPercentage`, `maxMarks`, `traineeId`.
+- `marks` is non-null on scored attempts (asserted via `!` since the query filters to `meta_assignments.type` = `"Task"`).
+- `tasks` aggregate: only Test-mode attempts (`isPractice` ≠ `true`) contribute to `avgScore`.
+- Pagination: `offset = (page - 1) * limit`. `total` is the full unpaginated attempt count.
 
 #### Response contract
-- `200 OK` - Returns `analyticsAttemptsResponse`: `{ attempts: analyticsAttempt[], tasks: analyticsTaskAggregate[], total: number }`.
+- `200 OK` - Returns `{ attempts: analyzedAttemptSchema[], tasks: { id, title, avgScore }[], total }`.
 - `404 Not Found` - `{ message: "Batch not found" }`.
 
 ---
@@ -173,7 +176,7 @@ Single-trainee completion percentage and on-track/behind status within a batch.
 ### What the route does
 1. Validates the `batch_id` and `trainee_id` path parameters.
 2. Verifies the batch exists, the trainee exists, and the trainee is enrolled in the batch.
-3. Sums completed vs. total items across assignments and course items.
+3. Sums completed vs. total items across assignments and course-item attempts.
 4. Returns the overview.
 
 ### How it does it
@@ -189,20 +192,20 @@ No request body.
 #### Database objects touched
 
 **`batches` + `users` + `user_processes` tables**
-- Confirm the batch exists, the user exists, and a `user_processes` row links the trainee to the batch with `role` = `"Trainee"`.
+- Confirm the batch exists, the user exists, and the trainee is enrolled in the batch.
 
-**`assignments` table**
-- Query by `process_id` (from the batch) and `assignee_id` = `trainee_id`. Total = row count; completed = count where `status` = `"Completed"`.
+**`assignments` + `meta_assignments` tables**
+- Query by `process_id` and `trainee_id`. Total = row count; completed = count where `status` = `"Completed"`. `meta_assignments` provides `dueDate` for the behind check.
 
-**`course_enrollments` + `enrollment_item_progress` tables**
-- Query enrollments by `process_id` (from the batch) and `trainee_id`. For each enrollment's items: total = item count; completed = count where `status` = `"Completed"`.
+**`course_enrollments` + `attempts` tables**
+- Query enrollments by `process_id` and `trainee_id`. For each enrollment's course-item attempts: total = attempt count; completed = count where `status` = `"Completed"`.
 
 #### Data transformations
-- `completionPercentage` = `round((completedAssignments + completedItems) / (totalAssignments + totalItems) * 100, 1)`, defaulting to `0` when the denominator is zero.
-- `status` = `"Behind"` if any assignment is non-completed with `now > dueDate`, or any enrollment item has `status` = `"Failed"`; otherwise `"On Track"`.
+- `completionPercentage` = `round((completedAssignments + completedAttempts) / (totalAssignments + totalAttempts) * 100, 1)`.
+- `status` = `"Behind"` if any assignment is non-completed with `now > dueDate`, or any course-item attempt has `status` = `"Failed"`; otherwise `"On Track"`.
 
 #### Response contract
-- `200 OK` - Returns `analyticsTraineeOverview`: `{ completionPercentage, status }` where `status` ∈ `"On Track" | "Behind"`.
+- `200 OK` - Returns `{ completionPercentage, status }` where `status` ∈ `"On Track" | "Behind"`.
 - `404 Not Found` - `{ message: "Batch or trainee not found" }`.
 
 ---
@@ -237,9 +240,9 @@ Same as `GET /batch/{batch_id}/attempts`, plus:
 
 #### Data transformations
 - `attempts` is filtered to rows where `traineeId` = `trainee_id`.
-- `tasks` (per-task averages) is not filtered — it represents the batch-wide baseline against which the trainee's attempts are compared.
+- `tasks` (per-task averages) is not filtered — it represents the batch-wide baseline.
 - `total` reflects the trainee's attempt count (after filtering).
 
 #### Response contract
-- `200 OK` - Returns `analyticsAttemptsResponse`: `{ attempts: analyticsAttempt[], tasks: analyticsTaskAggregate[], total: number }`.
+- `200 OK` - Returns `{ attempts: analyzedAttemptSchema[], tasks: { id, title, avgScore }[], total }`.
 - `404 Not Found` - `{ message: "Batch or trainee not found" }`.

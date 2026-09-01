@@ -1,0 +1,7 @@
+-- Add maxAttempts to course item quizzes
+BEGIN;
+
+ALTER TABLE course_items
+	ADD COLUMN max_attempts INT DEFAULT 3 NOT NULL;
+
+COMMIT;

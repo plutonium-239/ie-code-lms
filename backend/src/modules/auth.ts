@@ -1,5 +1,12 @@
 import { getSignedCookies } from "@aws-sdk/cloudfront-signer";
-import { forgotPasswordSpec, loginSpec, logoutSpec, registerSpec, resetPasswordSpec } from "@lms/shared/spec/auth.spec";
+import {
+    forgotPasswordSpec,
+    loginSpec,
+    logoutSpec,
+    registerSpec,
+    resetPasswordSpec,
+    setPasswordSpec,
+} from "@lms/shared/spec/auth.spec";
 import { captureException, flush } from "@sentry/bun";
 import bcrypt from "bcryptjs";
 import { and, eq, gt, sql } from "drizzle-orm";
@@ -18,7 +25,7 @@ const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET_KEY);
 
 export const authAPI = new SafeOpenAPIHono();
 
-// # ── Register ──────────────────────────────────────────
+// # Register
 
 const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
     const body = c.req.valid("json");
@@ -56,7 +63,7 @@ const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
 authAPI.use("/register", requireAuth);
 authAPI.safeOpenapi(registerSpec, registerHandler);
 
-// # ── Login ─────────────────────────────────────────────
+// # Login
 
 const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
     const body = c.req.valid("json");
@@ -119,12 +126,12 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
     });
     setCookie(c, "CloudFront-Policy", cookies["CloudFront-Policy"]!, { httpOnly: true, secure: true, path: "/media" });
 
-    return c.json({ roles }, 200);
+    return c.json({ roles, isTempPassword: !user.isTempPasswordUpdated }, 200);
 };
 
 authAPI.safeOpenapi(loginSpec, loginHandler);
 
-// # ── Logout ────────────────────────────────────────────
+// # Logout
 
 const logoutHandler: SafeRouteHandler<typeof logoutSpec> = async c => {
     deleteCookie(c, "auth", { path: "/api" });
@@ -136,7 +143,7 @@ const logoutHandler: SafeRouteHandler<typeof logoutSpec> = async c => {
 
 authAPI.safeOpenapi(logoutSpec, logoutHandler);
 
-// # ── Forgot Password ───────────────────────────────────
+// # Forgot Password
 
 const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async c => {
     const body = c.req.valid("json");
@@ -176,7 +183,7 @@ const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async
 
 authAPI.safeOpenapi(forgotPasswordSpec, forgotPasswordHandler);
 
-// # ── Reset Password ────────────────────────────────────
+// # Reset Password
 
 const resetPasswordHandler: SafeRouteHandler<typeof resetPasswordSpec> = async c => {
     const body = c.req.valid("json");
@@ -213,3 +220,19 @@ const resetPasswordHandler: SafeRouteHandler<typeof resetPasswordSpec> = async c
 };
 
 authAPI.safeOpenapi(resetPasswordSpec, resetPasswordHandler);
+
+// # Set Password (first-time login)
+
+const setPasswordHandler: SafeRouteHandler<typeof setPasswordSpec> = async c => {
+    const body = c.req.valid("json");
+    const userId = c.get("userId");
+
+    const hashedPassword = await bcrypt.hash(body.newPassword, 12);
+
+    await db.update(users).set({ password: hashedPassword, isTempPasswordUpdated: true }).where(eq(users.id, userId));
+
+    return c.body(null, 204);
+};
+
+authAPI.use("/set-password", requireAuth);
+authAPI.safeOpenapi(setPasswordSpec, setPasswordHandler);

@@ -10,7 +10,8 @@ A Vite plugin that generates a fully typed API client for the frontend from the 
 4. For each route, generates a typed function with:
    - **Input types** from `z.input` on the spec's request schemas (params, body, query)
    - **Response types** from `z.infer` on each documented status code's schema, as a discriminated union with literal status codes
-5. Writes the generated file to `frontend/src/api/api-client.ts`
+5. Collects the route's **array-typed query keys** (see "Array query params" below) and emits them as a literal argument to `callImpl`
+6. Writes the generated file to `frontend/src/api/api-client.ts`
 
 The generated file is gitignored. It regenerates on dev server start and whenever a `*.spec.ts` file changes (HMR triggers regeneration).
 
@@ -37,24 +38,43 @@ export default defineConfig({
 
 ## How route names are derived
 
-The plugin takes the route's path (without prefix), splits on `/`, drops `{param}` segments, and joins the remaining segments in camelCase:
+The plugin builds a **nested object tree** from each route's path (without prefix). It splits the path on `/`, drops `{param}` segments, camelCases each remaining segment, and nests them: intermediate segments become child objects, and the final segment holds the route as a `$method` property. Segments that share a prefix naturally group together under the same node.
 
-| Path | Generated name |
+| Path | Client access (relative to group) |
 |---|---|
-| `/login` | `login` |
-| `/forgot-password` | `forgotPassword` |
-| `/check-title/{process_id}` | `checkTitle` |
-| `/batch/create/{process_id}` | `batchCreate` |
-| `/progress/{enrollment_id}/start/{item_id}` | `progressStart` |
-| `/{content_id}` (param-only) | `$get` (the method, as a bare function) |
+| `/login` | `.login.$post(...)` |
+| `/forgot-password` | `.forgotPassword.$post(...)` |
+| `/check-title/{process_id}` | `.checkTitle.$post(...)` |
+| `/batch/create/{process_id}` | `.batch.create.$post(...)` |
+| `/progress/{enrollment_id}/start/{item_id}` | `.progress.start.$patch(...)` |
+| `/{content_id}` (param-only) | `.$get(...)` (the method, as a bare function on the group) |
 
 **Param-only routes** (where all segments after the prefix are `{param}`) flatten to `$method` directly on the group object — called as `client.content.$get(input)`.
 
 **Named routes** are objects with `$method` properties — called as `client.content.create.$post(input)`.
 
-## Collision detection
+**Shared prefixes nest**: `/enrollments/user/{process_id}/{user_id}` and `/enrollments/process/{process_id}` both produce entries under `client.<group>.enrollments.user` and `client.<group>.enrollments.process` respectively.
 
-If two routes in the same group produce the same derived name, the plugin throws an error at generation time. This is an API design issue (two routes mapping to the same semantic name), not a plugin bug. Fix it by renaming one of the routes in the spec.
+## Array query params
+
+Hono's query validator (`c.req.queries()`) only produces an **array** for a query key that occurs **2+ times** in the URL — a key that occurs once is passed to Zod as a plain string, which fails a `z.array(...)` schema. So array-typed query params have a specific wire format that the fetch wrapper must follow:
+
+- `["a", "b"]` → `?tagIds=a&tagIds=b` (repeated key)
+- `["a"]` → `?tagIds=a&tagIds=a` (key twice with the same value — the only way to get Hono to parse an array; backend handlers must be duplicate-insensitive, e.g. `inArray` filters are)
+- `[]` → key omitted entirely (so the schema's `.optional()` passes)
+
+To serialize this correctly, the plugin introspects each route's query Zod schema at generation time (`arrayQueryKeys()`), unwrapping `optional`/`nullable`/`default`/`pipe` wrappers around each field to find keys whose underlying type is `ZodArray`. The collected keys are emitted as a literal in the generated call:
+
+```ts
+// Generated — tagIds declared as z.array(z.uuid()).optional() in the spec
+$get: (input: { ... }) => callImpl<...>("/question", "/process/{process_id}", "GET", input, ["tagIds"]),
+```
+
+`callImpl` receives them as its `arrayQueryKeys` parameter and uses them (not runtime `Array.isArray` checks) to decide the encoding — serialization is driven by the spec-declared type. Any future spec that adds an array query key gets correct encoding automatically, with no frontend changes.
+
+## Collision behavior
+
+If two routes in the same group produce the same derived key (e.g. two paths that collapse to the same non-param segments), the plugin **silently overwrites** — the last route processed wins. This is an API design issue (two routes mapping to the same key), not a plugin bug. Fix it by keeping route paths distinct so their derived keys differ.
 
 ## How types are preserved
 
@@ -77,12 +97,13 @@ Literal status codes are preserved because the generated code indexes `responses
 
 The generated client delegates to `frontend/src/api/call.ts`, which provides:
 
-- `callImpl<T>(prefix, path, method, input)` — a generic fetch wrapper that:
+- `callImpl<T>(prefix, path, method, input, arrayQueryKeys?)` — a generic fetch wrapper that:
+  - Builds the URL as `/api${prefix}${path}` (same-origin; the `/api` prefix is stripped by CloudFront before forwarding to Lambda)
   - Substitutes `{param}` placeholders in the path with values from `input.param`
-  - Builds query string from `input.query`
+  - Builds query string from `input.query`, encoding spec-declared array keys as repeated params (see "Array query params")
   - Serializes `input.json` as the request body
   - Returns `{ status, data }` cast to the generated type `T`
-- `configureApiClient({ baseUrl, headers })` — sets the base URL and default headers (e.g. for auth tokens)
+- `configureApiClient({ headers })` — sets default headers sent with every request (e.g. for auth tokens). Cookies attach automatically via same-origin semantics.
 
 ## Why not Hono RPC?
 

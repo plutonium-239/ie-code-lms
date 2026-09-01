@@ -2,53 +2,49 @@ import { createRoute, z } from "@hono/zod-openapi";
 
 import { assignmentStatusValues, assignmentTypeValues } from "../enums";
 import { APITags } from "./api_tags";
-import type { SpecGroup } from "./common";
-import { ErrorSchema } from "./common";
+import { AttemptSchema, ErrorSchema, MetaAssignmentSchema, type SpecGroup } from "./common";
 
-// Shared Assignment Schema
+// Shared Assignment Schema — standalone assignment state + embedded meta_assignment.
 export const AssignmentSchema = z
     .object({
         id: z.uuid(),
+        traineeId: z.uuid(),
         processId: z.uuid(),
-        type: z.enum(assignmentTypeValues),
-        taskId: z.uuid().optional(),
-        contentId: z.uuid().optional(),
-        assigneeId: z.uuid(),
-        title: z.string().optional(),
+        metaAssignment: MetaAssignmentSchema,
         status: z.enum(assignmentStatusValues),
-        maxAttempts: z.number().int().optional(),
-        passingPercentage: z.number().int().optional(),
-        isPractice: z.boolean().nullable(),
-        dueDate: z.iso.datetime(),
+        reassignedIndex: z.int(),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
     })
     .openapi("assignment");
 
+// `AttemptSchema` from common.ts is used for attempt responses (start route).
+
 // # Create Assignment
 
-const createAssignmentReqSchema = AssignmentSchema.pick({
-    processId: true,
-    type: true,
-    taskId: true,
-    contentId: true,
-    title: true,
-    maxAttempts: true,
-    passingPercentage: true,
-    isPractice: true,
-    dueDate: true,
-})
-    .extend({ assigneeIds: z.uuid().array().min(1) })
-    .partial({ title: true, maxAttempts: true, passingPercentage: true, isPractice: true })
-    .refine(
-        data =>
-            (data.type === "Content" && data.contentId && !data.taskId) ||
-            (data.type === "Task" && data.taskId && !data.contentId),
-        {
-            message: "Must provide taskId for type='Task' or contentId for type='Content'",
-            path: ["taskId", "contentId"],
-        },
-    );
+// this zod enum allows the discriminated union's "type" (Content/Task) field to also be typed
+// earlier i was using `"Content" as typeof assignmentTypeValues[number]` but that widens the literal's type to `'Content' | 'Task'`
+const _assignmentTypeValuesZod = z.enum(assignmentTypeValues);
+
+export const createMetaAssignmentSchema = z.discriminatedUnion("type", [
+    z.object({
+        type: z.literal(_assignmentTypeValuesZod.enum.Task),
+        taskId: z.uuid(),
+        title: z.string().optional(),
+        maxAttempts: z.int(),
+        passingPercentage: z.int(),
+        isPractice: z.boolean(),
+    }),
+    z.object({
+        type: z.literal(_assignmentTypeValuesZod.enum.Content),
+        contentId: z.uuid(),
+        title: z.string().optional(),
+    }),
+]);
+
+const createAssignmentReqSchema = createMetaAssignmentSchema.and(
+    z.object({ processId: z.uuid(), dueDate: z.iso.datetime(), traineeIds: z.uuid().array().min(1) }),
+);
 
 export const createAssignmentSpec = createRoute({
     method: "post",
@@ -100,7 +96,10 @@ export const getAssignmentsByProcessSpec = createRoute({
     method: "get",
     path: "/process/{process_id}",
     tags: [APITags.Assignments.name],
-    request: { params: z.object({ process_id: z.uuid() }) },
+    request: {
+        params: z.object({ process_id: z.uuid() }),
+        query: z.object({ meta_assignment_id: z.uuid().optional() }),
+    },
     responses: {
         200: {
             content: { "application/json": { schema: AssignmentSchema.array() } },
@@ -134,16 +133,16 @@ export const startAssignmentSpec = createRoute({
     request: { params: z.object({ assignment_id: z.uuid() }) },
     responses: {
         200: {
-            content: { "application/json": { schema: AssignmentSchema } },
-            description: "Assignment started successfully",
+            content: { "application/json": { schema: AttemptSchema } },
+            description: "Assignment attempt started; returns the new attempt row",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
         422: {
             content: { "application/json": { schema: ErrorSchema } },
-            description: "Assignment is already in progress",
+            description: "Assignment is already in progress OR Max attempts exceeded.",
         },
     },
-    description: "Start an assignment attempt",
+    description: "Start an assignment attempt, returning the created attempt row",
 });
 
 // # Submit Assignment
@@ -188,13 +187,10 @@ export const reassignAssignmentSpec = createRoute({
 
 // # Assign Trainees
 
-const assignTraineesReqSchema = z
-    .object({
-        taskId: z.uuid().optional(),
-        contentId: z.uuid().optional(),
-        traineeIds: z.array(z.uuid()).min(1, "At least one trainee ID is required"),
-    })
-    .refine(a => !!a.taskId !== !!a.contentId);
+const assignTraineesReqSchema = z.object({
+    metaAssignmentId: z.uuid(),
+    traineeIds: z.array(z.uuid()).min(1, "At least one trainee ID is required"),
+});
 
 export const assignTraineesSpec = createRoute({
     method: "post",

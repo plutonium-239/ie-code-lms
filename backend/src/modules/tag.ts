@@ -19,7 +19,7 @@ import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
 
 export const tagAPI = new SafeOpenAPIHono();
 
-// ── Helpers ─────────────────────────────────────────────
+// # Helpers
 
 export function generateColorFromName(name: string): string {
     let hash = 0;
@@ -38,7 +38,7 @@ function mapGeneratedTag(gt: typeof generatedContentTags.$inferSelect): z.infer<
     return { ...gt, name: gt.tagName, createdAt: gt.createdAt.toISOString(), updatedAt: gt.updatedAt.toISOString() };
 }
 
-// ── Create Tag ──────────────────────────────────────────
+// # Create Tag
 
 const createTagHandler: SafeRouteHandler<typeof createTagSpec> = async c => {
     const body = c.req.valid("json");
@@ -75,7 +75,7 @@ const createTagHandler: SafeRouteHandler<typeof createTagSpec> = async c => {
 
 tagAPI.safeOpenapi(createTagSpec, createTagHandler);
 
-// ── Get Tags By Process ─────────────────────────────────
+// # Get Tags By Process
 
 const getTagsByProcessHandler: SafeRouteHandler<typeof getTagsByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
@@ -92,7 +92,7 @@ const getTagsByProcessHandler: SafeRouteHandler<typeof getTagsByProcessSpec> = a
 
 tagAPI.safeOpenapi(getTagsByProcessSpec, getTagsByProcessHandler);
 
-// ── Update Tag ──────────────────────────────────────────
+// # Update Tag
 
 const updateTagHandler: SafeRouteHandler<typeof updateTagSpec> = async c => {
     const { id } = c.req.valid("param");
@@ -112,7 +112,7 @@ const updateTagHandler: SafeRouteHandler<typeof updateTagSpec> = async c => {
 
 tagAPI.safeOpenapi(updateTagSpec, updateTagHandler);
 
-// ── Get Generated Content Tags ──────────────────────────
+// # Get Generated Content Tags
 
 const getContentTagsHandler: SafeRouteHandler<typeof getContentTagsSpec> = async c => {
     const { content_id } = c.req.valid("param");
@@ -130,7 +130,7 @@ const getContentTagsHandler: SafeRouteHandler<typeof getContentTagsSpec> = async
 
 tagAPI.safeOpenapi(getContentTagsSpec, getContentTagsHandler);
 
-// ── Review Content Tags ─────────────────────────────────
+// # Review Content Tags
 
 const reviewContentTagsHandler: SafeRouteHandler<typeof reviewContentTagsSpec> = async c => {
     const body = c.req.valid("json");
@@ -155,7 +155,7 @@ const reviewContentTagsHandler: SafeRouteHandler<typeof reviewContentTagsSpec> =
 
 tagAPI.safeOpenapi(reviewContentTagsSpec, reviewContentTagsHandler);
 
-// ── Accept Content Tags ─────────────────────────────────
+// # Accept Content Tags
 
 const acceptContentTagsHandler: SafeRouteHandler<typeof acceptContentTagsSpec> = async c => {
     const { content_id } = c.req.valid("param");

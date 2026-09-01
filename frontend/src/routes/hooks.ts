@@ -37,7 +37,17 @@ export default {
             return;
         }
 
-        if (!isProcessRoute(pathname) && pathname !== "/processes") {
+        // Force users with a temp password to set a new one before anything else
+        if (auth.isTempPassword && pathname !== "/set-password") {
+            throw navigate("/set-password");
+        }
+
+        // Block access to the set-password page once the password has been changed
+        if (!auth.isTempPassword && pathname === "/set-password") {
+            throw navigate("/processes");
+        }
+
+        if (!isProcessRoute(pathname) && pathname !== "/processes" && pathname !== "/set-password") {
             throw navigate("/processes");
         }
     },

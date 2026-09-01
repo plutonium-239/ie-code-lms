@@ -12,7 +12,12 @@ export type CurrentUser = {
     permissions?: Permission[];
 };
 
-type AuthState = { user: CurrentUser | null; roles: Record<string, ProcessRole>; bootstrapped: boolean };
+type AuthState = {
+    user: CurrentUser | null;
+    roles: Record<string, ProcessRole>;
+    bootstrapped: boolean;
+    isTempPassword: boolean;
+};
 
 const ROLES_KEY = "lms-roles";
 
@@ -26,7 +31,7 @@ function loadRoles(): Record<string, ProcessRole> {
     }
 }
 
-let state = $state<AuthState>({ user: null, roles: loadRoles(), bootstrapped: false });
+let state = $state<AuthState>({ user: null, roles: loadRoles(), bootstrapped: false, isTempPassword: false });
 
 let bootstrappingPromise: Promise<void> | null = null;
 
@@ -48,15 +53,17 @@ export async function bootstrap(fn: () => Promise<void>): Promise<void> {
     return bootstrappingPromise;
 }
 
-export function setSession(user: CurrentUser, roles: Record<string, ProcessRole>) {
+export function setSession(user: CurrentUser, roles: Record<string, ProcessRole>, isTempPassword = false) {
     state.user = user;
     state.roles = roles;
+    state.isTempPassword = isTempPassword;
     localStorage.setItem(ROLES_KEY, JSON.stringify(roles));
 }
 
 export function clearSession() {
     state.user = null;
     state.roles = {};
+    state.isTempPassword = false;
     localStorage.removeItem(ROLES_KEY);
 }
 

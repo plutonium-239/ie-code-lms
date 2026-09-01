@@ -102,9 +102,10 @@ Authenticate an existing user by employee ID and issue a signed JWT.
     - `iat`, `exp`: standard JWT timestamps
   - Algorithm: HS256.
 - `roles`: object mapping process IDs to role strings, e.g. `{ "<processUuid>": "Admin", "<processUuid>": "Trainee" }`.
+- `isTempPassword`: `true` when `users.is_temp_password_updated` is `false`, indicating the user is still using their initial `<EMPID>@IE` password and must set a new one on first login.
 
 #### Response contract
-- `200 OK` - `{ token: "<JWT string>", roles }`
+- `200 OK` - `{ roles, isTempPassword }` — JWT is set as an HttpOnly cookie. The frontend uses `isTempPassword` to redirect to the first-time password-set page.
 - `401 Unauthorized` - `{ message: "Invalid employee ID or password" }`
   - If no user exists with the given empId
   - If the user exists but the password hash does not verify
@@ -198,4 +199,41 @@ Complete the password reset flow using an empId and 4-digit OTP.
 - `204 No Content` - Password successfully reset.
 - `400 Bad Request` - `{ message: "Invalid or expired reset token" }`
   - Returned if no user matches the empId + token combination, or the token has expired.
+- `422 Unprocessable Entity` - Zod validation failure, or `newPassword !== confirmPassword`.
+
+---
+
+## `POST /v1/auth/set-password`
+
+### Purpose
+Set a new password on first login, replacing the temporary `<EMPID>@IE` password. Requires authentication.
+
+### What the route does
+1. Validates the request body (`newPassword`, `confirmPassword`).
+2. Enforces that `newPassword === confirmPassword`. This is done in the zod schema through a refinement.
+3. Hashes the new password and updates the authenticated user's row.
+4. Sets `is_temp_password_updated` to `true`.
+5. Returns `204 No Content` on success.
+
+### How it does it
+
+#### Request body schema
+| Field             | Type     | Required | Notes                             |
+|:------------------|:---------|:---------|:----------------------------------|
+| `newPassword`     | `string` | Yes      | The desired new plaintext password. |
+| `confirmPassword` | `string` | Yes      | Must match `newPassword` exactly.  |
+
+#### Database objects touched
+
+**`users` table**
+- Query `users` by `id` = authenticated user's `userId` (from JWT context).
+- Update the row:
+  - `password`: set to the **hashed** new password.
+  - `is_temp_password_updated`: set to `true`.
+
+#### Data transformations
+- Password hashing: Same algorithm and parameters as `register` and `reset-password`.
+
+#### Response contract
+- `204 No Content` - Password successfully set.
 - `422 Unprocessable Entity` - Zod validation failure, or `newPassword !== confirmPassword`.
