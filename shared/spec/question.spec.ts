@@ -24,7 +24,7 @@ export const QuestionSchema = z
         allowMultiple: z.boolean(),
         correctAnswerNote: z.string().nullish(),
         subjectiveGuideline: z.string().nullish(),
-        maxMarks: z.number().int().nullish(),
+        maxMarks: z.number().int(),
         difficulty: z.enum(difficultyLevelValues),
         status: z.enum(publishStatusValues),
         generatedSessionId: z.uuid().nullish(),

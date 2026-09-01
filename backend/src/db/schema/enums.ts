@@ -7,7 +7,8 @@ import {
     difficultyLevelValues,
     priorityValues,
     processStatusValues,
-    progressStatusValues,
+    attemptStatusValues,
+    attemptTypeValues,
     publishStatusValues,
     questionTypeValues,
     tagStatusValues,
@@ -26,7 +27,8 @@ export const contentTypeEnum = pgEnum("content_type_enum", contentTypeValues);
 export const difficultyLevelEnum = pgEnum("difficulty_level_enum", difficultyLevelValues);
 export const priorityEnum = pgEnum("priority_enum", priorityValues);
 export const processStatusEnum = pgEnum("process_status_enum", processStatusValues);
-export const progressStatusEnum = pgEnum("progress_status_enum", progressStatusValues);
+export const attemptStatusEnum = pgEnum("attempt_status_enum", attemptStatusValues);
+export const attemptTypeEnum = pgEnum("attempt_type_enum", attemptTypeValues);
 export const publishStatusEnum = pgEnum("publish_status_enum", publishStatusValues);
 export const questionTypeEnum = pgEnum("question_type_enum", questionTypeValues);
 export const tagStatusEnum = pgEnum("tag_status_enum", tagStatusValues);

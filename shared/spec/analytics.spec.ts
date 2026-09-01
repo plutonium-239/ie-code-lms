@@ -1,7 +1,8 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
+import { attemptTypeValues } from "../enums";
 import { APITags } from "./api_tags";
-import { type SpecGroup, ErrorSchema } from "./common";
+import { baseAttemptSchema, type SpecGroup, ErrorSchema } from "./common";
 
 // Shared schemas (not registered as OpenAPI models — analytics-specific, used in one place each)
 
@@ -24,25 +25,22 @@ const bottleneckSchema = z.object({
     failureRate: z.number(),
 });
 
-const attemptSchema = z.object({
-    assignmentId: z.uuid().optional(),
+export const analyzedAttemptSchema = baseAttemptSchema.extend({
+    type: z.enum(attemptTypeValues),
     taskId: z.uuid(),
     title: z.string(),
+    sourceTitle: z.string(),
     isPractice: z.boolean().optional(),
-    partOf: z.string(),
     tags: z.array(z.string()),
-    score: z.number(),
-    maxMarks: z.number().int().optional(),
     passingPercentage: z.number().int().optional(),
-    attempt: z.number().int(),
-    lastAttemptDate: z.iso.datetime(),
+    maxMarks: z.number().int().optional(),
     traineeId: z.uuid(),
 });
 
 const taskAggregateSchema = z.object({ id: z.uuid(), title: z.string(), avgScore: z.number() });
 
 const attemptsResponseSchema = z.object({
-    attempts: z.array(attemptSchema),
+    attempts: z.array(analyzedAttemptSchema),
     tasks: z.array(taskAggregateSchema),
     total: z.number().int(),
 });

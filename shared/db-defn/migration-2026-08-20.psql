@@ -1,0 +1,151 @@
+-- Redesign the assignment/course-item/attempt schema into a normalized 4-layer model:
+--   meta_assignments  shared metadata (task/content ref, due date, max attempts, passing %, is_practice)
+--   assignments       standalone trainee<->meta_assignment join (per-trainee state: status, reassigned_index)
+--   attempts          per-attempt payload (status, answers, marks, %, rand_questions) shared by both join tables
+--   assignment_responses / enrollment_item_progress  thinned to join tables linking a parent to an attempt
+-- Course items now reference a meta_assignment (1:1) instead of carrying their own meta fields.
+-- Removes seen/completed/passed/qualified booleans in favor of enum status (attempt_status_enum).
+-- `progress_status_enum` dropped (its `Locked` state is now computed at /start time, not stored).
+-- `questions.max_marks` becomes NOT NULL (was nullable, silently treated as 0 in grading).
+-- process_id is kept on meta_assignments (denormalized from task/content for per-process queries)
+-- and dropped from assignments (reachable via meta_assignment_id).
+-- All affected tables are empty, so this drops and recreates them without data migration.
+BEGIN;
+
+-- 1. New enum for attempt status (replaces seen/completed/passed/qualified booleans)
+CREATE TYPE attempt_status_enum AS ENUM ('In Progress', 'Completed', 'Failed');
+
+-- 2. Drop dependent child tables first, then the parents we are reshaping.
+--    Tables must be dropped before the progress_status_enum they depend on.
+DROP TABLE assignment_responses;
+DROP TABLE enrollment_item_progress;
+DROP TABLE assignments;
+DROP TABLE course_items;
+DROP TABLE course_enrollments;
+
+-- 3. Drop the old progress enum (no table references it after step 2).
+DROP TYPE progress_status_enum;
+
+-- 4. meta_assignments: shared metadata for both standalone assignments and course items.
+CREATE TABLE meta_assignments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    type assignment_type_enum NOT NULL,
+    task_id UUID REFERENCES tasks(id) ON DELETE CASCADE,
+    content_id UUID REFERENCES contents(id) ON DELETE CASCADE,
+    title VARCHAR(255),
+    due_date TIMESTAMP WITH TIME ZONE NOT NULL,
+    max_attempts INT NOT NULL DEFAULT 3,
+    passing_percentage INTEGER, -- out of 100. disallowed decimals.
+    is_practice BOOLEAN,
+    created_by UUID NOT NULL REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    -- Polymorphic reference: exactly one of task_id/content_id is set, matching `type`.
+    CONSTRAINT chk_meta_assignment_reference CHECK (
+        (type = 'Content' AND content_id IS NOT NULL AND task_id IS NULL) OR
+        (type = 'Task' AND task_id IS NOT NULL AND content_id IS NULL)
+    ),
+    -- is_practice only applies to Task type.
+    CONSTRAINT chk_meta_assignment_quiz_mode CHECK (
+        (type = 'Content' AND is_practice IS NULL) OR (type = 'Task')
+    ),
+    -- passing_percentage is required for Task type (was nullable, causing the ?? 0 -> passed-at-0 bug).
+    CONSTRAINT chk_meta_assignment_passing CHECK (
+        (type = 'Task' AND passing_percentage IS NOT NULL) OR (type = 'Content')
+    )
+);
+
+-- 5. attempts: per-attempt payload. Parent-agnostic; linked via the join tables.
+--    status encodes pass/fail (Completed = met threshold, Failed = below). No booleans.
+CREATE TABLE attempts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    attempt_number INT NOT NULL, -- per-parent sequence, maintained by the app via MAX over the join
+    status attempt_status_enum NOT NULL DEFAULT 'In Progress',
+    completed_at TIMESTAMP WITH TIME ZONE, -- set on submit
+    answers JSONB, -- draft while In Progress, final on submit
+    rand_questions UUID[], -- frozen at /start for randomized quizzes
+    marks INTEGER, -- null until scored
+    percentage_score NUMERIC(5,2), -- null until scored
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+-- 6. assignments: standalone trainee <-> meta_assignment join. process_id dropped (reachable via meta_assignment).
+CREATE TABLE assignments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    meta_assignment_id UUID NOT NULL REFERENCES meta_assignments(id) ON DELETE CASCADE,
+    assignee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status assignment_status_enum NOT NULL DEFAULT 'Pending',
+    reassigned_index INTEGER NOT NULL DEFAULT 0,
+    created_by UUID NOT NULL REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (meta_assignment_id, assignee_id, reassigned_index)
+);
+
+-- 7. course_enrollments: trainee <-> course join. due_date dropped (now per-item on meta_assignments).
+--    Unique now includes reassigned_index (was missing, inconsistent with assignments).
+CREATE TABLE course_enrollments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    course_id UUID NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    trainee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    status assignment_status_enum NOT NULL DEFAULT 'Pending',
+    reassigned_index INTEGER NOT NULL DEFAULT 0,
+    created_by UUID NOT NULL REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (course_id, trainee_id, reassigned_index)
+);
+
+-- 8. course_items: now just tree position + meta_assignment link (1:1). Sheds type/task_id/content_id/is_practice/max_attempts.
+CREATE TABLE course_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    module_id UUID NOT NULL REFERENCES course_modules(id) ON DELETE CASCADE,
+    sort_order INT NOT NULL,
+    meta_assignment_id UUID NOT NULL REFERENCES meta_assignments(id) ON DELETE CASCADE,
+    UNIQUE (meta_assignment_id)
+);
+
+-- 9. assignment_responses: thinned to assignment <-> attempt (1:1).
+CREATE TABLE assignment_responses (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    assignment_id UUID NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    attempt_id UUID NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (attempt_id)
+);
+
+-- 10. enrollment_item_progress: thinned to (enrollment, item) <-> attempt (1:1 per attempt).
+--     Now multi-row per (enrollment, item) -- one row per attempt (was 1-row-overwrite before).
+CREATE TABLE enrollment_item_progress (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    enrollment_id UUID NOT NULL REFERENCES course_enrollments(id) ON DELETE CASCADE,
+    item_id UUID NOT NULL REFERENCES course_items(id) ON DELETE CASCADE,
+    attempt_id UUID NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (attempt_id)
+);
+
+-- 11. questions.max_marks: backfill existing nulls by difficulty (easy=1, medium=2, hard=3), then NOT NULL.
+--     Was nullable; grading silently treated null as 0 via `if (question.maxMarks)`.
+UPDATE questions
+	SET max_marks = CASE difficulty
+		WHEN 'Beginner' THEN 1
+		WHEN 'Intermediate' THEN 2
+		WHEN 'Advanced' THEN 3
+	END
+	WHERE max_marks IS NULL;
+ALTER TABLE questions ALTER COLUMN max_marks SET NOT NULL;
+
+-- 12. Triggers for updated_at on new/recreated tables.
+CREATE TRIGGER update_meta_assignments_updated_at BEFORE UPDATE ON meta_assignments FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_attempts_updated_at BEFORE UPDATE ON attempts FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_assignments_updated_at BEFORE UPDATE ON assignments FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_course_enrollments_updated_at BEFORE UPDATE ON course_enrollments FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+
+COMMIT;

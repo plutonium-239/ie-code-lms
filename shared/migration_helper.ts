@@ -1,24 +1,21 @@
 /**
  * Create a new dated DB migration file under shared/db-defn/.
  *
- * Naming follows the existing convention: `migration-YYYY-MM-DD.psql`.
- * If a migration already exists for today, a `_2`, `_3`, ... suffix is added.
+ * Naming follows the existing convention: `migration-YYYY-MM-DD.psql`. If a migration already exists for today, a `_2`,
+ * `_3`, ... suffix is added.
  *
- * Usage (from repo root):
- *   bun run shared/migration_helper.ts [description...]
+ * Usage (from repo root): bun run shared/migration_helper.ts [description...]
  *
- * The optional free-text description becomes the leading `--` header comment.
- * Without one, a placeholder comment is written so the author remembers to
- * describe what the migration does before committing.
+ * The optional free-text description becomes the leading `--` header comment. Without one, a placeholder comment is
+ * written so the author remembers to describe what the migration does before committing.
  *
- * The file is created with BEGIN;/COMMIT; scaffolding so the migration is a
- * single transaction by construction.
+ * The file is created with BEGIN;/COMMIT; scaffolding so the migration is a single transaction by construction.
  */
 
 import { existsSync, readdirSync, writeFileSync } from "fs";
 import { dirname, join, resolve } from "path";
-import { fileURLToPath } from "url";
 import process from "process";
+import { fileURLToPath } from "url";
 
 const DB_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "db-defn");
 
@@ -34,7 +31,7 @@ function todayISODate(): string {
 function nextMigrationName(date: string): string {
     const prefix = `migration-${date}`;
     const existing = readdirSync(DB_DIR)
-        .filter(f => f === `${prefix}.psql` || f.startsWith(`${prefix}_`) && f.endsWith(".psql"))
+        .filter(f => f === `${prefix}.psql` || (f.startsWith(`${prefix}_`) && f.endsWith(".psql")))
         .sort();
 
     if (existing.length === 0) return `${prefix}.psql`;

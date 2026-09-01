@@ -28,7 +28,8 @@ CREATE TYPE task_type_enum AS ENUM ('Quiz', 'Simulation', 'Randomized Quiz');
 CREATE TYPE priority_enum AS ENUM ('Low', 'Medium', 'High');
 CREATE TYPE assignment_type_enum AS ENUM ('Content', 'Task');
 CREATE TYPE assignment_status_enum AS ENUM ('Pending', 'In Progress', 'Completed', 'Failed', 'Archived');
-CREATE TYPE progress_status_enum AS ENUM ('Locked', 'Pending', 'In Progress', 'Completed', 'Failed');
+CREATE TYPE attempt_status_enum AS ENUM ('In Progress', 'Completed', 'Failed');
+CREATE TYPE attempt_type_enum AS ENUM ('Assignment', 'CourseItem');
 
 -- ============================================================================
 -- COMMON FUNCTIONS
@@ -182,7 +183,7 @@ CREATE TABLE questions (
     allow_multiple BOOLEAN DEFAULT false NOT NULL,
     correct_answer_note TEXT,
     subjective_guideline TEXT,
-    max_marks INTEGER,
+    max_marks INTEGER NOT NULL,
     difficulty difficulty_level_enum DEFAULT 'Intermediate' NOT NULL,
     
     status publish_status_enum DEFAULT 'Draft' NOT NULL,
@@ -283,129 +284,105 @@ CREATE TABLE course_modules (
     description TEXT
 );
 
+-- META ASSIGNMENTS: shared metadata for both standalone assignments and course items.
+CREATE TABLE meta_assignments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
+    type assignment_type_enum NOT NULL,
+    task_id UUID REFERENCES tasks(id) ON DELETE CASCADE,
+    content_id UUID REFERENCES contents(id) ON DELETE CASCADE,
+    title VARCHAR(255),
+    due_date TIMESTAMP WITH TIME ZONE NOT NULL,
+    max_attempts INT NOT NULL DEFAULT 3,
+    passing_percentage INTEGER, -- out of 100. disallowed decimals.
+    is_practice BOOLEAN,
+    created_by UUID NOT NULL REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    -- Polymorphic reference: exactly one of task_id/content_id is set, matching `type`.
+    CONSTRAINT chk_meta_assignment_reference CHECK (
+        (type = 'Content' AND content_id IS NOT NULL AND task_id IS NULL) OR
+        (type = 'Task' AND task_id IS NOT NULL AND content_id IS NULL)
+    ),
+    -- is_practice only applies to Task type.
+    CONSTRAINT chk_meta_assignment_quiz_mode CHECK (
+        (type = 'Content' AND is_practice IS NULL) OR (type = 'Task')
+    ),
+    -- passing_percentage is required for Task type.
+    CONSTRAINT chk_meta_assignment_passing CHECK (
+        (type = 'Task' AND passing_percentage IS NOT NULL) OR (type = 'Content')
+    )
+);
+
+-- COURSE ITEMS: tree position + meta_assignment link (1:1).
 CREATE TABLE course_items (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     module_id UUID NOT NULL REFERENCES course_modules(id) ON DELETE CASCADE,
     sort_order INT NOT NULL,
-    type assignment_type_enum NOT NULL,
-    content_id UUID REFERENCES contents(id) ON DELETE SET NULL,
-    task_id UUID REFERENCES tasks(id) ON DELETE SET NULL,
-    is_practice BOOLEAN,
-    max_attempts INT DEFAULT 3 NOT NULL,
-    -- is_required BOOLEAN DEFAULT true,
-    -- Polymorphic check
-    CONSTRAINT chk_item_reference CHECK (
-        (type = 'Content' AND content_id IS NOT NULL AND task_id IS NULL) OR
-        (type = 'Task' AND task_id IS NOT NULL AND content_id IS NULL)
-    ),
-    -- is_practice only applies to Task items
-    CONSTRAINT chk_item_quiz_mode CHECK (
-        (type = 'Content' AND is_practice IS NULL) OR (type = 'Task')
-    )
+    meta_assignment_id UUID NOT NULL REFERENCES meta_assignments(id) ON DELETE CASCADE,
+    UNIQUE (meta_assignment_id)
 );
 
--- 8. COURSE ENROLLMENTS
+-- 8. COURSE ENROLLMENTS (trainee <-> course join; due_date now per-item on meta_assignments)
 CREATE TABLE course_enrollments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     course_id UUID NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
     trainee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
     status assignment_status_enum DEFAULT 'Pending' NOT NULL,
-    due_date TIMESTAMP WITH TIME ZONE NOT NULL,
     reassigned_index INTEGER DEFAULT 0 NOT NULL,
 
     created_by UUID NOT NULL REFERENCES users(id),
     updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    UNIQUE (course_id, trainee_id)
+    UNIQUE (course_id, trainee_id, reassigned_index)
 );
 
--- Normalized item progress for enrollments
-CREATE TABLE enrollment_item_progress (
+-- ATTEMPTS: per-attempt payload. Merges the former assignment_responses and
+-- enrollment_item_progress join tables — type + assignment_id/enrollment_id/item_id
+-- link directly to the parent context. status encodes pass/fail (Completed = met threshold,
+-- Failed = below). No booleans. Attempts are only created for Task-type items.
+CREATE TABLE attempts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    enrollment_id UUID NOT NULL REFERENCES course_enrollments(id) ON DELETE CASCADE,
-    module_id UUID NOT NULL REFERENCES course_modules(id) ON DELETE CASCADE,
-    item_id UUID NOT NULL REFERENCES course_items(id) ON DELETE CASCADE,
-    type assignment_type_enum NOT NULL,
-    status progress_status_enum DEFAULT 'Locked' NOT NULL,
-    marks INTEGER,
-    percentage_score NUMERIC(5,2),
-    attempt INT DEFAULT 0 NOT NULL,
-    qualified BOOLEAN DEFAULT false,
-    submitted_answers JSONB, -- Best stored as JSONB to preserve exact state/snapshot
-    rand_questions UUID[], -- Selected questions for randomized quiz attempts
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    UNIQUE(enrollment_id, item_id)
-);
-
--- 9. ASSIGNMENTS
-CREATE TABLE assignments (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    task_id UUID REFERENCES tasks(id) ON DELETE CASCADE,
-    content_id UUID REFERENCES contents(id) ON DELETE CASCADE,
-    title VARCHAR(255),
-    assignee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
-    type assignment_type_enum NOT NULL,
-    status assignment_status_enum DEFAULT 'Pending' NOT NULL,
-    due_date TIMESTAMP WITH TIME ZONE NOT NULL,
-    max_attempts INT DEFAULT 3 NOT NULL,
-    passing_percentage INTEGER, -- out of 100. disallowed decimals.
-    is_practice BOOLEAN,
-    reassigned_index INTEGER DEFAULT 0 NOT NULL,
-       
-    created_by UUID NOT NULL REFERENCES users(id),
-    updated_by UUID NOT NULL REFERENCES users(id),
+    attempt_number INT NOT NULL, -- per-parent sequence, maintained by the app via MAX
+    status attempt_status_enum NOT NULL DEFAULT 'In Progress',
+    type attempt_type_enum NOT NULL, -- 'Assignment' (standalone) or 'CourseItem' (inside a course)
+    assignment_id UUID REFERENCES assignments(id) ON DELETE CASCADE, -- set when type='Assignment'
+    enrollment_id UUID REFERENCES course_enrollments(id) ON DELETE CASCADE, -- set when type='CourseItem'
+    item_id UUID REFERENCES course_items(id) ON DELETE CASCADE, -- set when type='CourseItem'
+    completed_at TIMESTAMP WITH TIME ZONE, -- set on submit
+    answers JSONB, -- draft while In Progress, final on submit
+    rand_questions UUID[], -- frozen at /start for randomized quizzes
+    marks INTEGER, -- null until scored
+    percentage_score NUMERIC(5,2), -- null until scored
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-
-    -- Polymorphic check
-    CONSTRAINT chk_assignment_reference CHECK (
-        (type = 'Content' AND content_id IS NOT NULL AND task_id IS NULL) OR
-        (type = 'Task' AND task_id IS NOT NULL AND content_id IS NULL)
-    ),
-    -- quiz_mode only applies to Task items
-    CONSTRAINT chk_assignment_quiz_mode CHECK (
-        (type = 'Content' AND is_practice IS NULL) OR (type = 'Task')
+    -- Parent context must match the type column.
+    CONSTRAINT chk_attempt_parent CHECK (
+        (type = 'Assignment' AND assignment_id IS NOT NULL AND enrollment_id IS NULL AND item_id IS NULL) OR
+        (type = 'CourseItem' AND enrollment_id IS NOT NULL AND item_id IS NOT NULL AND assignment_id IS NULL)
     )
 );
 
--- Partial Unique Indexes for Assignments
--- Task index includes quiz_mode so a trainee can be assigned the same task in Test and Practice modes.
-CREATE UNIQUE INDEX assignments_task_assignee_reassigned_key
-	ON assignments (task_id, assignee_id, reassigned_index, is_practice)
-	WHERE task_id IS NOT NULL;
-
-CREATE UNIQUE INDEX assignments_content_assignee_reassigned_key
-	ON assignments (content_id, assignee_id, reassigned_index)
-	WHERE content_id IS NOT NULL;
-
-
--- 10. ASSIGNMENT RESPONSES (Quiz/Standalone Responses)
-CREATE TABLE assignment_responses (
+-- 9. ASSIGNMENTS (standalone trainee <-> meta_assignment join)
+CREATE TABLE assignments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    assignment_id UUID NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    meta_assignment_id UUID NOT NULL REFERENCES meta_assignments(id) ON DELETE CASCADE,
     trainee_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     process_id UUID NOT NULL REFERENCES processes(id) ON DELETE CASCADE,
-    
-    -- Progress snapshot
-    seen BOOLEAN DEFAULT false NOT NULL,
-    completed BOOLEAN DEFAULT false NOT NULL,
-    completion_date TIMESTAMP WITH TIME ZONE,
-    
-    attempt INT DEFAULT 1 NOT NULL,
-    response JSONB, -- Complex payload (Subjective/Objective mixed)
-    rand_questions UUID[], -- Selected questions for randomized quiz attempts
-    marks INTEGER NOT NULL,
-    percentage_score NUMERIC(5,2),
-    passed BOOLEAN NOT NULL,
-    
+    status assignment_status_enum NOT NULL DEFAULT 'Pending',
+    reassigned_index INTEGER NOT NULL DEFAULT 0,
+    created_by UUID NOT NULL REFERENCES users(id),
+    updated_by UUID NOT NULL REFERENCES users(id),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    UNIQUE (meta_assignment_id, trainee_id, reassigned_index)
 );
 
--- 11. GENERATED QUESTION SESSIONS
+
+-- 10. GENERATED QUESTION SESSIONS
 CREATE TABLE generated_question_sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     title VARCHAR(255),
@@ -437,6 +414,7 @@ CREATE TRIGGER update_questions_updated_at BEFORE UPDATE ON questions FOR EACH R
 CREATE TRIGGER update_tasks_updated_at BEFORE UPDATE ON tasks FOR EACH ROW EXECUTE FUNCTION update_modified_column();
 CREATE TRIGGER update_courses_updated_at BEFORE UPDATE ON courses FOR EACH ROW EXECUTE FUNCTION update_modified_column();
 CREATE TRIGGER update_course_enrollments_updated_at BEFORE UPDATE ON course_enrollments FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_meta_assignments_updated_at BEFORE UPDATE ON meta_assignments FOR EACH ROW EXECUTE FUNCTION update_modified_column();
+CREATE TRIGGER update_attempts_updated_at BEFORE UPDATE ON attempts FOR EACH ROW EXECUTE FUNCTION update_modified_column();
 CREATE TRIGGER update_assignments_updated_at BEFORE UPDATE ON assignments FOR EACH ROW EXECUTE FUNCTION update_modified_column();
-CREATE TRIGGER update_assignment_responses_updated_at BEFORE UPDATE ON assignment_responses FOR EACH ROW EXECUTE FUNCTION update_modified_column();
 CREATE TRIGGER update_generated_question_sessions_updated_at BEFORE UPDATE ON generated_question_sessions FOR EACH ROW EXECUTE FUNCTION update_modified_column();

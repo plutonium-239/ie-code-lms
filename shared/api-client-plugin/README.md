@@ -37,24 +37,26 @@ export default defineConfig({
 
 ## How route names are derived
 
-The plugin takes the route's path (without prefix), splits on `/`, drops `{param}` segments, and joins the remaining segments in camelCase:
+The plugin builds a **nested object tree** from each route's path (without prefix). It splits the path on `/`, drops `{param}` segments, camelCases each remaining segment, and nests them: intermediate segments become child objects, and the final segment holds the route as a `$method` property. Segments that share a prefix naturally group together under the same node.
 
-| Path | Generated name |
+| Path | Client access (relative to group) |
 |---|---|
-| `/login` | `login` |
-| `/forgot-password` | `forgotPassword` |
-| `/check-title/{process_id}` | `checkTitle` |
-| `/batch/create/{process_id}` | `batchCreate` |
-| `/progress/{enrollment_id}/start/{item_id}` | `progressStart` |
-| `/{content_id}` (param-only) | `$get` (the method, as a bare function) |
+| `/login` | `.login.$post(...)` |
+| `/forgot-password` | `.forgotPassword.$post(...)` |
+| `/check-title/{process_id}` | `.checkTitle.$post(...)` |
+| `/batch/create/{process_id}` | `.batch.create.$post(...)` |
+| `/progress/{enrollment_id}/start/{item_id}` | `.progress.start.$patch(...)` |
+| `/{content_id}` (param-only) | `.$get(...)` (the method, as a bare function on the group) |
 
 **Param-only routes** (where all segments after the prefix are `{param}`) flatten to `$method` directly on the group object — called as `client.content.$get(input)`.
 
 **Named routes** are objects with `$method` properties — called as `client.content.create.$post(input)`.
 
-## Collision detection
+**Shared prefixes nest**: `/enrollments/user/{process_id}/{user_id}` and `/enrollments/process/{process_id}` both produce entries under `client.<group>.enrollments.user` and `client.<group>.enrollments.process` respectively.
 
-If two routes in the same group produce the same derived name, the plugin throws an error at generation time. This is an API design issue (two routes mapping to the same semantic name), not a plugin bug. Fix it by renaming one of the routes in the spec.
+## Collision behavior
+
+If two routes in the same group produce the same derived key (e.g. two paths that collapse to the same non-param segments), the plugin **silently overwrites** — the last route processed wins. This is an API design issue (two routes mapping to the same key), not a plugin bug. Fix it by keeping route paths distinct so their derived keys differ.
 
 ## How types are preserved
 
@@ -78,11 +80,12 @@ Literal status codes are preserved because the generated code indexes `responses
 The generated client delegates to `frontend/src/api/call.ts`, which provides:
 
 - `callImpl<T>(prefix, path, method, input)` — a generic fetch wrapper that:
+  - Builds the URL as `/api${prefix}${path}` (same-origin; the `/api` prefix is stripped by CloudFront before forwarding to Lambda)
   - Substitutes `{param}` placeholders in the path with values from `input.param`
   - Builds query string from `input.query`
   - Serializes `input.json` as the request body
   - Returns `{ status, data }` cast to the generated type `T`
-- `configureApiClient({ baseUrl, headers })` — sets the base URL and default headers (e.g. for auth tokens)
+- `configureApiClient({ headers })` — sets default headers sent with every request (e.g. for auth tokens). Cookies attach automatically via same-origin semantics.
 
 ## Why not Hono RPC?
 
