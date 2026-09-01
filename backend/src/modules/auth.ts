@@ -1,5 +1,12 @@
 import { getSignedCookies } from "@aws-sdk/cloudfront-signer";
-import { forgotPasswordSpec, loginSpec, logoutSpec, registerSpec, resetPasswordSpec } from "@lms/shared/spec/auth.spec";
+import {
+    forgotPasswordSpec,
+    loginSpec,
+    logoutSpec,
+    registerSpec,
+    resetPasswordSpec,
+    setPasswordSpec,
+} from "@lms/shared/spec/auth.spec";
 import bcrypt from "bcryptjs";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { deleteCookie, setCookie } from "hono/cookie";
@@ -122,7 +129,7 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
     });
     setCookie(c, "CloudFront-Policy", cookies["CloudFront-Policy"]!, { httpOnly: true, secure: true, path: "/media" });
 
-    return c.json({ roles }, 200);
+    return c.json({ roles, isTempPassword: !user.isTempPasswordUpdated }, 200);
 };
 
 authAPI.safeOpenapi(loginSpec, loginHandler);
@@ -213,3 +220,19 @@ const resetPasswordHandler: SafeRouteHandler<typeof resetPasswordSpec> = async c
 };
 
 authAPI.safeOpenapi(resetPasswordSpec, resetPasswordHandler);
+
+// # Set Password (first-time login)
+
+const setPasswordHandler: SafeRouteHandler<typeof setPasswordSpec> = async c => {
+    const body = c.req.valid("json");
+    const userId = c.get("userId");
+
+    const hashedPassword = await bcrypt.hash(body.newPassword, 12);
+
+    await db.update(users).set({ password: hashedPassword, isTempPasswordUpdated: true }).where(eq(users.id, userId));
+
+    return c.body(null, 204);
+};
+
+authAPI.use("/set-password", requireAuth);
+authAPI.safeOpenapi(setPasswordSpec, setPasswordHandler);
