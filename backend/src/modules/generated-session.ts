@@ -85,6 +85,7 @@ const generateSessionHandler: SafeRouteHandler<typeof generateSessionSpec> = asy
                 processId: process_id,
                 difficulty,
                 generatedSessionId: session.id,
+                maxMarks: difficulty === "Beginner" ? 1 : difficulty === "Intermediate" ? 2 : 3,
                 status: "Draft",
                 createdBy: c.get("userId"),
                 updatedBy: c.get("userId"),

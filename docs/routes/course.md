@@ -13,7 +13,7 @@ Create a new course within a process, optionally with modules and items.
 1. Validates the request body.
 2. Verifies the process exists.
 3. Inserts a new row into `courses`.
-4. If modules are provided, inserts rows into `course_modules` and `course_items` for each module and item.
+4. If modules are provided, inserts rows into `course_modules` and `course_items` for each module and item. For each item, also inserts a `meta_assignments` row holding the shared metadata (type, task/content ref, is_practice).
 5. Returns the created course.
 
 ### How it does it
@@ -35,13 +35,14 @@ Create a new course within a process, optionally with modules and items.
 | `sort_order`  | `integer`      | Yes      | Display order within the course. |
 | `items`       | `ItemSchema[]` | Yes      | Array of module items.           |
 
-`ItemSchema` shape:
+`ItemSchema` shape (request input):
 | Field        | Type                       | Required | Notes                               |
 |:-------------|:---------------------------|:---------|:------------------------------------|
 | `sort_order` | `integer`                  | Yes      | Display order within the module.    |
 | `type`       | `enum('Content' / 'Task')` | Yes      | Item type.                          |
 | `content_id` | `UUID`                     | No       | Required when `type` = `"Content"`. |
 | `task_id`    | `UUID`                     | No       | Required when `type` = `"Task"`.    |
+| `is_practice`| `boolean`                  | No       | Only for `type` = `"Task"`.         |
 
 #### Database objects touched
 
@@ -50,20 +51,20 @@ Create a new course within a process, optionally with modules and items.
 
 **`courses` table**
 - Insert a single row with `title`, `description`, `process_id`, `thumbnail`, `status` defaults to `"Draft"`.
-- `created_by`: from the authenticated user context.
-- `created_at`, `updated_at`: default `CURRENT_TIMESTAMP`.
+- `created_by`/`updated_by`: from the authenticated user context.
 
 **`course_modules` table**
-- For each module in `modules`:
-  - Insert a row with `course_id` = new course id, `sort_order`, `title`, `description`.
+- For each module: insert with `course_id`, `sort_order`, `title`, `description`.
+
+**`meta_assignments` table**
+- For each item: insert with `process_id`, `type`, `task_id`/`content_id`, `is_practice`, `due_date`.
+- `created_by`/`updated_by`: from the authenticated user context.
 
 **`course_items` table**
-- For each item in a module's `items` array:
-  - Insert a row with `module_id` = the module's id, `sort_order`, `type`, `content_id`, `task_id`.
+- For each item: insert with `module_id`, `sort_order`, `meta_assignment_id` (1:1 link).
 
 #### Data transformations
-- `title` uniqueness is enforced per process by the `courses_process_id_title_key` unique constraint.
-- For each item, exactly one of `content_id` or `task_id` must be non-null based on `type`, enforced by the `chk_item_reference` check constraint.
+- Each course item gets its own `meta_assignment` row (1:1). The meta_assignment holds the shared metadata; the course_items row is just tree position. The response embeds the `metaAssignment` object on each item.
 
 #### Response contract
 - `201 Created` - Returns the full `CourseSchema` object (including resolved modules and items).
@@ -99,12 +100,9 @@ No request body.
 **`courses` table**
 - Query by `process_id` = `process_id`.
 
-#### Data transformations
-- None.
-
 #### Response contract
 - `200 OK` - Returns `CourseSchema[]`.
-- `404 Not Found` - `{ message: "Process not found" }` if the process does not exist.
+- `404 Not Found` - `{ message: "Process not found" }`.
 
 ---
 
@@ -116,7 +114,7 @@ Retrieve a single course by its ID, including all modules and items.
 ### What the route does
 1. Validates the `course_id` path parameter.
 2. Queries `courses` by ID.
-3. Joins `course_modules` and `course_items` to build the full course structure.
+3. Loads `course_modules` + `course_items` to build the full course structure.
 4. Returns the course.
 
 ### How it does it
@@ -143,8 +141,8 @@ No request body.
 - Modules and items are grouped and ordered by `sort_order` to reconstruct the course hierarchy.
 
 #### Response contract
-- `200 OK` - Returns the full `CourseSchema` object (including resolved modules and items).
-- `404 Not Found` - `{ message: "Course not found" }` if no course matches `course_id`.
+- `200 OK` - Returns the full `CourseSchema` object.
+- `404 Not Found` - `{ message: "Course not found" }`.
 
 ---
 
@@ -157,7 +155,7 @@ Update an existing course, including optionally replacing all modules and items.
 1. Validates the `course_id` path parameter and request body.
 2. Finds the course by ID.
 3. Applies the provided fields as an update on `courses`.
-4. If `modules` are provided, deletes all existing modules and items for this course and inserts the new set.
+4. If `modules` are provided, deletes all existing modules and items for this course and inserts the new set (including new `meta_assignments` rows).
 5. Returns the updated course.
 
 ### How it does it
@@ -176,26 +174,14 @@ All fields are optional. Partial updates are supported.
 #### Database objects touched
 
 **`courses` table**
-- Query by `id` = `course_id`.
-- If found, update only the fields present in the request body.
-- `updated_by`: set from the authenticated user context.
+- Query by `id` = `course_id`. Update only the fields present in the request body.
 
-**`course_modules` table**
-- If `modules` is present in the request body:
-  - Delete all existing rows where `course_id` = `course_id`.
-  - Insert new rows for each module with `course_id`, `sort_order`, `title`, `description`.
-
-**`course_items` table**
-- For each item in the new modules:
-  - Insert a row with `module_id` = the module's id, `sort_order`, `type`, `content_id`, `task_id`.
-
-#### Data transformations
-- Module/item replacement is atomic: old modules and items are removed before new ones are inserted.
-- For each item, exactly one of `content_id` or `task_id` must be non-null based on `type`.
+**`course_modules` + `course_items` + `meta_assignments` tables**
+- If `modules` is present: delete all existing modules and items, insert new modules, new `meta_assignments` for each item, and new `course_items` referencing them.
 
 #### Response contract
 - `200 OK` - Returns the full updated `CourseSchema` object.
-- `404 Not Found` - `{ message: "Course not found" }` if no course matches `course_id`.
+- `404 Not Found` - `{ message: "Course not found" }`.
 - `422 Unprocessable Entity` - Zod validation failure.
 
 ---
@@ -211,29 +197,9 @@ Retrieve all enrollments for a specific course.
 3. Queries `course_enrollments` by `course_id`.
 4. Returns the enrollments.
 
-### How it does it
-
-#### Request body schema
-No request body.
-
-| Param       | Type          | Required | Notes                         |
-|:------------|:--------------|:---------|:------------------------------|
-| `course_id` | `UUID` (path) | Yes      | Course to list assignees for. |
-
-#### Database objects touched
-
-**`courses` table**
-- Query by `id` = `course_id` to confirm the course exists.
-
-**`course_enrollments` table**
-- Query by `course_id` = `course_id`.
-
-#### Data transformations
-- None.
-
 #### Response contract
 - `200 OK` - Returns `EnrollmentSchema[]`.
-- `404 Not Found` - `{ message: "Course not found" }` if the course does not exist.
+- `404 Not Found` - `{ message: "Course not found" }`.
 
 ---
 
@@ -252,36 +218,24 @@ Enroll one or more users into a course.
 ### How it does it
 
 #### Request body schema
-| Field         | Type           | Required | Notes                           |
-|:--------------|:---------------|:---------|:--------------------------------|
-| `assigneeIds` | `UUID[]`       | Yes      | At least one user ID to enroll. |
-| `dueDate`     | `ISO datetime` | Yes      | Enrollment deadline.            |
+| Field         | Type     | Required | Notes                           |
+|:--------------|:---------|:---------|:--------------------------------|
+| `assigneeIds` | `UUID[]` | Yes      | At least one user ID to enroll. |
 
 #### Database objects touched
 
 **`courses` table**
-- Query by `id` = `course_id` to get the course details and confirm it exists.
-
-**`users` table**
-- Query by `id` IN `assigneeIds` to confirm all users exist.
+- Query by `id` = `course_id`.
 
 **`user_processes` join table**
 - Verify each user is enrolled in the course's process.
 
 **`course_enrollments` table**
-- For each user ID, insert a row with:
-  - `course_id` = `course_id`
-  - `trainee_id` = the user ID
-  - `process_id` = the course's process
-  - `assigned_by` = the authenticated user
-  - `status`: defaults to `"Pending"`
-
-#### Data transformations
-- None.
+- For each user ID, insert: `course_id`, `trainee_id`, `process_id`, `status` defaults to `"Pending"`.
 
 #### Response contract
-- `201 Created` - Empty body. Users successfully enrolled.
-- `404 Not Found` - `{ message: "Course not found" }` if the course does not exist, or `{ message: "User <id> is not enrolled in this process" }` if a user ID is not in the process.
+- `201 Created` - Empty body.
+- `404 Not Found` - `{ message: "Course not found" }` or `{ message: "User <id> is not enrolled in this process" }`.
 - `422 Unprocessable Entity` - Zod validation failure.
 
 ---
@@ -291,13 +245,6 @@ Enroll one or more users into a course.
 ### Purpose
 Check whether a course title is available within a process.
 
-### What the route does
-1. Validates the `process_id` path parameter and `query` query string.
-2. Queries `courses` for a row with matching `process_id` and `title`.
-3. Returns whether the title is available.
-
-### How it does it
-
 #### Request body schema
 No request body.
 
@@ -306,16 +253,8 @@ No request body.
 | `process_id`  | `UUID` (path)    | Yes      | Process to check within.         |
 | `query`       | `string` (query) | Yes      | Title to check for availability. |
 
-#### Database objects touched
-
-**`courses` table**
-- Query by `process_id` = `process_id` AND `title` = `query` (case-insensitive comparison recommended).
-
-#### Data transformations
-- None.
-
 #### Response contract
-- `200 OK` - Returns `{ available: boolean }`. `true` if no course with this title exists; `false` otherwise.
+- `200 OK` - Returns `{ available: boolean }`.
 
 ---
 
@@ -324,78 +263,39 @@ No request body.
 ### Purpose
 Retrieve all course enrollments for a specific user within a process.
 
-### What the route does
-1. Validates the `process_id` and `user_id` path parameters.
-2. Verifies the process and user exist.
-3. Queries `course_enrollments` by `process_id` and `trainee_id`.
-4. Returns the enrollments.
-
-### How it does it
-
-#### Request body schema
-No request body.
-
-| Param        | Type          | Required | Notes                        |
-|:-------------|:--------------|:---------|:-----------------------------|
-| `process_id` | `UUID` (path) | Yes      | Process context.             |
-| `user_id`    | `UUID` (path) | Yes      | User to get enrollments for. |
-
 #### Database objects touched
 
-**`processes` table**
-- Query by `id` = `process_id` to confirm the process exists.
-
-**`users` table**
-- Query by `id` = `user_id` to confirm the user exists.
+**`processes` + `users` tables**
+- Verify both exist.
 
 **`course_enrollments` table**
-- Query by `process_id` = `process_id` AND `trainee_id` = `user_id`.
+- Query by `process_id` AND `trainee_id`.
 
 #### Data transformations
-- None.
+- `EnrollmentSchema.dueDate` is a computed field: the max of all item due dates across the course's `meta_assignments`. It is not stored on `course_enrollments`.
 
 #### Response contract
 - `200 OK` - Returns `EnrollmentSchema[]`.
-- `404 Not Found` - `{ message: "User or process not found" }` if either does not exist.
+- `404 Not Found` - `{ message: "User or process not found" }`.
 
 ---
 
 ## `GET /v1/course/enrollments/process/{process_id}`
 
 ### Purpose
-Retrieve every course enrollment across an entire process (all trainees).
+Retrieve every course enrollment across an entire process (all trainees). Trainer/admin only.
 
 ### What the route does
 1. Validates the `process_id` path parameter.
 2. Verifies the process exists.
-2. Verifies that the authenticated user is a trainer/admin of the process. Otherwise returns 403.
-3. Queries `course_enrollments` by `process_id`.
-4. Returns the enrollments.
-
-### How it does it
-
-#### Request body schema
-No request body.
-
-| Param        | Type          | Required | Notes                                |
-|:-------------|:--------------|:---------|:-------------------------------------|
-| `process_id` | `UUID` (path) | Yes      | Process to list all enrollments for. |
-
-#### Database objects touched
-
-**`processes` table**
-- Query by `id` = `process_id` to confirm the process exists.
-
-**`course_enrollments` table**
-- Query by `process_id` = `process_id`.
-
-#### Data transformations
-- None.
+3. Verifies the caller is a trainer/admin of the process. 403 otherwise.
+4. Queries `course_enrollments` by `process_id`.
+5. Returns the enrollments.
 
 #### Response contract
 - `200 OK` - Returns `EnrollmentSchema[]`.
-- `403 Forbidden` - `{ message: "Not authorized to access this resource." }`
-- `404 Not Found` - `{ message: "Process not found" }` if the process does not exist.
+- `403 Forbidden` - `{ message: "Not authorized to access this resource." }`.
+- `404 Not Found` - `{ message: "Process not found" }`.
 
 ---
 
@@ -404,145 +304,107 @@ No request body.
 ### Purpose
 Retrieve a single enrollment by its ID.
 
-### What the route does
-1. Validates the `enrollment_id` path parameter.
-2. Queries `course_enrollments` by ID.
-3. Returns the enrollment.
-
-### How it does it
-
-#### Request body schema
-No request body.
-
-| Param           | Type          | Required | Notes                   |
-|:----------------|:--------------|:---------|:------------------------|
-| `enrollment_id` | `UUID` (path) | Yes      | Enrollment to retrieve. |
-
-#### Database objects touched
-
-**`course_enrollments` table**
-- Query by `id` = `enrollment_id`.
-
-#### Data transformations
-- None.
-
 #### Response contract
 - `200 OK` - Returns the full `EnrollmentSchema` object.
-- `404 Not Found` - `{ message: "Enrollment not found" }` if no enrollment matches `enrollment_id`.
+- `404 Not Found` - `{ message: "Enrollment not found" }`.
 
 ---
 
 ## `GET /v1/course/progress/{enrollment_id}`
 
 ### Purpose
-Retrieve the full progress tree for an enrollment - all modules and items with their current progress states.
+Retrieve the full progress tree for an enrollment — all modules and items with their latest attempt state.
 
 ### What the route does
 1. Validates the `enrollment_id` path parameter.
 2. Verifies the enrollment exists.
 3. Loads the course structure (modules + items) ordered by `sort_order`.
-4. Joins with `enrollment_item_progress` for each item.
-5. Computes the locked/unlocked state for each item (sequential unlocking - an item is unlocked only when the previous item in the same module is `Completed`, and the previous module's last item is `Completed`).
-6. Returns the full progress tree.
+4. Fetches the latest attempt per item from `attempts` (type='CourseItem', filtered by `enrollment_id`).
+5. Returns the full progress tree with each item's latest attempt (or null if not started).
 
 ### How it does it
-
-#### Request body schema
-No request body.
-
-| Param           | Type          | Required | Notes                           |
-|:----------------|:--------------|:---------|:--------------------------------|
-| `enrollment_id` | `UUID` (path) | Yes      | Enrollment to get progress for. |
 
 #### Database objects touched
 
 **`course_enrollments` table**
-- Query by `id` = `enrollment_id` to confirm the enrollment exists and get `course_id`.
+- Query by `id` = `enrollment_id`.
 
-**`course_modules` table**
-- Query by `course_id`, ordered by `sort_order`.
+**`course_modules` + `course_items` tables**
+- Query modules by `course_id`, items by `module_id`, both ordered by `sort_order`.
 
-**`course_items` table**
-- Query by `module_id` IN (the retrieved module IDs), ordered by `sort_order`.
-
-**`enrollment_item_progress` table**
-- Query by `enrollment_id` = `enrollment_id` to get all existing progress rows.
+**`attempts` table**
+- Query by `enrollment_id` = `enrollment_id` AND `type = 'CourseItem'`, ordered by `attempt_number DESC`.
+- The latest attempt per item is the one with the highest `attempt_number`.
 
 #### Data transformations
-- Items without a progress row are `Locked` by default.
-- The first item in the first module is `Pending` (unlocked) if no progress exists yet.
-- An item is `Pending` (unlocked) only when the previous item (by `sort_order`, across module boundaries) is `Completed`.
-- Items with existing progress rows use their stored `status`.
+- Items without an attempt row have `progress: null`.
+- Sequential gating is not stored — the `Locked` state is computed at `/start` time, not returned here.
 
 #### Response contract
-- `200 OK` - Returns `{ enrollment: EnrollmentSchema, modules: [{ ...ModuleSchema, items: [{ ...ItemSchema, progress: EnrollmentItemProgressSchema | null }] }] }`.
-- `404 Not Found` - `{ message: "Enrollment not found" }` if the enrollment does not exist.
+- `200 OK` - Returns `{ enrollment: EnrollmentSchema, modules: [{ ...ModuleSchema, items: [{ ...ItemSchema, metaAssignment: MetaAssignmentSchema, progress: AttemptSchema | null }] }] }`.
+- `404 Not Found` - `{ message: "Enrollment not found" }`.
 
 ---
 
 ## `PATCH /v1/course/progress/{enrollment_id}/start/{item_id}`
 
 ### Purpose
-Start a course item attempt. Transitions the item to `"In Progress"` and creates a progress record.
+Start a course item attempt. Creates an `attempts` row (type='CourseItem') and transitions it to `In Progress`.
 
 ### What the route does
 1. Validates the `enrollment_id` and `item_id` path parameters.
-2. Verifies the enrollment exists.
-3. Verifies the item exists and belongs to the enrollment's course.
-4. Verifies the item is unlocked (the previous item is `Completed`, or it is the first item).
-5. Upserts the `enrollment_item_progress` row: sets status to `"In Progress"`, increments attempt.
-6. Unlocks the next item (sets its status from `Locked` to `Pending` if it has no progress row, or creates a progress row with `Pending`).
-7. Returns the updated item progress.
+2. Verifies the enrollment and item exist.
+3. Resolves the item's `meta_assignment` for task/content type, max attempts, and task_id.
+4. Checks sequential gating: the previous item's latest attempt must be `Completed`. 422 if locked.
+5. If an in-progress attempt already exists for this item, returns it.
+6. Checks max attempts (for Task items). 422 if exceeded.
+7. For `Randomized Quiz` tasks: selects a random subset of questions from the task's pool, split by difficulty, stored as `rand_questions` on the attempt.
+8. Inserts a new `attempts` row with `type='CourseItem'`, `enrollment_id`, `item_id`, `attempt_number`, `status='In Progress'`, and `rand_questions` (if applicable).
+9. Returns the created attempt.
 
 ### How it does it
 
-#### Request body schema
-No request body.
-
 #### Database objects touched
 
-**`course_enrollments` table**
-- Query by `id` = `enrollment_id` to confirm enrollment and get `course_id`.
+**`course_enrollments` + `course_items` + `meta_assignments` tables**
+- Verify enrollment, resolve item's meta_assignment.
 
-**`course_items` table**
-- Query by `id` = `item_id` to confirm the item exists and belongs to the course.
+**`course_modules` + `course_items` tables**
+- Determine the previous item for sequential gating.
 
-**`course_modules` table + `course_items` table**
-- Determine the previous and next items by `sort_order` across module boundaries to check unlock state and unlock the next item.
+**`attempts` table**
+- Check for existing in-progress attempt.
+- Query `MAX(attempt_number)` to determine the next attempt number.
+- Insert the new attempt.
 
-**`enrollment_item_progress` table**
-- Upsert the row for `(enrollment_id, item_id)`:
-  - If no row exists: insert with `status = "In Progress"`, `attempt = 1`.
-  - If a row exists (re-attempt): update `status = "In Progress"`, `attempt = attempt + 1`.
-- For `Randomized Quiz` task items: randomly select `num_easy`/`num_medium`/`num_hard` questions from the task's pool (split by difficulty) and store in `rand_questions`.
-- For the next item: if no progress row exists, insert with `status = "Pending"`.
+**`tasks` + `task_questions` + `questions` tables** (for Randomized Quiz)
+- Resolve the task type, fetch the question pool by difficulty, select the subset.
 
 #### Data transformations
 - The attempt counter increments per start, enabling re-attempts.
-- Unlocking is sequential: only the immediately next item is unlocked.
-- For `Randomized Quiz` items, questions are randomly selected at start time and stored in `rand_questions` on the progress row.
+- Sequential gating is computed — the previous item's latest attempt must be `Completed`.
+- For `Randomized Quiz` items, questions are randomly selected at start time and stored in `rand_questions` on the attempt.
 
 #### Response contract
-- `200 OK` - Returns the updated `EnrollmentItemProgressSchema` object.
-- `404 Not Found` - `{ message: "Enrollment or item not found" }` if either does not exist.
-- `422 Unprocessable Entity` - If the item is `Locked` (previous item not completed) or already `In Progress`.
+- `200 OK` - Returns the `AttemptSchema` (the created or existing attempt).
+- `404 Not Found` - `{ message: "Enrollment or item not found" }`.
+- `422 Unprocessable Entity` - If the item is locked or max attempts exceeded.
 
 ---
 
 ## `PATCH /v1/course/progress/{enrollment_id}/submit/{item_id}`
 
 ### Purpose
-Submit answers for a task-type (quiz) course item, or mark a content-type item as completed.
+Submit answers for a task-type course item, or mark a content-type item as completed.
 
 ### What the route does
 1. Validates the `enrollment_id` and `item_id` path parameters and request body.
-2. Verifies the enrollment exists.
-3. Verifies the item exists and belongs to the enrollment's course.
-4. Verifies the item's progress status is `"In Progress"`.
-5. For task-type items: determines the question set (uses `rand_questions` from the progress row for randomized quizzes, otherwise uses the task's `task_questions`). Scores the submitted answers using the quiz scoring flow.
-6. For content-type items: marks the item as `"Completed"` (no answers needed).
-7. Updates the `enrollment_item_progress` row with results.
-8. Returns the updated item progress.
+2. Verifies the enrollment and item exist. Resolves the item's `meta_assignment`.
+3. Finds the latest in-progress attempt for this item.
+4. For content items: marks the attempt as `Completed`.
+5. For task items: determines the question set, scores the answers (see `quiz-scoring.md`), updates the attempt with marks/percentage/status/completed_at/answers.
+6. If any course item fails, the enrollment status is set to `Failed`.
+7. Returns the updated attempt.
 
 ### How it does it
 
@@ -551,69 +413,48 @@ For content-type items, no body is required (or an empty body).
 
 | Field     | Type                                                | Required | Notes                                                                                                                                |
 |:----------|:----------------------------------------------------|:---------|:-------------------------------------------------------------------------------------------------------------------------------------|
-| `answers` | `{ questionId: UUID, selectedOptionIds: UUID[] }[]` | No       | Required for task-type items. `selectedOptionIds` are the UUIDs of the options the learner selected. Ignored for content-type items. |
+| `answers` | `{ questionId: UUID, selectedOptionIds: UUID[] }[]` | No       | Required for task-type items. Ignored for content-type items. |
 
 #### Database objects touched
 
+**`course_enrollments` + `course_items` + `meta_assignments` tables**
+- Verify enrollment, resolve item's meta_assignment for type/taskId/passingPercentage.
+
+**`attempts` table**
+- Query for the latest in-progress attempt by `(enrollment_id, item_id, type='CourseItem', status='In Progress')`.
+- Update with: `status`, `marks`, `percentage_score`, `answers`, `completed_at`.
+
+**`tasks` + `task_questions` + `questions` + `question_options` tables**
+- For task-type items: resolve the task, question set, and correct options for scoring.
+
 **`course_enrollments` table**
-- Query by `id` = `enrollment_id` to confirm enrollment and get `course_id`.
-
-**`course_items` table**
-- Query by `id` = `item_id` to confirm the item and determine its `type`.
-
-**`enrollment_item_progress` table**
-- Query for the progress row by `(enrollment_id, item_id)`.
-- Update with:
-  - `status`: `"Completed"` if passed or content-type, `"Failed"` if task-type and not passed.
-  - `submitted_answers`: JSON containing the submitted answers (for task-type).
-  - `marks`: calculated score (for task-type), `null` for content-type.
-  - `percentage_score`: `(marks / max_marks) * 100` (for task-type), `null` for content-type.
-  - `qualified`: `true` if passed or content-type, `false` if failed.
-
-**`tasks` table**
-- If task-type, query by `id` = item's `task_id` to get task metadata (passing percentage, max marks).
-
-**`task_questions` + `question_options` tables**
-- If task-type, query to get all questions and their correct options for scoring.
+- If the item fails, update `status = 'Failed'`.
 
 #### Data transformations
-- Scoring follows the `docs/flows/quiz-scoring.md` flow for objective quiz questions.
-- Content-type items are marked completed with no scoring.
+- Scoring follows `docs/flows/quiz-scoring.md`.
+- `passing_percentage` comes from `meta_assignments` (NOT NULL for Task type).
+- Content items flip the attempt status to `Completed` with no scoring.
 
 #### Response contract
-- `200 OK` - Returns the updated `EnrollmentItemProgressSchema` object.
-- `404 Not Found` - `{ message: "Enrollment or item not found" }` if either does not exist.
-- `422 Unprocessable Entity` - If the item is not in `"In Progress"` status, or task-type answers are missing/invalid.
+- `200 OK` - Returns the updated `AttemptSchema`.
+- `404 Not Found` - `{ message: "Enrollment or item not found" }`.
+- `422 Unprocessable Entity` - If the item is not in progress or task-type answers are missing/invalid.
 
 ---
 
 ## `POST /v1/course/reassign/{enrollment_id}`
 
 ### Purpose
-Re-assign an existing course to its assignee.
+Re-assign an existing course enrollment to its trainee after failure.
 
 ### What the route does
 1. Validates the `enrollment_id` path parameter.
 2. Finds the enrollment by ID.
-3. Verifies the item's progress status is `"Failed"`.
-4. Creates a new course enrollment row for the assignee with the same course id and other enrollment parameters.
+3. Verifies the enrollment is in `"Failed"` status.
+4. Creates a new `course_enrollments` row for the trainee with the same `course_id`, incrementing `reassigned_index`.
 5. Returns success.
 
-### How it does it
-
-#### Request body schema
-No request body.
-
-#### Database objects touched
-
-**`course_enrollments` table**
-- Query by `id` = `enrollment_id` to get the original enrollment details.
-- Insert a new row copying everything from the previous enrollment and incrementing `reassigned_index` by 1.
-
-#### Data transformations
-- The only transformation is the incrementing of the `reassigned_index`.
-
 #### Response contract
-- `201 Created` - Empty body. Sucessfully reassigned.
-- `404 Not Found` - `{ message: "Enrollment not found" }` if the enrollment does not exist.
-- `422 Unprocessable Entity` - Zod validation failure.
+- `201 Created` - Empty body.
+- `404 Not Found` - `{ message: "Enrollment not found" }`.
+- `422 Unprocessable Entity` - If the enrollment is not in `"Failed"` status.

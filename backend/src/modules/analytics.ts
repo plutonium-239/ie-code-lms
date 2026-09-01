@@ -1,4 +1,5 @@
 import {
+    analyzedAttemptSchema,
     getBatchAttemptsSpec,
     getBatchBottlenecksSpec,
     getBatchSummarySpec,
@@ -6,17 +7,18 @@ import {
     getTraineeOverviewSpec,
 } from "@lms/shared/spec/analytics.spec";
 import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { tags } from "../db/schema/content_questions.ts";
 import { questionTags, taskQuestions, userProcesses } from "../db/schema/jointables.ts";
 import {
-    assignmentResponses,
     assignments,
+    attempts,
     courseEnrollments,
     courseItems,
     courses,
-    enrollmentItemProgress,
+    metaAssignments,
     tasks,
 } from "../db/schema/tasks_assignments_courses.ts";
 import { batches } from "../db/schema/users_processes.ts";
@@ -43,13 +45,11 @@ async function getTaskTags(taskId: string): Promise<string[]> {
     return [...new Set(rows.map(r => r.name))];
 }
 
-// Verify the batch exists, return the batch row (which carries process_id). Returns null if not found.
 async function getBatch(batchId: string) {
     const [batch] = await db.select().from(batches).where(eq(batches.id, batchId)).limit(1);
     return batch ?? null;
 }
 
-// Resolve the set of trainee user IDs enrolled in a batch.
 async function getBatchTraineeIds(batchId: string): Promise<string[]> {
     const rows = await db
         .select({ userId: userProcesses.userId })
@@ -64,7 +64,6 @@ async function getBatchTraineeIds(batchId: string): Promise<string[]> {
     return rows.map(r => r.userId);
 }
 
-// Verify the trainee exists and is enrolled in the batch.
 async function verifyTraineeInBatch(batchId: string, traineeId: string): Promise<boolean> {
     const [row] = await db
         .select({ userId: userProcesses.userId })
@@ -98,33 +97,49 @@ const getBatchSummaryHandler: SafeRouteHandler<typeof getBatchSummarySpec> = asy
         );
     }
 
-    const [assignmentRows, responseRows, enrollmentRows] = await Promise.all([
+    const [assignmentRows, attemptRows, enrollmentRows] = await Promise.all([
         db
             .select()
             .from(assignments)
-            .where(and(eq(assignments.processId, processId), inArray(assignments.assigneeId, traineeIds))),
+            .where(and(eq(assignments.processId, processId), inArray(assignments.traineeId, traineeIds))),
         db
             .select()
-            .from(assignmentResponses)
-            .where(
-                and(eq(assignmentResponses.processId, processId), inArray(assignmentResponses.traineeId, traineeIds)),
-            ),
+            .from(attempts)
+            .where(and(eq(attempts.type, "Assignment"), inArray(attempts.assignmentId, []))),
         db
             .select()
             .from(courseEnrollments)
             .where(and(eq(courseEnrollments.processId, processId), inArray(courseEnrollments.traineeId, traineeIds))),
     ]);
 
-    // assignmentId → latest completion date / interaction date from responses
+    // Fetch assignment→metaAssignment mapping for due_date/type/title
+    const metaIds = assignmentRows.map(a => a.metaAssignmentId);
+    const metaRows = metaIds.length
+        ? await db.select().from(metaAssignments).where(inArray(metaAssignments.id, metaIds))
+        : [];
+    const metaMap = new Map(metaRows.map(m => [m.id, m]));
+
+    // Fetch attempts for these assignments
+    const assignmentIds = assignmentRows.map(a => a.id);
+    const assignmentAttemptRows = assignmentIds.length
+        ? await db
+              .select()
+              .from(attempts)
+              .where(and(eq(attempts.type, "Assignment"), inArray(attempts.assignmentId, assignmentIds)))
+        : [];
+
+    // assignmentId → latest completion date / interaction date from attempts
     const completionDateMap = new Map<string, Date>();
-    const lastResponseDateMap = new Map<string, Date>();
-    for (const r of responseRows) {
-        if (r.completionDate) {
-            const existing = completionDateMap.get(r.assignmentId);
-            if (!existing || r.completionDate > existing) completionDateMap.set(r.assignmentId, r.completionDate);
+    const lastAttemptDateMap = new Map<string, Date>();
+    for (const a of assignmentAttemptRows) {
+        if (a.assignmentId && a.completedAt) {
+            const existing = completionDateMap.get(a.assignmentId);
+            if (!existing || a.completedAt > existing) completionDateMap.set(a.assignmentId, a.completedAt);
         }
-        const existingDate = lastResponseDateMap.get(r.assignmentId);
-        if (!existingDate || r.createdAt > existingDate) lastResponseDateMap.set(r.assignmentId, r.createdAt);
+        if (a.assignmentId) {
+            const existingDate = lastAttemptDateMap.get(a.assignmentId);
+            if (!existingDate || a.createdAt > existingDate) lastAttemptDateMap.set(a.assignmentId, a.createdAt);
+        }
     }
 
     let onTrack = 0,
@@ -138,36 +153,49 @@ const getBatchSummaryHandler: SafeRouteHandler<typeof getBatchSummarySpec> = asy
     const now = new Date();
 
     for (const assignment of assignmentRows) {
+        const meta = metaMap.get(assignment.metaAssignmentId);
         if (assignment.status === "Completed") {
             const completedAt = completionDateMap.get(assignment.id);
-            if (completedAt) {
-                const daysEarly = differenceInDays(assignment.dueDate, completedAt);
+            if (completedAt && meta) {
+                const daysEarly = differenceInDays(meta.dueDate, completedAt);
                 if (daysEarly >= 3) ahead++;
                 else onTrack++;
             } else {
                 onTrack++;
             }
-        } else if (now > assignment.dueDate) {
+        } else if (meta && now > meta.dueDate) {
             behind++;
         }
 
-        const lastInteractedDate = lastResponseDateMap.get(assignment.id) ?? assignment.updatedAt;
-        if (lastInteractedDate >= sevenDaysAgo) activeAssignees.add(assignment.assigneeId);
+        const lastInteractedDate = lastAttemptDateMap.get(assignment.id) ?? assignment.updatedAt;
+        if (lastInteractedDate >= sevenDaysAgo) activeAssignees.add(assignment.traineeId);
 
-        if (assignment.type === "Content") {
+        if (meta?.type === "Content") {
             countTotalContent++;
             if (assignment.status === "Completed") countCompletedContent++;
         }
     }
 
     const enrollmentIds = enrollmentRows.map(e => e.id);
-    const itemProgressRows =
+    const courseAttemptRows =
         enrollmentIds.length > 0
             ? await db
                   .select()
-                  .from(enrollmentItemProgress)
-                  .where(inArray(enrollmentItemProgress.enrollmentId, enrollmentIds))
+                  .from(attempts)
+                  .where(and(eq(attempts.type, "CourseItem"), inArray(attempts.enrollmentId, enrollmentIds)))
             : [];
+
+    // Fetch item→metaAssignment mapping for type
+    const courseItemIds = courseAttemptRows.map(a => a.itemId).filter(Boolean) as string[];
+    const itemRows = courseItemIds.length
+        ? await db.select().from(courseItems).where(inArray(courseItems.id, courseItemIds))
+        : [];
+    const itemMetaIds = itemRows.map(i => i.metaAssignmentId);
+    const itemMetaRows = itemMetaIds.length
+        ? await db.select().from(metaAssignments).where(inArray(metaAssignments.id, itemMetaIds))
+        : [];
+    const itemMetaMap = new Map(itemMetaRows.map(m => [m.id, m]));
+    const itemMap = new Map(itemRows.map(i => [i.id, i]));
 
     for (const enrollment of enrollmentRows) {
         const traineeId = enrollment.traineeId;
@@ -177,10 +205,12 @@ const getBatchSummaryHandler: SafeRouteHandler<typeof getBatchSummarySpec> = asy
 
         if (enrollment.updatedAt >= sevenDaysAgo) activeAssignees.add(traineeId);
 
-        for (const item of itemProgressRows.filter(i => i.enrollmentId === enrollment.id)) {
-            if (item.type === "Content") {
+        for (const attempt of courseAttemptRows.filter(a => a.enrollmentId === enrollment.id)) {
+            const item = attempt.itemId ? itemMap.get(attempt.itemId) : null;
+            const meta = item ? itemMetaMap.get(item.metaAssignmentId) : null;
+            if (meta?.type === "Content") {
                 countTotalContent++;
-                if (item.status === "Completed") countCompletedContent++;
+                if (attempt.status === "Completed") countCompletedContent++;
             }
         }
     }
@@ -209,29 +239,40 @@ const getBatchBottlenecksHandler: SafeRouteHandler<typeof getBatchBottlenecksSpe
     const traineeIds = await getBatchTraineeIds(batch_id);
     if (traineeIds.length === 0) return c.json([], 200);
 
-    const [assignmentRows, responseRows, enrollmentRows] = await Promise.all([
+    const [assignmentRows, enrollmentRows] = await Promise.all([
         db
             .select()
             .from(assignments)
-            .where(and(eq(assignments.processId, processId), inArray(assignments.assigneeId, traineeIds))),
-        db
-            .select()
-            .from(assignmentResponses)
-            .where(
-                and(eq(assignmentResponses.processId, processId), inArray(assignmentResponses.traineeId, traineeIds)),
-            ),
+            .where(and(eq(assignments.processId, processId), inArray(assignments.traineeId, traineeIds))),
         db
             .select()
             .from(courseEnrollments)
             .where(and(eq(courseEnrollments.processId, processId), inArray(courseEnrollments.traineeId, traineeIds))),
     ]);
 
-    // assignmentId → latest response (by attempt number)
-    const latestResponseMap = new Map<string, (typeof assignmentResponses.$inferSelect)[]>();
-    for (const r of responseRows) {
-        const arr = latestResponseMap.get(r.assignmentId) ?? [];
-        arr.push(r);
-        latestResponseMap.set(r.assignmentId, arr);
+    // Fetch meta for all assignments
+    const metaIds = assignmentRows.map(a => a.metaAssignmentId);
+    const metaRows = metaIds.length
+        ? await db.select().from(metaAssignments).where(inArray(metaAssignments.id, metaIds))
+        : [];
+    const metaMap = new Map(metaRows.map(m => [m.id, m]));
+
+    // Fetch attempts for these assignments
+    const assignmentIds = assignmentRows.map(a => a.id);
+    const assignmentAttemptRows = assignmentIds.length
+        ? await db
+              .select()
+              .from(attempts)
+              .where(and(eq(attempts.type, "Assignment"), inArray(attempts.assignmentId, assignmentIds)))
+        : [];
+
+    // assignmentId → attempts
+    const attemptsByAssignment = new Map<string, typeof assignmentAttemptRows>();
+    for (const a of assignmentAttemptRows) {
+        if (!a.assignmentId) continue;
+        const arr = attemptsByAssignment.get(a.assignmentId) ?? [];
+        arr.push(a);
+        attemptsByAssignment.set(a.assignmentId, arr);
     }
 
     const groups: Record<
@@ -247,40 +288,44 @@ const getBatchBottlenecksHandler: SafeRouteHandler<typeof getBatchBottlenecksSpe
     > = {};
 
     for (const assignment of assignmentRows) {
-        const name = assignment.title || "Unknown";
+        const meta = metaMap.get(assignment.metaAssignmentId);
+        const name = meta?.title || "Unknown";
         if (!groups[name]) {
             groups[name] = { timeSum: 0, timeCount: 0, scoreSum: 0, scoreCount: 0, failureCount: 0, totalCount: 0 };
         }
         const g = groups[name];
         g.totalCount++;
 
-        const responses = latestResponseMap.get(assignment.id) ?? [];
-        const latestResponse = responses.reduce((max, r) => (r.attempt > (max?.attempt ?? 0) ? r : max), responses[0]);
+        const attempts = attemptsByAssignment.get(assignment.id) ?? [];
+        const latestAttempt = attempts.reduce(
+            (max, a) => (a.attemptNumber > (max?.attemptNumber ?? 0) ? a : max),
+            attempts[0],
+        );
 
-        if (latestResponse?.completionDate) {
-            const daysTaken = differenceInDays(latestResponse.completionDate, assignment.createdAt);
+        if (latestAttempt?.completedAt) {
+            const daysTaken = differenceInDays(latestAttempt.completedAt, assignment.createdAt);
             g.timeSum += daysTaken;
             g.timeCount++;
         }
 
-        if (assignment.type === "Task" && latestResponse?.marks != null) {
-            g.scoreSum += latestResponse.marks;
+        if (meta?.type === "Task" && latestAttempt?.marks != null) {
+            g.scoreSum += latestAttempt.marks;
             g.scoreCount++;
         }
 
-        if ((latestResponse?.attempt ?? 0) > 1 || latestResponse?.passed === false) {
+        if ((latestAttempt?.attemptNumber ?? 0) > 1 || latestAttempt?.status === "Failed") {
             g.failureCount++;
         }
     }
 
     // Course enrollment items
     const enrollmentIds = enrollmentRows.map(e => e.id);
-    const itemProgressRows =
+    const courseAttemptRows =
         enrollmentIds.length > 0
             ? await db
                   .select()
-                  .from(enrollmentItemProgress)
-                  .where(inArray(enrollmentItemProgress.enrollmentId, enrollmentIds))
+                  .from(attempts)
+                  .where(and(eq(attempts.type, "CourseItem"), inArray(attempts.enrollmentId, enrollmentIds)))
             : [];
 
     const courseIds = enrollmentRows.map(e => e.courseId);
@@ -288,9 +333,23 @@ const getBatchBottlenecksHandler: SafeRouteHandler<typeof getBatchBottlenecksSpe
         courseIds.length > 0 ? await db.select().from(courses).where(inArray(courses.id, courseIds)) : [];
     const courseTitleMap = new Map(courseRows.map(c => [c.id, c.title]));
 
+    // Fetch item→meta mapping
+    const courseItemIds = courseAttemptRows.map(a => a.itemId).filter(Boolean) as string[];
+    const itemRows = courseItemIds.length
+        ? await db.select().from(courseItems).where(inArray(courseItems.id, courseItemIds))
+        : [];
+    const itemMetaIds = itemRows.map(i => i.metaAssignmentId);
+    const itemMetaRows = itemMetaIds.length
+        ? await db.select().from(metaAssignments).where(inArray(metaAssignments.id, itemMetaIds))
+        : [];
+    const itemMetaMap = new Map(itemMetaRows.map(m => [m.id, m]));
+    const itemMap = new Map(itemRows.map(i => [i.id, i]));
+
     for (const enrollment of enrollmentRows) {
         const courseTitle = courseTitleMap.get(enrollment.courseId) ?? "Unknown Course";
-        for (const item of itemProgressRows.filter(i => i.enrollmentId === enrollment.id)) {
+        for (const attempt of courseAttemptRows.filter(a => a.enrollmentId === enrollment.id)) {
+            const item = attempt.itemId ? itemMap.get(attempt.itemId) : null;
+            const meta = item ? itemMetaMap.get(item.metaAssignmentId) : null;
             const itemName = `${courseTitle} - Item`;
             if (!groups[itemName]) {
                 groups[itemName] = {
@@ -305,19 +364,18 @@ const getBatchBottlenecksHandler: SafeRouteHandler<typeof getBatchBottlenecksSpe
             const g = groups[itemName];
             g.totalCount++;
 
-            // No item-level completion date; use enrollment updatedAt as proxy
-            if (item.status === "Completed" || item.status === "Failed") {
+            if (attempt.status === "Completed" || attempt.status === "Failed") {
                 const daysTaken = differenceInDays(enrollment.updatedAt, enrollment.createdAt);
                 g.timeSum += daysTaken;
                 g.timeCount++;
             }
 
-            if (item.type === "Task" && item.marks != null) {
-                g.scoreSum += item.marks;
+            if (meta?.type === "Task" && attempt.marks != null) {
+                g.scoreSum += attempt.marks;
                 g.scoreCount++;
             }
 
-            if ((item.attempt ?? 0) > 1 || item.status === "Failed") {
+            if ((attempt.attemptNumber ?? 0) > 1 || attempt.status === "Failed") {
                 g.failureCount++;
             }
         }
@@ -348,39 +406,44 @@ const getBatchAttemptsHandler: SafeRouteHandler<typeof getBatchAttemptsSpec> = a
     const traineeIds = await getBatchTraineeIds(batch_id);
     if (traineeIds.length === 0) return c.json({ attempts: [], tasks: [], total: 0 }, 200);
 
-    // Assignment quiz attempts
+    // Assignment quiz attempts: attempts → assignments → metaAssignments → tasks
     const assignmentAttemptRows = await db
-        .select({ response: assignmentResponses, assignment: assignments, task: tasks })
-        .from(assignmentResponses)
-        .innerJoin(assignments, eq(assignmentResponses.assignmentId, assignments.id))
-        .leftJoin(tasks, eq(assignments.taskId, tasks.id))
+        .select({ attempt: attempts, assignment: assignments, metaAssignment: metaAssignments, task: tasks })
+        .from(attempts)
+        .innerJoin(assignments, eq(attempts.assignmentId, assignments.id))
+        .innerJoin(metaAssignments, eq(assignments.metaAssignmentId, metaAssignments.id))
+        .leftJoin(tasks, eq(metaAssignments.taskId, tasks.id))
         .where(
             and(
-                eq(assignmentResponses.processId, processId),
-                inArray(assignmentResponses.traineeId, traineeIds),
-                eq(assignments.type, "Task"),
+                eq(attempts.type, "Assignment"),
+                eq(assignments.processId, processId),
+                inArray(assignments.traineeId, traineeIds),
+                eq(metaAssignments.type, "Task"),
             ),
         );
 
-    // Course item quiz attempts
+    // Course item quiz attempts: attempts → courseEnrollments → courseItems → metaAssignments → tasks
     const courseAttemptRows = await db
         .select({
-            progress: enrollmentItemProgress,
+            attempt: attempts,
             enrollment: courseEnrollments,
             course: courses,
             item: courseItems,
+            metaAssignment: metaAssignments,
             task: tasks,
         })
-        .from(enrollmentItemProgress)
-        .innerJoin(courseEnrollments, eq(enrollmentItemProgress.enrollmentId, courseEnrollments.id))
-        .innerJoin(courseItems, eq(enrollmentItemProgress.itemId, courseItems.id))
+        .from(attempts)
+        .innerJoin(courseEnrollments, eq(attempts.enrollmentId, courseEnrollments.id))
+        .innerJoin(courseItems, eq(attempts.itemId, courseItems.id))
+        .innerJoin(metaAssignments, eq(courseItems.metaAssignmentId, metaAssignments.id))
         .leftJoin(courses, eq(courseEnrollments.courseId, courses.id))
-        .leftJoin(tasks, eq(courseItems.taskId, tasks.id))
+        .leftJoin(tasks, eq(metaAssignments.taskId, tasks.id))
         .where(
             and(
+                eq(attempts.type, "CourseItem"),
                 eq(courseEnrollments.processId, processId),
                 inArray(courseEnrollments.traineeId, traineeIds),
-                eq(enrollmentItemProgress.type, "Task"),
+                eq(metaAssignments.type, "Task"),
             ),
         );
 
@@ -393,55 +456,64 @@ const getBatchAttemptsHandler: SafeRouteHandler<typeof getBatchAttemptsSpec> = a
         taskTagsMap.set(taskId, await getTaskTags(taskId));
     }
 
-    const attempts = [];
+    const attemptList: z.infer<typeof analyzedAttemptSchema>[] = [];
     const taskScores: Record<string, { title: string; scores: number[] }> = {};
 
-    for (const { response, assignment, task } of assignmentAttemptRows) {
+    for (const { attempt, assignment, metaAssignment, task } of assignmentAttemptRows) {
         if (!task) continue;
 
-        attempts.push({
-            assignmentId: response.assignmentId,
+        attemptList.push({
+            id: attempt.id,
+            type: "Assignment",
+            attemptNumber: attempt.attemptNumber,
+            status: attempt.status,
+            completedAt: attempt.completedAt?.toISOString() ?? null,
+            marks: attempt.marks!,
+            percentageScore: attempt.percentageScore ? Number(attempt.percentageScore) : null,
+            createdAt: attempt.createdAt.toISOString(),
+            updatedAt: attempt.updatedAt.toISOString(),
             taskId: task.id,
-            title: assignment.title || task.title || "Unknown",
-            isPractice: assignment.isPractice ?? undefined,
-            partOf: "Assignment",
+            title: metaAssignment.title || task.title || "Unknown",
+            sourceTitle: metaAssignment.title || "Unknown",
+            isPractice: metaAssignment.isPractice ?? undefined,
             tags: taskTagsMap.get(task.id) ?? [],
-            score: response.marks,
-            maxMarks: task.maxMarks ?? undefined,
             passingPercentage: task.passingPercentage ?? undefined,
-            attempt: response.attempt,
-            lastAttemptDate: response.createdAt.toISOString(),
-            traineeId: response.traineeId,
+            maxMarks: task.maxMarks ?? undefined,
+            traineeId: assignment.traineeId,
         });
 
-        // Only Test-mode attempts contribute to avgScore
-        if (assignment.isPractice !== true) {
+        if (metaAssignment.isPractice !== true) {
             if (!taskScores[task.id]) taskScores[task.id] = { title: task.title, scores: [] };
-            taskScores[task.id].scores.push(response.marks);
+            if (attempt.marks != null) taskScores[task.id].scores.push(attempt.marks);
         }
     }
 
-    for (const { progress, enrollment, course, item, task } of courseAttemptRows) {
+    for (const { attempt, enrollment, course, metaAssignment, task } of courseAttemptRows) {
         if (!task) continue;
-        if ((progress.attempt ?? 0) === 0) continue;
 
-        attempts.push({
+        attemptList.push({
+            id: attempt.id,
+            type: "CourseItem",
+            attemptNumber: attempt.attemptNumber,
+            status: attempt.status,
+            completedAt: attempt.completedAt?.toISOString() ?? null,
+            marks: attempt.marks!,
+            percentageScore: attempt.percentageScore ? Number(attempt.percentageScore) : null,
+            createdAt: attempt.createdAt.toISOString(),
+            updatedAt: attempt.updatedAt.toISOString(),
             taskId: task.id,
             title: task.title,
-            isPractice: item.isPractice ?? undefined,
-            partOf: `Course ${course?.title ?? "Unknown"}`,
+            sourceTitle: course?.title ?? "Unknown",
+            isPractice: metaAssignment.isPractice ?? undefined,
             tags: taskTagsMap.get(task.id) ?? [],
-            score: progress.marks ?? 0,
-            maxMarks: task.maxMarks ?? undefined,
             passingPercentage: task.passingPercentage ?? undefined,
-            attempt: progress.attempt,
-            lastAttemptDate: progress.createdAt.toISOString(),
+            maxMarks: task.maxMarks ?? undefined,
             traineeId: enrollment.traineeId,
         });
 
-        if (item.isPractice !== true && progress.marks != null) {
+        if (metaAssignment.isPractice !== true && attempt.marks != null) {
             if (!taskScores[task.id]) taskScores[task.id] = { title: task.title, scores: [] };
-            taskScores[task.id].scores.push(progress.marks);
+            taskScores[task.id].scores.push(attempt.marks);
         }
     }
 
@@ -451,12 +523,11 @@ const getBatchAttemptsHandler: SafeRouteHandler<typeof getBatchAttemptsSpec> = a
         avgScore: round(data.scores.reduce((a, b) => a + b, 0) / data.scores.length, 2),
     }));
 
-    // Paginate attempts (tasks is returned in full)
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const offset = (page - 1) * limit;
-    const total = attempts.length;
-    const paginatedAttempts = attempts.slice(offset, offset + limit);
+    const total = attemptList.length;
+    const paginatedAttempts = attemptList.slice(offset, offset + limit);
 
     return c.json({ attempts: paginatedAttempts, tasks: tasksAggregate, total }, 200);
 };
@@ -480,20 +551,27 @@ const getTraineeOverviewHandler: SafeRouteHandler<typeof getTraineeOverviewSpec>
         db
             .select()
             .from(assignments)
-            .where(and(eq(assignments.processId, processId), eq(assignments.assigneeId, trainee_id))),
+            .where(and(eq(assignments.processId, processId), eq(assignments.traineeId, trainee_id))),
         db
             .select()
             .from(courseEnrollments)
             .where(and(eq(courseEnrollments.processId, processId), eq(courseEnrollments.traineeId, trainee_id))),
     ]);
 
+    // Fetch meta for due date checks
+    const metaIds = assignmentRows.map(a => a.metaAssignmentId);
+    const metaRows = metaIds.length
+        ? await db.select().from(metaAssignments).where(inArray(metaAssignments.id, metaIds))
+        : [];
+    const metaMap = new Map(metaRows.map(m => [m.id, m]));
+
     const enrollmentIds = enrollmentRows.map(e => e.id);
-    const itemProgressRows =
+    const courseAttemptRows =
         enrollmentIds.length > 0
             ? await db
                   .select()
-                  .from(enrollmentItemProgress)
-                  .where(inArray(enrollmentItemProgress.enrollmentId, enrollmentIds))
+                  .from(attempts)
+                  .where(and(eq(attempts.type, "CourseItem"), inArray(attempts.enrollmentId, enrollmentIds)))
             : [];
 
     const assignmentTotal = assignmentRows.length;
@@ -501,9 +579,9 @@ const getTraineeOverviewHandler: SafeRouteHandler<typeof getTraineeOverviewSpec>
 
     let courseItemTotal = 0;
     let courseItemCompleted = 0;
-    for (const item of itemProgressRows) {
+    for (const attempt of courseAttemptRows) {
         courseItemTotal++;
-        if (item.status === "Completed") courseItemCompleted++;
+        if (attempt.status === "Completed") courseItemCompleted++;
     }
 
     const total = assignmentTotal + courseItemTotal;
@@ -511,10 +589,14 @@ const getTraineeOverviewHandler: SafeRouteHandler<typeof getTraineeOverviewSpec>
     const completionPercentage = total > 0 ? round((completed / total) * 100, 1) : 0;
 
     const now = new Date();
-    const assignmentBehind = assignmentRows.some(a => a.status !== "Completed" && now > a.dueDate);
+    const assignmentBehind = assignmentRows.some(a => {
+        if (a.status === "Completed") return false;
+        const meta = metaMap.get(a.metaAssignmentId);
+        return meta ? now > meta.dueDate : false;
+    });
     const courseBehind = enrollmentRows.some(enrollment => {
         if (enrollment.status === "Completed") return false;
-        return itemProgressRows.filter(i => i.enrollmentId === enrollment.id).some(i => i.status === "Failed");
+        return courseAttemptRows.filter(a => a.enrollmentId === enrollment.id).some(a => a.status === "Failed");
     });
 
     return c.json({ completionPercentage, status: assignmentBehind || courseBehind ? "Behind" : "On Track" }, 200);
@@ -538,37 +620,42 @@ const getTraineeAttemptsTimelineHandler: SafeRouteHandler<typeof getTraineeAttem
 
     // Assignment quiz attempts (batch-wide, for per-task averages)
     const assignmentAttemptRows = await db
-        .select({ response: assignmentResponses, assignment: assignments, task: tasks })
-        .from(assignmentResponses)
-        .innerJoin(assignments, eq(assignmentResponses.assignmentId, assignments.id))
-        .leftJoin(tasks, eq(assignments.taskId, tasks.id))
+        .select({ attempt: attempts, assignment: assignments, metaAssignment: metaAssignments, task: tasks })
+        .from(attempts)
+        .innerJoin(assignments, eq(attempts.assignmentId, assignments.id))
+        .innerJoin(metaAssignments, eq(assignments.metaAssignmentId, metaAssignments.id))
+        .leftJoin(tasks, eq(metaAssignments.taskId, tasks.id))
         .where(
             and(
-                eq(assignmentResponses.processId, processId),
-                inArray(assignmentResponses.traineeId, traineeIds),
-                eq(assignments.type, "Task"),
+                eq(attempts.type, "Assignment"),
+                eq(assignments.processId, processId),
+                inArray(assignments.traineeId, traineeIds),
+                eq(metaAssignments.type, "Task"),
             ),
         );
 
     // Course item quiz attempts (batch-wide)
     const courseAttemptRows = await db
         .select({
-            progress: enrollmentItemProgress,
+            attempt: attempts,
             enrollment: courseEnrollments,
             course: courses,
             item: courseItems,
+            metaAssignment: metaAssignments,
             task: tasks,
         })
-        .from(enrollmentItemProgress)
-        .innerJoin(courseEnrollments, eq(enrollmentItemProgress.enrollmentId, courseEnrollments.id))
-        .innerJoin(courseItems, eq(enrollmentItemProgress.itemId, courseItems.id))
+        .from(attempts)
+        .innerJoin(courseEnrollments, eq(attempts.enrollmentId, courseEnrollments.id))
+        .innerJoin(courseItems, eq(attempts.itemId, courseItems.id))
+        .innerJoin(metaAssignments, eq(courseItems.metaAssignmentId, metaAssignments.id))
         .leftJoin(courses, eq(courseEnrollments.courseId, courses.id))
-        .leftJoin(tasks, eq(courseItems.taskId, tasks.id))
+        .leftJoin(tasks, eq(metaAssignments.taskId, tasks.id))
         .where(
             and(
+                eq(attempts.type, "CourseItem"),
                 eq(courseEnrollments.processId, processId),
                 inArray(courseEnrollments.traineeId, traineeIds),
-                eq(enrollmentItemProgress.type, "Task"),
+                eq(metaAssignments.type, "Task"),
             ),
         );
 
@@ -581,54 +668,64 @@ const getTraineeAttemptsTimelineHandler: SafeRouteHandler<typeof getTraineeAttem
         taskTagsMap.set(taskId, await getTaskTags(taskId));
     }
 
-    const attempts = [];
+    const attemptList: z.infer<typeof analyzedAttemptSchema>[] = [];
     const taskScores: Record<string, { title: string; scores: number[] }> = {};
 
-    for (const { response, assignment, task } of assignmentAttemptRows) {
+    for (const { attempt, assignment, metaAssignment, task } of assignmentAttemptRows) {
         if (!task) continue;
 
-        attempts.push({
-            assignmentId: response.assignmentId,
+        attemptList.push({
+            id: attempt.id,
+            type: "Assignment",
+            attemptNumber: attempt.attemptNumber,
+            status: attempt.status,
+            completedAt: attempt.completedAt?.toISOString() ?? null,
+            marks: attempt.marks!,
+            percentageScore: attempt.percentageScore ? Number(attempt.percentageScore) : null,
+            createdAt: attempt.createdAt.toISOString(),
+            updatedAt: attempt.updatedAt.toISOString(),
             taskId: task.id,
-            title: assignment.title || task.title || "Unknown",
-            isPractice: assignment.isPractice ?? undefined,
-            partOf: "Assignment",
+            title: metaAssignment.title || task.title || "Unknown",
+            sourceTitle: metaAssignment.title || "Unknown",
+            isPractice: metaAssignment.isPractice ?? undefined,
             tags: taskTagsMap.get(task.id) ?? [],
-            score: response.marks,
-            maxMarks: task.maxMarks ?? undefined,
             passingPercentage: task.passingPercentage ?? undefined,
-            attempt: response.attempt,
-            lastAttemptDate: response.createdAt.toISOString(),
-            traineeId: response.traineeId,
+            maxMarks: task.maxMarks ?? undefined,
+            traineeId: assignment.traineeId,
         });
 
-        if (assignment.isPractice !== true) {
+        if (metaAssignment.isPractice !== true) {
             if (!taskScores[task.id]) taskScores[task.id] = { title: task.title, scores: [] };
-            taskScores[task.id].scores.push(response.marks);
+            if (attempt.marks != null) taskScores[task.id].scores.push(attempt.marks);
         }
     }
 
-    for (const { progress, enrollment, course, item, task } of courseAttemptRows) {
+    for (const { attempt, enrollment, course, metaAssignment, task } of courseAttemptRows) {
         if (!task) continue;
-        if ((progress.attempt ?? 0) === 0) continue;
 
-        attempts.push({
+        attemptList.push({
+            id: attempt.id,
+            type: "CourseItem",
+            attemptNumber: attempt.attemptNumber,
+            status: attempt.status,
+            completedAt: attempt.completedAt?.toISOString() ?? null,
+            marks: attempt.marks!,
+            percentageScore: attempt.percentageScore ? Number(attempt.percentageScore) : null,
+            createdAt: attempt.createdAt.toISOString(),
+            updatedAt: attempt.updatedAt.toISOString(),
             taskId: task.id,
             title: task.title,
-            isPractice: item.isPractice ?? undefined,
-            partOf: `Course ${course?.title ?? "Unknown"}`,
+            sourceTitle: course?.title ?? "Unknown",
+            isPractice: metaAssignment.isPractice ?? undefined,
             tags: taskTagsMap.get(task.id) ?? [],
-            score: progress.marks ?? 0,
-            maxMarks: task.maxMarks ?? undefined,
             passingPercentage: task.passingPercentage ?? undefined,
-            attempt: progress.attempt,
-            lastAttemptDate: progress.createdAt.toISOString(),
+            maxMarks: task.maxMarks ?? undefined,
             traineeId: enrollment.traineeId,
         });
 
-        if (item.isPractice !== true && progress.marks != null) {
+        if (metaAssignment.isPractice !== true && attempt.marks != null) {
             if (!taskScores[task.id]) taskScores[task.id] = { title: task.title, scores: [] };
-            taskScores[task.id].scores.push(progress.marks);
+            taskScores[task.id].scores.push(attempt.marks);
         }
     }
 
@@ -638,8 +735,7 @@ const getTraineeAttemptsTimelineHandler: SafeRouteHandler<typeof getTraineeAttem
         avgScore: round(data.scores.reduce((a, b) => a + b, 0) / data.scores.length, 2),
     }));
 
-    // Filter attempts to just this trainee
-    const traineeAttempts = attempts.filter(a => a.traineeId === trainee_id);
+    const traineeAttempts = attemptList.filter(a => a.traineeId === trainee_id);
 
     return c.json({ attempts: traineeAttempts, tasks: tasksAggregate, total: traineeAttempts.length }, 200);
 };

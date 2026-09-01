@@ -96,7 +96,10 @@ export const getAssignmentsByProcessSpec = createRoute({
     method: "get",
     path: "/process/{process_id}",
     tags: [APITags.Assignments.name],
-    request: { params: z.object({ process_id: z.uuid() }) },
+    request: {
+        params: z.object({ process_id: z.uuid() }),
+        query: z.object({ meta_assignment_id: z.uuid().optional() }),
+    },
     responses: {
         200: {
             content: { "application/json": { schema: AssignmentSchema.array() } },

@@ -3,7 +3,6 @@ import {
     checkCourseTitleSpec,
     CourseSchema,
     createCourseSpec,
-    EnrollmentItemProgressSchema,
     EnrollmentSchema,
     getAllCoursesSpec,
     getAssigneeListSpec,
@@ -17,23 +16,25 @@ import {
     submitCourseItemSpec,
     updateCourseSpec,
 } from "@lms/shared/spec/course.spec";
-import { and, eq, inArray, sum } from "drizzle-orm";
+import { and, desc, eq, inArray, max, sum } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents, questionOptions, questions } from "../db/schema/content_questions.ts";
 import { taskQuestions, userProcesses } from "../db/schema/jointables.ts";
 import {
+    attempts,
     courseEnrollments,
     courseItems,
     courseModules,
     courses,
-    enrollmentItemProgress,
+    metaAssignments,
     tasks,
 } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
 import { isTrainerOrAdmin } from "../utils/general.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { buildMetaInsert, mapAttempt, mapMetaAssignment } from "./assignment.ts";
 
 export const courseAPI = new SafeOpenAPIHono();
 
@@ -62,8 +63,15 @@ async function getCourseStructure(courseId: string) {
         itemsByModule.set(item.moduleId, list);
     }
 
-    const contentIds = items.filter(i => i.contentId).map(i => i.contentId!);
-    const taskIds = items.filter(i => i.taskId).map(i => i.taskId!);
+    // Fetch meta_assignments for all items to get content/task refs + durations.
+    const metaAssignmentIds = items.map(i => i.metaAssignmentId);
+    const metaRows = metaAssignmentIds.length
+        ? await db.select().from(metaAssignments).where(inArray(metaAssignments.id, metaAssignmentIds))
+        : [];
+    const metaMap = new Map(metaRows.map(m => [m.id, m]));
+
+    const contentIds = metaRows.filter(m => m.contentId).map(m => m.contentId!);
+    const taskIds = metaRows.filter(m => m.taskId).map(m => m.taskId!);
 
     let estimatedDuration = 0;
     if (contentIds.length > 0) {
@@ -91,10 +99,7 @@ async function getCourseStructure(courseId: string) {
             id: item.id,
             moduleId: item.moduleId,
             sortOrder: item.sortOrder,
-            type: item.type,
-            contentId: item.contentId ?? undefined,
-            taskId: item.taskId ?? undefined,
-            isPractice: item.isPractice,
+            metaAssignment: mapMetaAssignment(metaMap.get(item.metaAssignmentId)!),
         })),
     }));
 
@@ -119,7 +124,46 @@ function mapCourse(
     };
 }
 
-function mapEnrollment(enrollment: typeof courseEnrollments.$inferSelect): z.infer<typeof EnrollmentSchema> {
+// Computed course-level due date: the latest item due date across a course's items.
+// Batched — resolves due dates for multiple enrollments in one pass per distinct course.
+async function computeEnrollmentDueDates(
+    enrollmentRows: (typeof courseEnrollments.$inferSelect)[],
+): Promise<Map<string, Date>> {
+    if (enrollmentRows.length === 0) return new Map();
+    const courseIds = [...new Set(enrollmentRows.map(e => e.courseId))];
+    const result = new Map<string, Date>();
+    for (const courseId of courseIds) {
+        const moduleIds = (
+            await db.select({ id: courseModules.id }).from(courseModules).where(eq(courseModules.courseId, courseId))
+        ).map(m => m.id);
+        if (moduleIds.length === 0) continue;
+        const items = await db
+            .select({ metaAssignmentId: courseItems.metaAssignmentId })
+            .from(courseItems)
+            .where(inArray(courseItems.moduleId, moduleIds));
+        if (items.length === 0) continue;
+        const metaRows = await db
+            .select({ dueDate: metaAssignments.dueDate })
+            .from(metaAssignments)
+            .where(
+                inArray(
+                    metaAssignments.id,
+                    items.map(i => i.metaAssignmentId),
+                ),
+            );
+        if (metaRows.length === 0) continue;
+        const maxDue = metaRows.reduce((max, r) => (r.dueDate > max ? r.dueDate : max), metaRows[0].dueDate);
+        for (const e of enrollmentRows.filter(en => en.courseId === courseId)) {
+            result.set(e.id, maxDue);
+        }
+    }
+    return result;
+}
+
+function mapEnrollment(
+    enrollment: typeof courseEnrollments.$inferSelect,
+    dueDate: Date,
+): z.infer<typeof EnrollmentSchema> {
     return {
         id: enrollment.id,
         courseId: enrollment.courseId,
@@ -127,21 +171,10 @@ function mapEnrollment(enrollment: typeof courseEnrollments.$inferSelect): z.inf
         processId: enrollment.processId,
         createdBy: enrollment.createdBy,
         status: enrollment.status,
-        dueDate: enrollment.dueDate.toISOString(),
+        reassignedIndex: enrollment.reassignedIndex,
+        dueDate: dueDate.toISOString(),
         createdAt: enrollment.createdAt.toISOString(),
         updatedAt: enrollment.updatedAt.toISOString(),
-    };
-}
-
-function mapItemProgress(
-    itemProgress: typeof enrollmentItemProgress.$inferSelect,
-): z.infer<typeof EnrollmentItemProgressSchema> {
-    return {
-        ...itemProgress,
-        marks: itemProgress.marks ?? undefined,
-        percentageScore: itemProgress.percentageScore ? Number(itemProgress.percentageScore) : undefined,
-        qualified: itemProgress.qualified ?? false,
-        createdAt: itemProgress.createdAt.toISOString(),
     };
 }
 
@@ -178,18 +211,25 @@ const createCourseHandler: SafeRouteHandler<typeof createCourseSpec> = async c =
                 .returning();
 
             if (mod.items.length > 0) {
-                await db
-                    .insert(courseItems)
-                    .values(
-                        mod.items.map(item => ({
-                            moduleId: moduleRow.id,
-                            sortOrder: item.sortOrder,
-                            type: item.type,
-                            contentId: item.contentId ?? null,
-                            taskId: item.taskId ?? null,
-                            isPractice: item.type === "Task" ? (item.isPractice ?? false) : null,
-                        })),
+                for (const item of mod.items) {
+                    let rejectMsg: string | null = null;
+                    const metaInsert = await buildMetaInsert(
+                        item,
+                        body.processId,
+                        new Date().toISOString(),
+                        c.get("userId"),
+                        msg => {
+                            rejectMsg = msg;
+                        },
                     );
+                    if (!metaInsert) return c.json({ message: rejectMsg! }, 404);
+
+                    const [meta] = await db.insert(metaAssignments).values(metaInsert).returning();
+
+                    await db
+                        .insert(courseItems)
+                        .values({ moduleId: moduleRow.id, sortOrder: item.sortOrder, metaAssignmentId: meta.id });
+                }
             }
         }
     }
@@ -274,18 +314,25 @@ const updateCourseHandler: SafeRouteHandler<typeof updateCourseSpec> = async c =
                 .returning();
 
             if (mod.items.length > 0) {
-                await db
-                    .insert(courseItems)
-                    .values(
-                        mod.items.map(item => ({
-                            moduleId: moduleRow.id,
-                            sortOrder: item.sortOrder,
-                            type: item.type,
-                            contentId: item.contentId ?? null,
-                            taskId: item.taskId ?? null,
-                            isPractice: item.type === "Task" ? (item.isPractice ?? false) : null,
-                        })),
+                for (const item of mod.items) {
+                    let rejectMsg: string | null = null;
+                    const metaInsert = await buildMetaInsert(
+                        item,
+                        existing.processId,
+                        new Date().toISOString(),
+                        c.get("userId"),
+                        msg => {
+                            rejectMsg = msg;
+                        },
                     );
+                    if (!metaInsert) return c.json({ message: rejectMsg! }, 404);
+
+                    const [meta] = await db.insert(metaAssignments).values(metaInsert).returning();
+
+                    await db
+                        .insert(courseItems)
+                        .values({ moduleId: moduleRow.id, sortOrder: item.sortOrder, metaAssignmentId: meta.id });
+                }
             }
         }
     }
@@ -306,7 +353,12 @@ const getAssigneeListHandler: SafeRouteHandler<typeof getAssigneeListSpec> = asy
 
     const enrollments = await db.select().from(courseEnrollments).where(eq(courseEnrollments.courseId, course_id));
 
-    return c.json(enrollments.map(mapEnrollment), 200);
+    const dueDateMap = await computeEnrollmentDueDates(enrollments);
+    const fallback = new Date();
+    return c.json(
+        enrollments.map(e => mapEnrollment(e, dueDateMap.get(e.id) ?? fallback)),
+        200,
+    );
 };
 
 courseAPI.safeOpenapi(getAssigneeListSpec, getAssigneeListHandler);
@@ -341,7 +393,6 @@ const assignCourseHandler: SafeRouteHandler<typeof assignCourseSpec> = async c =
                 processId: course.processId,
                 createdBy: c.get("userId"),
                 updatedBy: c.get("userId"),
-                dueDate: new Date(body.dueDate),
             })),
         );
 
@@ -383,7 +434,12 @@ const getMyEnrollmentsHandler: SafeRouteHandler<typeof getMyEnrollmentsSpec> = a
         .from(courseEnrollments)
         .where(and(eq(courseEnrollments.processId, process_id), eq(courseEnrollments.traineeId, user_id)));
 
-    return c.json(enrollments.map(mapEnrollment), 200);
+    const dueDateMap = await computeEnrollmentDueDates(enrollments);
+    const fallback = new Date();
+    return c.json(
+        enrollments.map(e => mapEnrollment(e, dueDateMap.get(e.id) ?? fallback)),
+        200,
+    );
 };
 
 courseAPI.safeOpenapi(getMyEnrollmentsSpec, getMyEnrollmentsHandler);
@@ -405,7 +461,12 @@ const getEnrollmentsByProcessHandler: SafeRouteHandler<typeof getEnrollmentsByPr
 
     const enrollments = await db.select().from(courseEnrollments).where(eq(courseEnrollments.processId, process_id));
 
-    return c.json(enrollments.map(mapEnrollment), 200);
+    const dueDateMap = await computeEnrollmentDueDates(enrollments);
+    const fallback = new Date();
+    return c.json(
+        enrollments.map(e => mapEnrollment(e, dueDateMap.get(e.id) ?? fallback)),
+        200,
+    );
 };
 
 courseAPI.safeOpenapi(getEnrollmentsByProcessSpec, getEnrollmentsByProcessHandler);
@@ -422,7 +483,8 @@ const getEnrollmentByIdHandler: SafeRouteHandler<typeof getEnrollmentByIdSpec> =
         .limit(1);
     if (!enrollment) return c.json({ message: "Enrollment not found" }, 404);
 
-    return c.json(mapEnrollment(enrollment), 200);
+    const dueDateMap = await computeEnrollmentDueDates([enrollment]);
+    return c.json(mapEnrollment(enrollment, dueDateMap.get(enrollment.id) ?? new Date()), 200);
 };
 
 courseAPI.safeOpenapi(getEnrollmentByIdSpec, getEnrollmentByIdHandler);
@@ -475,11 +537,25 @@ const getEnrollmentProgressHandler: SafeRouteHandler<typeof getEnrollmentProgres
               .orderBy(courseItems.sortOrder)
         : [];
 
-    const progressRows = await db
+    // Fetch meta_assignments for all items in one query.
+    const metaAssignmentIds = allItems.map(i => i.metaAssignmentId);
+    const metaRows = metaAssignmentIds.length
+        ? await db.select().from(metaAssignments).where(inArray(metaAssignments.id, metaAssignmentIds))
+        : [];
+    const metaMap = new Map(metaRows.map(m => [m.id, m]));
+
+    // Fetch the latest attempt per item for this enrollment.
+    const attemptRows = await db
         .select()
-        .from(enrollmentItemProgress)
-        .where(eq(enrollmentItemProgress.enrollmentId, enrollment_id));
-    const progressByItem = new Map(progressRows.map(p => [p.itemId, p]));
+        .from(attempts)
+        .where(and(eq(attempts.enrollmentId, enrollment_id), eq(attempts.type, "CourseItem")))
+        .orderBy(desc(attempts.attemptNumber));
+    const latestByItem = new Map<string, typeof attempts.$inferSelect>();
+    for (const a of attemptRows) {
+        if (a.itemId && !latestByItem.has(a.itemId)) {
+            latestByItem.set(a.itemId, a);
+        }
+    }
 
     const modulesResponse = modules.map(m => ({
         id: m.id,
@@ -490,21 +566,25 @@ const getEnrollmentProgressHandler: SafeRouteHandler<typeof getEnrollmentProgres
         items: allItems
             .filter(i => i.moduleId === m.id)
             .map(item => {
-                const progress = progressByItem.get(item.id);
+                const attempt = latestByItem.get(item.id);
                 return {
                     id: item.id,
                     moduleId: item.moduleId,
                     sortOrder: item.sortOrder,
-                    type: item.type,
-                    contentId: item.contentId ?? undefined,
-                    taskId: item.taskId ?? undefined,
-                    isPractice: item.isPractice,
-                    progress: progress ? mapItemProgress(progress) : null,
+                    metaAssignment: mapMetaAssignment(metaMap.get(item.metaAssignmentId)!),
+                    progress: attempt ? mapAttempt(attempt) : null,
                 };
             }),
     }));
 
-    return c.json({ enrollment: mapEnrollment(enrollment), modules: modulesResponse }, 200);
+    const dueDateMap = await computeEnrollmentDueDates([enrollment]);
+    return c.json(
+        {
+            enrollment: mapEnrollment(enrollment, dueDateMap.get(enrollment.id) ?? new Date()),
+            modules: modulesResponse,
+        },
+        200,
+    );
 };
 
 courseAPI.safeOpenapi(getEnrollmentProgressSpec, getEnrollmentProgressHandler);
@@ -524,37 +604,67 @@ const startCourseItemHandler: SafeRouteHandler<typeof startCourseItemSpec> = asy
     const [item] = await db.select().from(courseItems).where(eq(courseItems.id, item_id)).limit(1);
     if (!item) return c.json({ message: "Enrollment or item not found" }, 404);
 
+    // Resolve the meta_assignment for this item.
+    const [meta] = await db
+        .select()
+        .from(metaAssignments)
+        .where(eq(metaAssignments.id, item.metaAssignmentId))
+        .limit(1);
+    if (!meta) return c.json({ message: "Enrollment or item not found" }, 404);
+
     const orderedItems = await getOrderedItems(enrollment.courseId);
     const itemIndex = orderedItems.findIndex(i => i.id === item_id);
     if (itemIndex === -1) return c.json({ message: "Enrollment or item not found" }, 404);
 
+    // Sequential gating: previous item's latest attempt must be Completed.
     const prevItem = itemIndex > 0 ? orderedItems[itemIndex - 1] : null;
     if (prevItem) {
-        const [prevProgress] = await db
+        const [prevAttempt] = await db
             .select()
-            .from(enrollmentItemProgress)
+            .from(attempts)
             .where(
                 and(
-                    eq(enrollmentItemProgress.enrollmentId, enrollment_id),
-                    eq(enrollmentItemProgress.itemId, prevItem.id),
+                    eq(attempts.enrollmentId, enrollment_id),
+                    eq(attempts.itemId, prevItem.id),
+                    eq(attempts.type, "CourseItem"),
                 ),
             )
+            .orderBy(desc(attempts.attemptNumber))
             .limit(1);
-        if (!prevProgress || prevProgress.status !== "Completed") {
+        if (!prevAttempt || prevAttempt.status !== "Completed") {
             return c.json({ message: "Item is locked — complete the previous item first" }, 422);
         }
     }
 
+    // Check if there's an existing in-progress attempt.
     const [existing] = await db
         .select()
-        .from(enrollmentItemProgress)
-        .where(and(eq(enrollmentItemProgress.enrollmentId, enrollment_id), eq(enrollmentItemProgress.itemId, item_id)))
+        .from(attempts)
+        .where(
+            and(
+                eq(attempts.enrollmentId, enrollment_id),
+                eq(attempts.itemId, item_id),
+                eq(attempts.type, "CourseItem"),
+                eq(attempts.status, "In Progress"),
+            ),
+        )
         .limit(1);
+    if (existing) return c.json(mapAttempt(existing), 200);
 
-    let randQuestions: string[] | undefined;
+    // Determine next attempt number.
+    const [maxRow] = await db
+        .select({ latest: max(attempts.attemptNumber) })
+        .from(attempts)
+        .where(and(eq(attempts.enrollmentId, enrollment_id), eq(attempts.itemId, item_id)));
+    const nextAttempt = (maxRow?.latest ?? 0) + 1;
 
-    if (item.type === "Task" && item.taskId) {
-        const [task] = await db.select().from(tasks).where(eq(tasks.id, item.taskId)).limit(1);
+    if (meta.type === "Task" && meta.taskId) {
+        if (nextAttempt > meta.maxAttempts) {
+            return c.json({ message: `Maximum attempts (${meta.maxAttempts}) exceeded.` }, 422);
+        }
+
+        const [task] = await db.select().from(tasks).where(eq(tasks.id, meta.taskId)).limit(1);
+        let randQuestions: string[] | undefined;
         if (task?.type === "Randomized Quiz") {
             const pool = await db
                 .select({ questionId: taskQuestions.questionId, difficulty: questions.difficulty })
@@ -581,35 +691,38 @@ const startCourseItemHandler: SafeRouteHandler<typeof startCourseItemSpec> = asy
                 ...pick("Advanced", task.numHard ?? 0),
             ];
         }
-    }
 
-    if (existing) {
-        if (existing.status === "In Progress") {
-            return c.json({ message: "Item is already in progress" }, 422);
-        }
-        const [updated] = await db
-            .update(enrollmentItemProgress)
-            .set({ status: "In Progress", attempt: existing.attempt + 1, ...(randQuestions ? { randQuestions } : {}) })
-            .where(eq(enrollmentItemProgress.id, existing.id))
+        const [created] = await db
+            .insert(attempts)
+            .values({
+                type: "CourseItem",
+                enrollmentId: enrollment_id,
+                itemId: item_id,
+                attemptNumber: nextAttempt,
+                status: "In Progress",
+                ...(randQuestions ? { randQuestions } : {}),
+            })
             .returning();
 
-        return c.json(mapItemProgress(updated), 200);
+        return c.json(mapAttempt(created), 200);
     }
 
+    // Content item — no attempt row, just mark as completed via a Content attempt.
+    // Content items don't get attempts; they're marked complete by the submit handler.
+    // For start, we create a placeholder attempt for content items too, so the frontend
+    // can track that the item was started.
     const [created] = await db
-        .insert(enrollmentItemProgress)
+        .insert(attempts)
         .values({
+            type: "CourseItem",
             enrollmentId: enrollment_id,
-            moduleId: item.moduleId,
             itemId: item_id,
-            type: item.type,
+            attemptNumber: nextAttempt,
             status: "In Progress",
-            attempt: 1,
-            ...(randQuestions ? { randQuestions } : {}),
         })
         .returning();
 
-    return c.json(mapItemProgress(created), 200);
+    return c.json(mapAttempt(created), 200);
 };
 
 courseAPI.safeOpenapi(startCourseItemSpec, startCourseItemHandler);
@@ -630,39 +743,55 @@ const submitCourseItemHandler: SafeRouteHandler<typeof submitCourseItemSpec> = a
     const [item] = await db.select().from(courseItems).where(eq(courseItems.id, item_id)).limit(1);
     if (!item) return c.json({ message: "Enrollment or item not found" }, 404);
 
-    const [progress] = await db
+    const [meta] = await db
         .select()
-        .from(enrollmentItemProgress)
-        .where(and(eq(enrollmentItemProgress.enrollmentId, enrollment_id), eq(enrollmentItemProgress.itemId, item_id)))
+        .from(metaAssignments)
+        .where(eq(metaAssignments.id, item.metaAssignmentId))
+        .limit(1);
+    if (!meta) return c.json({ message: "Enrollment or item not found" }, 404);
+
+    // Find the latest in-progress attempt.
+    const [attempt] = await db
+        .select()
+        .from(attempts)
+        .where(
+            and(
+                eq(attempts.enrollmentId, enrollment_id),
+                eq(attempts.itemId, item_id),
+                eq(attempts.type, "CourseItem"),
+                eq(attempts.status, "In Progress"),
+            ),
+        )
+        .orderBy(desc(attempts.attemptNumber))
         .limit(1);
 
-    if (!progress || progress.status !== "In Progress") {
+    if (!attempt) {
         return c.json({ message: "Item is not in progress" }, 422);
     }
 
-    if (item.type === "Content") {
+    if (meta.type === "Content") {
         const [updated] = await db
-            .update(enrollmentItemProgress)
-            .set({ status: "Completed", qualified: true })
-            .where(eq(enrollmentItemProgress.id, progress.id))
+            .update(attempts)
+            .set({ status: "Completed", completedAt: new Date() })
+            .where(eq(attempts.id, attempt.id))
             .returning();
 
-        return c.json(mapItemProgress(updated), 200);
+        return c.json(mapAttempt(updated), 200);
     }
 
-    if (item.type === "Task") {
+    if (meta.type === "Task") {
         if (!body.answers || body.answers.length === 0) {
             return c.json({ message: "Answers are required for task-type items" }, 422);
         }
 
-        const [task] = await db.select().from(tasks).where(eq(tasks.id, item.taskId!)).limit(1);
+        const [task] = await db.select().from(tasks).where(eq(tasks.id, meta.taskId!)).limit(1);
         if (!task || (task.type !== "Quiz" && task.type !== "Randomized Quiz")) {
             return c.json({ message: "Task must be a quiz type" }, 422);
         }
 
         let questionIds: string[];
-        if (progress.randQuestions && progress.randQuestions.length > 0) {
-            questionIds = progress.randQuestions;
+        if (attempt.randQuestions && attempt.randQuestions.length > 0) {
+            questionIds = attempt.randQuestions;
         } else {
             const taskQuestionRows = await db
                 .select({ questionId: taskQuestions.questionId })
@@ -703,28 +832,27 @@ const submitCourseItemHandler: SafeRouteHandler<typeof submitCourseItemSpec> = a
             const correctIds = new Set(options.filter(o => o.isCorrect).map(o => o.id));
 
             if (selectedIds.size === correctIds.size && [...selectedIds].every(id => correctIds.has(id))) {
-                if (question.maxMarks) marks += question.maxMarks;
+                marks += question.maxMarks;
             }
         }
 
-        const maxMarks = task.maxMarks ?? questionRows.reduce((sum, q) => sum + (q.maxMarks ?? 0), 0);
+        const maxMarks = task.maxMarks ?? questionRows.reduce((sum, q) => sum + q.maxMarks, 0);
         const percentageScore = maxMarks > 0 ? (marks / maxMarks) * 100 : 0;
-        const passingPercentage = task.passingPercentage ?? 0;
+        const passingPercentage = meta.passingPercentage ?? 0;
         const passed = percentageScore >= passingPercentage;
 
         const [updated] = await db
-            .update(enrollmentItemProgress)
+            .update(attempts)
             .set({
                 status: passed ? "Completed" : "Failed",
                 marks,
                 percentageScore: String(percentageScore.toFixed(2)),
-                qualified: passed,
-                submittedAnswers: body.answers,
+                answers: body.answers,
+                completedAt: new Date(),
             })
-            .where(eq(enrollmentItemProgress.id, progress.id))
+            .where(eq(attempts.id, attempt.id))
             .returning();
 
-        // If any course item fails, the trainee should not be able to progress
         if (!passed) {
             await db
                 .update(courseEnrollments)
@@ -732,7 +860,7 @@ const submitCourseItemHandler: SafeRouteHandler<typeof submitCourseItemSpec> = a
                 .where(eq(courseEnrollments.id, enrollment_id));
         }
 
-        return c.json(mapItemProgress(updated), 200);
+        return c.json(mapAttempt(updated), 200);
     }
 
     return c.json({ message: "Unknown item type" }, 422);
@@ -762,7 +890,6 @@ const reassignEnrollmentHandler: SafeRouteHandler<typeof reassignEnrollmentSpec>
             courseId: original.courseId,
             traineeId: original.traineeId,
             processId: original.processId,
-            dueDate: original.dueDate,
             reassignedIndex: original.reassignedIndex + 1,
             createdBy: c.get("userId"),
             updatedBy: c.get("userId"),
