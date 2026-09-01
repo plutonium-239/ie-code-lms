@@ -46,9 +46,12 @@ function traceQueries<T extends Pool | ClientBase>(target: T): T {
 traceQueries(pool);
 
 // db.transaction() runs its statements on a checked-out client, bypassing pool.query.
-// drizzle only uses the promise form of connect(), never the callback form.
-const connect = pool.connect.bind(pool) as () => Promise<PoolClient>;
-pool.connect = (async () => traceQueries(await connect())) as typeof pool.connect;
+// drizzle uses the promise form of connect(); the callback form is passed through untouched,
+// because pg-pool's own query() calls connect(callback) internally and relies on it firing.
+const connect = pool.connect.bind(pool);
+pool.connect = ((
+    cb?: (err: Error | undefined, client: PoolClient | undefined, done: (release?: unknown) => void) => void,
+) => (cb ? connect(cb) : connect().then(traceQueries))) as typeof pool.connect;
 
 const cache = env.VALKEY_URL
     ? valkeyCache({ url: env.VALKEY_URL, db: env.VALKEY_LOGICAL_DB, global: true, globalTtl: 60_000 })
