@@ -14,9 +14,6 @@ ARG PYTHON_VERSION=3.12
 FROM alpine:3 AS ffmpeg
 ARG FFMPEG_URL=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-lgpl.tar.xz
 
-# Bump this date to force a fresh `apk upgrade` (picks up new Alpine security patches).
-# This is to solve trivy finding new vulns in package versions that are already in docker's build cache (would not be updated otherwise).
-ARG APK_REFRESH=2026-09-01
 RUN apk add --no-cache curl tar xz \
  && curl -fsSL --retry 3 --retry-all-errors -o /tmp/ff.tar.xz "$FFMPEG_URL" \
  && { xz -t /tmp/ff.tar.xz || { echo "ERROR: $FFMPEG_URL returned a non-xz payload:"; head -c 300 /tmp/ff.tar.xz; exit 1; }; } \
@@ -38,6 +35,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
  && uv pip install --target /deps -r /tmp/req.txt
 
 FROM public.ecr.aws/lambda/python:${PYTHON_VERSION}
+# Bump this date to force a fresh `dnf upgrade` (picks up new AL2023 security patches).
+# This is to solve trivy finding new vulns in package versions that are already in docker's build cache (would not be updated otherwise).
+ARG OS_REFRESH=2026-09-01
+RUN dnf upgrade -y && dnf clean all
+
 ENV PYTHONUNBUFFERED=1
 COPY --from=ffmpeg /ffmpeg /usr/local/bin/ffmpeg
 COPY --from=deps   /deps   ${LAMBDA_TASK_ROOT}
