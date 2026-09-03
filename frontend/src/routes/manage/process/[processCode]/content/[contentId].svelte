@@ -193,7 +193,7 @@
     {:else if content}
         <!-- <PageHeader title={content.title} subtitle={content.description ?? "No description provided."} divider={false} /> -->
 
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-2 @container">
             <div class="grow bg-surface-container rounded-md p-4">
                 <h1 class="font-display text-4xl font-extrabold tracking-[-0.03em] leading-[1.05] text-primary mb-4">
                     {content.title}
@@ -203,7 +203,7 @@
 
             <!-- : status/difficulty/tags -->
             <div
-                class="grow bg-surface-container rounded-md p-4 items-center px-4 grid grid-cols-[0fr_1fr] whitespace-nowrap gap-x-8 gap-y-3"
+                class="grow bg-surface-container rounded-md p-4 items-center px-4 grid grid-cols-[0fr_1fr] @2xl:@max-7xl:grid-cols-[0fr_1fr_0fr_1fr] whitespace-nowrap gap-x-8 gap-y-3"
             >
                 <span class="text-on-surface-variant">Status: </span>
                 <StatusBadge status={statusValue(content.status)} label={content.status} />
@@ -375,9 +375,8 @@
                     {fullscreenContent ? "Close fullscreen view" : "Open in fullscreen"}
                 </Button>
             </div>
-            <div class="border border-outline grow">
-                <ContentViewer {content} />
-            </div>
+            
+            <ContentViewer {content} />
         </div>
     {:else}
         <div class="bg-surface-container rounded-md p-10 text-center">

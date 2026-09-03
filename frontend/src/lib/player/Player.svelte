@@ -110,9 +110,7 @@
                 {#if content.difficultyLevel}· {content.difficultyLevel}{/if}
             </p>
         </div>
-        <div class="h-[60vh] min-h-[320px]">
-            <ContentViewer {content} />
-        </div>
+        <ContentViewer {content} />
         {#if !readOnly}
             {#if phase === "active"}
                 <Button onclick={() => handleSubmit([])} disabled={submitting}>
