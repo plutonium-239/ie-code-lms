@@ -1,4 +1,5 @@
 import registrationEmailTemplate from "@lms/shared/registration-email.template.html" with { type: "text" };
+import { captureException, flush } from "@sentry/bun";
 import nodemailer from "nodemailer";
 
 import env from "../config/env.ts";
@@ -25,5 +26,8 @@ export async function sendRegistrationMail(name: string, to: string, temporaryPa
         await sendMail(to, "Welcome to LMS", html);
     } catch (err) {
         console.error("[EMAIL] Failed to send welcome email:", err);
+        // request still returns 2xx, so the 5xx flush never runs for it
+        captureException(err);
+        void flush(2000);
     }
 }

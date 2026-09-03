@@ -1,3 +1,4 @@
+import { captureException, flush, startSpan } from "@sentry/bun";
 import { entityKind, is, Table } from "drizzle-orm";
 import { getTableName } from "drizzle-orm";
 import { Cache } from "drizzle-orm/cache/core";
@@ -7,7 +8,7 @@ import IORedis from "ioredis";
 export class ValkeyCache extends Cache {
     static readonly [entityKind]: string = "ValkeyCache";
     private globalTtl: number = 1000;
-    private usedTablesPerKey: Record<string, string[]> = {};
+    private usedTablesPerKey: Record<string, Set<string>> = {};
 
     constructor(
         private kv: IORedis = new IORedis(),
@@ -24,14 +25,30 @@ export class ValkeyCache extends Cache {
         return this.useGlobally ? "all" : "explicit";
     }
 
+    // Sentry's Cache dashboard keys off these exact op names and cache.* attributes.
     override async get(key: string): Promise<any[] | undefined> {
-        const res = await this.kv.get(key);
-        if (res === null) return undefined;
-        try {
-            return JSON.parse(res);
-        } catch {
-            return undefined;
-        }
+        return startSpan({ op: "cache.get", name: "cache.get", attributes: { "cache.key": [key] } }, async span => {
+            let res: string | null;
+            try {
+                res = await this.kv.get(key);
+            } catch {
+                // a dead cache is a miss, the query falls through to PG
+                return undefined;
+            }
+            if (res === null) {
+                span?.setAttribute("cache.hit", false);
+                return undefined;
+            }
+            try {
+                const value = JSON.parse(res);
+                span?.setAttribute("cache.hit", true);
+                span?.setAttribute("cache.item_size", res.length);
+                return value;
+            } catch {
+                span?.setAttribute("cache.hit", false);
+                return undefined;
+            }
+        });
     }
 
     override async put(
@@ -42,15 +59,27 @@ export class ValkeyCache extends Cache {
         config?: CacheConfig,
     ): Promise<void> {
         const ttl = config?.px ?? (config?.ex ? config.ex * 1000 : this.globalTtl);
+        const payload = JSON.stringify(response);
 
-        await this.kv.set(key, JSON.stringify(response), "PX", ttl);
+        try {
+            await startSpan(
+                {
+                    op: "cache.put",
+                    name: "cache.put",
+                    attributes: { "cache.key": [key], "cache.item_size": payload.length },
+                },
+                () => this.kv.set(key, payload, "PX", ttl),
+            );
+        } catch {
+            return;
+        }
 
         for (const table of tables) {
             const keys = this.usedTablesPerKey[table];
             if (keys === undefined) {
-                this.usedTablesPerKey[table] = [key];
+                this.usedTablesPerKey[table] = new Set([key]);
             } else {
-                keys.push(key);
+                keys.add(key);
             }
         }
     }
@@ -71,18 +100,27 @@ export class ValkeyCache extends Cache {
         }
 
         if (keysToDelete.size > 0 || tagsArray.length > 0) {
-            const pipeline = this.kv.pipeline();
-            for (const tag of tagsArray) {
-                pipeline.del(tag);
+            const evicted = [...tagsArray, ...keysToDelete];
+            // One span for the whole pipeline, because that is one round trip.
+            try {
+                await startSpan(
+                    { op: "cache.remove", name: "cache.remove", attributes: { "cache.key": evicted } },
+                    () => {
+                        const pipeline = this.kv.pipeline();
+                        for (const key of evicted) {
+                            pipeline.del(key);
+                        }
+                        return pipeline.exec();
+                    },
+                );
+            } catch {
+                // keep the index so a later mutation retries the eviction
+                return;
             }
-            for (const key of keysToDelete) {
-                pipeline.del(key);
-            }
-            await pipeline.exec();
 
             for (const table of tablesArray) {
                 const tableName = is(table, Table) ? getTableName(table) : (table as string);
-                this.usedTablesPerKey[tableName] = [];
+                this.usedTablesPerKey[tableName]?.clear();
             }
         }
     }
@@ -91,9 +129,21 @@ export class ValkeyCache extends Cache {
 export function valkeyCache(opts?: { url?: string; db?: number; globalTtl?: number; global?: boolean }): ValkeyCache {
     // ioredis issues SELECT <db> on connect, isolating this app's keyspace on a shared Valkey endpoint.
     // Requires a non cluster mode instance.
-    const redis = opts?.url ? new IORedis(opts.url, { db: opts?.db }) : new IORedis({ db: opts?.db });
+    const redis = opts?.url
+        ? new IORedis(opts.url, { db: opts?.db, maxRetriesPerRequest: 1 })
+        : new IORedis({ db: opts?.db, maxRetriesPerRequest: 1 });
+    // the error event fires on every reconnect attempt, so report once per outage, not per attempt
+    let reportedDown = false;
     redis.on("error", err => {
         console.error("[!] Redis cache connection error", err);
+        if (reportedDown) return;
+        reportedDown = true;
+        // fires outside any request scope, so the 5xx flush never runs for it
+        captureException(err);
+        void flush(2000);
+    });
+    redis.on("ready", () => {
+        reportedDown = false;
     });
     return new ValkeyCache(redis, opts);
 }

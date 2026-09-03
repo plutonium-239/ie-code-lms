@@ -27,6 +27,11 @@ const envSchema = z.object({
     // the base64 encoded version of the private key, to preserve newlines.
     AWS_CF_PRIVATE_KEY: z.base64(),
 
+    // Unset disables Sentry, so a missing value must not fail the boot.
+    SENTRY_DSN: z.url().optional(),
+    SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
+    SENTRY_RELEASE: z.string().optional(),
+
     VALKEY_URL: z.url().optional(),
     // The ElastiCache endpoint is SHARED with another application, which uses logical db 0.
     VALKEY_LOGICAL_DB: z.coerce.number().int().min(0).max(15).default(1),

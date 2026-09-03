@@ -17,6 +17,7 @@ dependencies = [
     "python-multipart>=0.0.18",
     "python-pptx>=1.0.0",
     "sarvamai>=0.1.0",
+    "sentry-sdk>=2.68.0",
     "tiktoken>=0.7.0",
     "uvicorn[standard]>=0.44.0",
 ]

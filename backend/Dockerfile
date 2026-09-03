@@ -41,6 +41,9 @@ COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:1.1.0 /lambda-adapter /opt
 ENV NODE_ENV=production PORT=8080
 WORKDIR /var/task
 COPY --from=build /src/backend/dist/index.js .
+
+ARG SENTRY_RELEASE=""
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
 # src/index.ts ends in `export default app`, and Bun serves any default export
 # exposing fetch() — so this runs the Hono app as an HTTP server. The
 # `export const handler` in that file is unused under this runtime.

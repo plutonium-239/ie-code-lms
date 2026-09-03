@@ -93,6 +93,8 @@ jobs:
           context: .
           file: backend/Dockerfile
           push: true
+          build-args: |
+            SENTRY_RELEASE=${{ github.sha }}
           # Lambda only accepts a plain single-platform Docker manifest. Buildx
           # would otherwise attach provenance/SBOM attestations that turn the
           # image into a manifest index, which `update-function-code` rejects.

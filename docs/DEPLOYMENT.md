@@ -346,6 +346,9 @@ function fails on cold start with no useful HTTP response — check CloudWatch.
 | `AWS_CF_KEY_PAIR_ID` | yes | CloudFront signed-URL key pair |
 | `AWS_CF_PRIVATE_KEY` | yes | PEM body; newlines must survive — see below |
 | `VALKEY_URL` | no | optional cache |
+| `SENTRY_DSN` | no | **omitting it silently disables backend monitoring** — see below |
+| `SENTRY_TRACES_SAMPLE_RATE` | no | 0–1, defaults to `0.1` |
+| `SENTRY_RELEASE` | no | **set automatically** — baked into the image as the commit SHA by the deploy workflow. Only set it on the function to override |
 | `CORS_ORIGINS` | yes | comma-separated; must include the frontend origin |
 | `NODE_ENV` | recommended | set `development` on the **dev** function, `production` on prod — see below |
 
@@ -392,9 +395,27 @@ one fails later at call time rather than at boot):
 | `SARVAM_API_KEY` | — |
 | `S3_BUCKET_NAME` | asset bucket |
 | `DATABASE_URL` | Postgres URL (asyncpg) |
+| `SENTRY_DSN` | **omitting it silently disables AI monitoring** — see below |
+| `SENTRY_ENVIRONMENT` | defaults to `development`; set `production` on the prod function or prod errors are filed under dev |
+| `SENTRY_TRACES_SAMPLE_RATE` | 0–1, defaults to `0.1` |
 
 Give this function an execution role with read access to the asset bucket rather
 than static keys.
+
+#### Sentry variables fail quietly — check them after every environment change
+
+Sentry runs on the **backend and AI functions only** (the frontend uses PostHog).
+A missing `SENTRY_DSN` is treated as "monitoring intentionally off": the SDK
+never initialises and the service serves traffic normally, so a function
+provisioned without it deploys **green with no error reporting**, and nothing in
+the logs says so. Each service uses its own Sentry project, so the two DSNs
+differ.
+
+After creating or reprovisioning either function, confirm the DSN is set and
+that events actually arrive. On the AI function also set
+`SENTRY_ENVIRONMENT=production`: it defaults to `development`, so production
+incidents would otherwise be filed under the dev environment and miss production
+alert rules.
 
 ### 3.4 Frontend S3 + CloudFront
 

@@ -21,6 +21,7 @@ import { logger } from "hono/logger";
 import env from "./config/env";
 import scalarConfig from "./config/scalar.config";
 import { requireAuth } from "./middlewares/auth";
+import { flushServerErrors, sentryMiddleware } from "./middlewares/sentry";
 import { analyticsAPI } from "./modules/analytics";
 import { assetAPI } from "./modules/asset";
 import { assignmentAPI } from "./modules/assignment";
@@ -39,9 +40,10 @@ import { userAPI } from "./modules/user";
 const app = new OpenAPIHono().basePath("/api");
 const allowedOrigins = env.CORS_ORIGINS.split(",").map(s => s.trim());
 
-app.use(logger()).use(
-    cors({ origin: origin => (origin && allowedOrigins.includes(origin) ? origin : null), credentials: true }),
-);
+app.use(flushServerErrors)
+    .use(sentryMiddleware(app))
+    .use(logger())
+    .use(cors({ origin: origin => (origin && allowedOrigins.includes(origin) ? origin : null), credentials: true }));
 
 app.route(authSpecs.prefix, authAPI);
 app.use(`${analyticsSpecs.prefix}/*`, requireAuth);
