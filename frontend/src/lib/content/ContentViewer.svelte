@@ -4,6 +4,8 @@
 
     import { assetUrl } from "@/utils";
 
+    import TextContentViewer, { isTextFile } from "./TextContentViewer.svelte";
+
     type Content = z.infer<typeof ContentSchema>;
 
     interface Props {
@@ -34,7 +36,7 @@
 </script>
 
 <!-- Fill available height by default; parent can override via class/style -->
-<div class="w-full h-full grid place-items-stretch bg-surface-container-lowest rounded-md overflow-hidden">
+<div class="w-full h-full bg-surface-container-lowest rounded-md overflow-hidden">
     {#if content.type === "Video" && content.s3Key}
         <video controls class="w-full h-full object-contain bg-black" src={assetUrl(content.s3Key)}>
             <track kind="captions" />
@@ -50,6 +52,8 @@
     {:else if content.type === "Embedded Link" && content.url}
         <iframe title={content.title} class="w-full h-full bg-surface-container-lowest border-0" src={content.url}
         ></iframe>
+    {:else if content.s3Key && isTextFile(content.s3Key)}
+        <TextContentViewer s3Key={content.s3Key} title={content.title} />
     {:else if officeSrc}
         <iframe title={content.title} class="w-full h-full bg-surface-container-lowest border-0" src={officeSrc}
         ></iframe>

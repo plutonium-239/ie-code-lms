@@ -2,7 +2,7 @@
     import { contentTypeValues, difficultyLevelValues } from "@lms/shared/enums";
     import type { ContentSchema } from "@lms/shared/spec/content.spec";
     import type { TagSchema } from "@lms/shared/spec/tag.spec";
-    import { Lock } from "@lucide/svelte";
+    import { Lock, Timer } from "@lucide/svelte";
     import { untrack } from "svelte";
     import type { z } from "zod";
     import { z as zMini } from "zod/mini";
@@ -22,6 +22,18 @@
     type Tag = z.infer<typeof TagSchema>;
     type ContentType = Content["type"];
     type Difficulty = Content["difficultyLevel"];
+
+    // Display string + FilePicker accept filter per content type. `accept` takes MIME types or dot-prefixed
+    // extensions; extensions are authoritative since S3 keeps the original file extension in the s3Key.
+    const typeFileFormats: Record<ContentType, { formats: string[]; accept: string }> = {
+        Video: { formats: ["MP4", "WebM", "MOV"], accept: "video/*" },
+        Presentation: { formats: ["PPT", "PPTX"], accept: ".ppt,.pptx" },
+        PDF: { formats: ["PDF"], accept: "application/pdf,.pdf" },
+        Document: { formats: ["DOC", "DOCX", "TXT", "MD"], accept: ".doc,.docx,.txt,.md,.markdown" },
+        Spreadsheet: { formats: ["XLS", "XLSX", "CSV"], accept: ".xls,.xlsx,.csv" },
+        Image: { formats: ["PNG", "JPG", "GIF", "WebP"], accept: "image/*" },
+        "Embedded Link": { formats: [], accept: "" },
+    };
 
     type Props = {
         mode: "create" | "edit";
@@ -298,11 +310,7 @@
                                     <FilePicker
                                         label="File"
                                         text={form.type ? "Choose a file to upload" : "Select a content type first"}
-                                        accept={form.type === "Video"
-                                            ? "video/*"
-                                            : form.type === "Image"
-                                              ? "image/*"
-                                              : "*/*"}
+                                        accept={typeFileFormats[form.type].accept}
                                         file={form.file}
                                         error={fileError}
                                         disabled={submitting}
@@ -320,7 +328,16 @@
                                         </p>
                                     {/if}
                                     <p class="text-xs text-on-surface-variant mt-1.5">
-                                        Accepted formats: {form.type}. Max 200 MB.
+                                        Accepted formats:
+                                        <span class="inline-flex gap-1">
+                                            {#each typeFileFormats[form.type].formats as fmt}
+                                                <span
+                                                    class="bg-secondary-container px-1 py-0.5 text-on-secondary-container rounded-sm font-mono"
+                                                    >{fmt}</span
+                                                >
+                                            {/each}
+                                        </span>
+                                        . Max 200 MB.
                                     </p>
                                 </div>
                             {/if}
@@ -381,6 +398,7 @@
 
                                     <div>
                                         <TextInput
+                                            preIcon={Timer}
                                             id="content-duration"
                                             type="number"
                                             label="Duration (minutes)"
