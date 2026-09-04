@@ -229,14 +229,14 @@
                 </span>
                 <div class="ml-auto flex items-center gap-2">
                     <Button
-                        variant="ghost"
+                        variant="primary"
                         onclick={() => bulkChange("Published")}
                         disabled={bulkActioning || sessionStatus.status === "completed"}
                     >
                         Publish all
                     </Button>
                     <Button
-                        variant="ghost"
+                        variant="primary"
                         onclick={() => bulkChange("Archived")}
                         disabled={bulkActioning || sessionStatus.status === "overdue"}
                     >

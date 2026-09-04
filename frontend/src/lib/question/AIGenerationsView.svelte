@@ -3,7 +3,8 @@
     import type { GeneratedSessionSchema } from "@lms/shared/spec/generated-session.spec";
     import type { QuestionSchema } from "@lms/shared/spec/question.spec";
     import type { TagSchema } from "@lms/shared/spec/tag.spec";
-    import { Sparkles } from "@lucide/svelte";
+    import { Search, Sparkles } from "@lucide/svelte";
+    import { useDebounce } from "runed";
     import type { z } from "zod";
 
     import { client } from "@/api/api-client";
@@ -14,6 +15,8 @@
     import TagCombobox from "@/lib/components/TagCombobox.svelte";
     import { p } from "@/stores/router";
     import { statusValue, type BadgeStatus } from "@/utils";
+
+    import TextInput from "../components/TextInput.svelte";
 
     type Session = z.infer<typeof GeneratedSessionSchema>;
     type Question = z.infer<typeof QuestionSchema>;
@@ -37,10 +40,6 @@
     let searchValue = $state("");
 
     let page = $state(1);
-
-    // Debounced search — the fetch $effect watches debouncedSearch, but the debounce itself is event-driven (onSearch)
-    let debouncedSearch = $state("");
-    let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
     // Initial load, and refetch when the parent bumps refreshKey (e.g. after a new session is generated)
     $effect(() => {
@@ -84,9 +83,9 @@
                     const ids = new Set(s.contentIds);
                     if (!filterContent.some(c => ids.has(c.id))) return false;
                 }
-                if (debouncedSearch.trim()) {
+                if (searchValue.trim()) {
                     const title = s.title ?? "";
-                    if (!title.toLowerCase().includes(debouncedSearch.toLowerCase().trim())) return false;
+                    if (!title.toLowerCase().includes(searchValue.toLowerCase().trim())) return false;
                 }
                 return true;
             })
@@ -130,32 +129,20 @@
 {:else}
     <!-- : Filter row — scope the session grid by topic, reference content, or title text -->
     <div class="flex flex-wrap items-center gap-4 mb-6">
+        <TextInput
+            preIcon={Search}
+            type="search"
+            placeholder="Search by title…"
+            aria-label="Search sessions"
+            bind:value={searchValue}
+        />
         <div class="w-72">
             <TagCombobox {processId} bind:selected={filterTags} placeholder="Filter by topic…" />
         </div>
         <div class="w-72">
             <ContentCombobox {processId} bind:selected={filterContent} placeholder="Filter by content…" />
         </div>
-        <input
-            type="search"
-            placeholder="Search by title…"
-            aria-label="Search sessions"
-            class="w-64 h-9 text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2 px-3 placeholder:text-on-surface-variant focus:outline-2 focus:outline-primary"
-            value={searchValue}
-            oninput={e => {
-                const v = (e.target as HTMLInputElement).value;
-                searchValue = v;
-                clearTimeout(searchTimer);
-                searchTimer = setTimeout(() => (debouncedSearch = v), 300);
-            }}
-        />
-    </div>
-    <div class="flex items-center justify-between mb-6">
-        <p class="text-xs text-on-surface-variant">
-            Showing {filteredSessions.length} of {sessions.length} session{sessions.length === 1 ? "" : "s"}, sorted by
-            time of creation.
-        </p>
-        <Button variant="secondary" onclick={onGenerate}>
+        <Button variant="secondary" onclick={onGenerate} class="ml-auto">
             <Sparkles size={18} />
             <span
                 class="bg-linear-to-r from-primary via-tertiary to-primary bg-clip-text text-transparent bg-size-[200%_200%] [animation-play-state:paused] animate-slide-bg hover:[animation-play-state:running] pulsing-glow"

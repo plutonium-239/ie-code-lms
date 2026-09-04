@@ -185,7 +185,7 @@
 </script>
 
 <div class="flex flex-wrap">
-    <div class="flex flex-wrap items-center gap-4 mb-6">
+    <div class="flex flex-wrap items-center gap-4 mb-6 w-full">
         <TextInput
             class="max-w-60"
             value={searchValue}
