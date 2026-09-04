@@ -43,8 +43,7 @@
 
     // Initial load, and refetch when the parent bumps refreshKey (e.g. after a new session is generated)
     $effect(() => {
-        refreshKey;
-        void fetchAll();
+        if (refreshKey !== undefined) void fetchAll();
     });
 
     async function fetchAll() {

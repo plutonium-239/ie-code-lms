@@ -84,8 +84,7 @@
 
     // Initial load + refetch on filter/page change. Sessions are loaded once (for content filtering) and refreshed alongside.
     $effect(() => {
-        refreshKey;
-        void fetchQuestions();
+        if (refreshKey !== undefined) void fetchQuestions();
     });
 
     async function fetchQuestions() {

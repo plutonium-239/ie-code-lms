@@ -66,7 +66,7 @@ export class SafeOpenAPIHono<
             }
         }
 
-        const runtimeValidatedHandler = async (c: any, next: any) => {
+        const runtimeValidatedHandler = async (c: any, _next: any) => {
             const originalJson = c.json.bind(c);
 
             c.json = (object: any, status: number = 200, headers: any) => {
