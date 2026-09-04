@@ -14,7 +14,7 @@
     import ContentViewer from "@/lib/content/ContentViewer.svelte";
     import { getProcessContext } from "@/lib/process/ProcessContext.svelte";
     import { toast } from "@/lib/toast/toast.svelte";
-    import { route, p } from "@/stores/router";
+    import { route } from "@/stores/router";
     import { statusValue } from "@/utils";
 
     type Content = z.infer<typeof ContentSchema>;
@@ -162,9 +162,6 @@
         }
     }
 
-    // URL back to the content library for this process
-    const backHref = $derived(p("/manage/process/:processCode/content", { params: { processCode: process.code } }));
-
     // Whether the AI tag-review UI should be shown (Draft content that's been tagged)
     const showTopicReview = $derived(!!content && content.status === "Draft" && content.taggingStatus !== "Untagged");
 </script>
@@ -174,10 +171,6 @@
 </svelte:head>
 
 <div class="px-8 py-10 flex flex-col flex-nowrap h-full w-full gap-4">
-    <!-- <a href={backHref} class="text-sm text-primary hover:underline no-underline mb-6 inline-block">
-		← Back to Content Library
-	</a> -->
-
     {#if loading}
         <div class="bg-surface-container rounded-md p-8 animate-pulse">
             <div class="h-8 bg-surface-container-high rounded w-1/2 mb-4"></div>
@@ -375,7 +368,7 @@
                     {fullscreenContent ? "Close fullscreen view" : "Open in fullscreen"}
                 </Button>
             </div>
-            
+
             <ContentViewer {content} />
         </div>
     {:else}

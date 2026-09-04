@@ -32,10 +32,6 @@
             trainee = (res.data as Trainee[]).find(t => t.id === traineeId) ?? null;
         }
     }
-
-    const backHref = $derived(
-        p("/manage/process/:processCode/analytics/:batchId", { params: { processCode: process.code, batchId } }),
-    );
 </script>
 
 <svelte:head>
@@ -43,13 +39,6 @@
 </svelte:head>
 
 <div class="px-8 py-10">
-    <a
-        href={backHref}
-        class="inline-flex items-center gap-1 text-sm text-on-surface-variant hover:text-primary transition-colors mb-6"
-    >
-        <ArrowLeft size={16} />
-        Back to batch
-    </a>
     <PageHeader title={trainee?.name ?? "Trainee Analytics"} subtitle={trainee?.empId ?? ""} divider={false} />
     <TraineeView {batchId} {traineeId} traineeName={trainee?.name} traineeEmpId={trainee?.empId} />
 </div>

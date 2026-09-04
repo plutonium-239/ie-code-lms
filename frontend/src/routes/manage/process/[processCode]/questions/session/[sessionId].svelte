@@ -14,7 +14,7 @@
     import QuestionForm from "@/lib/question/QuestionForm.svelte";
     import QuestionTable from "@/lib/question/QuestionTable.svelte";
     import { toast } from "@/lib/toast/toast.svelte";
-    import { route, p } from "@/stores/router";
+    import { route } from "@/stores/router";
     import { statusValue, type BadgeStatus } from "@/utils";
 
     type Session = z.infer<typeof GeneratedSessionSchema>;
@@ -165,9 +165,6 @@
         }
     }
 
-    const backHref = $derived(
-        p("/manage/process/:processCode/questions", { params: { processCode: process.code } }) + "#ai",
-    );
     const sessionStatus = $derived(sessionState(questions));
 </script>
 
@@ -176,10 +173,6 @@
 </svelte:head>
 
 <div class="px-8 py-10">
-    <a href={backHref} class="text-sm text-primary hover:underline no-underline mb-6 inline-block">
-        ← Back to AI Generations
-    </a>
-
     {#if loading}
         <div class="bg-surface-container rounded-md p-8 animate-pulse space-y-4">
             <div class="h-8 bg-surface-container-high rounded w-1/2"></div>
