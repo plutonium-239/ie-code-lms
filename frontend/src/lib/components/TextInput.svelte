@@ -63,8 +63,10 @@
     </label>
 {/if}
 <div
-    class="flex flex-nowrap gap-4 h-10 text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2.5 px-3 focus:outline-2 focus:outline-primary focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed transition-[border-color,box-shadow] duration-100
-{invalid ? 'border-error focus:outline-error focus:border-error' : ''} {extraClasses}"
+    class="flex flex-nowrap gap-4 h-10 text-sm font-body text-on-surface bg-surface-container-lowest border rounded-md py-2.5 px-3 focus:outline-2 disabled:opacity-50 disabled:cursor-not-allowed transition-[border-color,box-shadow] duration-100
+{invalid
+        ? 'border-error focus:outline-error focus:border-error'
+        : 'border-outline-variant focus:border-primary focus:outline-primary'} {extraClasses}"
     onfocus={() => (touched = true)}
     {id}
 >
@@ -73,7 +75,7 @@
         <Icon size={18} class="shrink-0" />
     {/if}
     <input
-        class="outline-none placeholder:text-on-surface-variant {uppercase ? 'uppercase tracking-wide' : ''}"
+        class="outline-none placeholder:text-on-surface-variant {uppercase ? 'uppercase tracking-wide' : ''} grow"
         {value}
         aria-invalid={invalid || undefined}
         oninput={handleInput}

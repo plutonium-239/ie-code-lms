@@ -3,6 +3,7 @@
     import type { ContentSchema } from "@lms/shared/spec/content.spec";
     import type { TagSchema } from "@lms/shared/spec/tag.spec";
     import { Lock, Timer } from "@lucide/svelte";
+    import { useDebounce } from "runed";
     import { untrack } from "svelte";
     import type { z } from "zod";
     import { z as zMini } from "zod/mini";
@@ -103,6 +104,28 @@
         return true;
     }
 
+    const debouncedCheckTitle = useDebounce(async () => {
+        const title = form.title.trim();
+        const available = await checkTitleAvailability();
+        // Discard the result if the user kept typing while the request was in flight
+        if (form.title.trim() === title) {
+            titleAvailability = available;
+            invalid.title = !available;
+        }
+    }, 400);
+
+    let titleAvailability = $state<boolean | undefined>(undefined);
+
+    $effect(() => {
+        if (mode !== "create") return;
+        const title = form.title;
+        if (!title.trim()) {
+            debouncedCheckTitle.cancel();
+            titleAvailability = undefined;
+            return;
+        }
+        untrack(() => debouncedCheckTitle().catch(() => {}));
+    });
     // Finalize uncommitted tags, enforce file size limit, upload to S3, then create or update the content record
     async function handleSubmit(e: SubmitEvent) {
         e.preventDefault();
@@ -376,6 +399,11 @@
                                         schema={titleSchema}
                                         bind:invalid={invalid.title}
                                     />
+                                    {#if mode === "create" && titleAvailability === false}
+                                        <p class="text-xs text-error mt-1.5">
+                                            A content with this title already exists in this process.
+                                        </p>
+                                    {/if}
                                 </div>
 
                                 <div class="grid grid-cols-2">
