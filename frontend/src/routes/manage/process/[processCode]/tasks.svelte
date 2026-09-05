@@ -177,10 +177,8 @@
                 page = 1;
             }}
         />
-    </div>
 
-    <div class="flex items-center justify-between mb-6">
-        <Button onclick={() => (showCreateForm = true)}>Create Task</Button>
+        <Button class="ml-auto" onclick={() => (showCreateForm = true)}>Create Task</Button>
     </div>
 
     {#if loading}

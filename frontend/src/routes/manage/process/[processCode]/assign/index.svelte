@@ -154,12 +154,7 @@
             ariaLabel="Filter by status"
             onselect={v => (activeStatus = v)}
         />
-    </div>
-
-    <div class="flex items-center justify-between mb-6">
-        <div class="flex items-center gap-2">
-            <Button onclick={() => (showCreateForm = true)}>Assign Work</Button>
-        </div>
+        <Button class="ml-auto" onclick={() => (showCreateForm = true)}>Assign Work</Button>
     </div>
 
     {#if loading}
