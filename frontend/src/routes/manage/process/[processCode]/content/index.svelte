@@ -224,7 +224,7 @@
                 </a>
             {/each}
         </div>
-        <Pagination {page} limit={PAGE_SIZE} total={items.length} onPageChange={p => (page = p)} />
+        <Pagination bind:page limit={PAGE_SIZE} total={items.length} />
     {/if}
 </div>
 

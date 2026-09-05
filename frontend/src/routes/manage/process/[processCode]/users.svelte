@@ -259,7 +259,7 @@
     {:else}
         <!-- : Users table -->
         {@render userTable(items)}
-        <Pagination {page} limit={PAGE_SIZE} total={items.length} onPageChange={(p: number) => (page = p)} />
+        <Pagination bind:page limit={PAGE_SIZE} total={items.length} />
     {/if}
 
     <!-- : Batches — Trainees enter a process through a batch -->

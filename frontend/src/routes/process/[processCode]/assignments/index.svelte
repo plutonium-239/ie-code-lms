@@ -279,7 +279,7 @@
             {/each}
         </div>
         {#if !isOverdueMode}
-            <Pagination {page} limit={PAGE_SIZE} total={items.length} onPageChange={(p: number) => (page = p)} />
+            <Pagination bind:page limit={PAGE_SIZE} total={items.length} />
         {/if}
     {/if}
 </div>

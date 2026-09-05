@@ -9,6 +9,7 @@
     import Button from "@/lib/components/Button.svelte";
     import FilterPills from "@/lib/components/FilterPills.svelte";
     import PageHeader from "@/lib/components/PageHeader.svelte";
+    import Pagination from "@/lib/components/Pagination.svelte";
     import SearchInput from "@/lib/components/SearchInput.svelte";
     import StatusBadge from "@/lib/components/StatusBadge.svelte";
     import { getProcessContext } from "@/lib/process/ProcessContext.svelte";
@@ -20,10 +21,12 @@
     const ctx = getProcessContext();
     const process = $derived(ctx.process()!);
 
+    const PAGE_SIZE = 24;
+
     let items = $state<Assignment[]>([]);
     let loading = $state(true);
     let loadError = $state<string | null>(null);
-    let refreshing = $state(false);
+    let page = $state(1);
 
     let searchValue = $state("");
     let activeType = $state("all");
@@ -115,12 +118,6 @@
         }
     }
 
-    async function handleRefresh() {
-        refreshing = true;
-        await fetchAssignments();
-        refreshing = false;
-    }
-
     $effect(() => {
         void fetchAssignments();
     });
@@ -160,13 +157,7 @@
     </div>
 
     <div class="flex items-center justify-between mb-6">
-        <p class="text-xs text-on-surface-variant">
-            Showing {filtered.length} of {grouped.length} assignment{grouped.length === 1 ? "" : "s"}
-        </p>
         <div class="flex items-center gap-2">
-            <Button variant="secondary" onclick={handleRefresh} disabled={refreshing}>
-                {refreshing ? "Refreshing…" : "Refresh"}
-            </Button>
             <Button onclick={() => (showCreateForm = true)}>Assign Work</Button>
         </div>
     </div>
@@ -191,7 +182,7 @@
         </div>
     {:else}
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {#each filtered as g (g.key)}
+            {#each filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) as g (g.key)}
                 <div class="bg-surface-container border border-outline-variant rounded-md p-5 flex flex-col">
                     <!-- : Card header: type + status -->
                     <div class="flex items-start justify-between gap-3 mb-3">
@@ -225,6 +216,7 @@
                 </div>
             {/each}
         </div>
+        <Pagination bind:page limit={PAGE_SIZE} total={filtered.length} />
     {/if}
 </div>
 

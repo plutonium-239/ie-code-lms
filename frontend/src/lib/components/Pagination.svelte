@@ -5,10 +5,9 @@
         page: number;
         limit: number;
         total: number;
-        onPageChange: (page: number) => void;
     }
 
-    let { page, limit, total, onPageChange }: Props = $props();
+    let { page = $bindable(), limit, total }: Props = $props();
 
     const hasNext = $derived(total === limit);
     const hasPrev = $derived(page > 1);
@@ -22,7 +21,7 @@
             {#if total === 0}
                 No results
             {:else}
-                Showing {rangeStart}–{rangeEnd}
+                Showing {rangeStart}-{rangeEnd} out of {total} items
             {/if}
         </p>
         <div class="flex items-center gap-2">
@@ -30,7 +29,7 @@
                 type="button"
                 class="inline-flex items-center justify-center w-8 h-8 rounded-xs border border-outline-variant text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 disabled={!hasPrev}
-                onclick={() => onPageChange(page - 1)}
+                onclick={() => page--}
                 aria-label="Previous page"
             >
                 <ChevronLeft size={16} />
@@ -42,7 +41,7 @@
                 type="button"
                 class="inline-flex items-center justify-center w-8 h-8 rounded-xs border border-outline-variant text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 disabled={!hasNext}
-                onclick={() => onPageChange(page + 1)}
+                onclick={() => page++}
                 aria-label="Next page"
             >
                 <ChevronRight size={16} />

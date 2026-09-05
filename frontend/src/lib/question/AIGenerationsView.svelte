@@ -203,6 +203,6 @@
                 </a>
             {/each}
         </div>
-        <Pagination {page} limit={PAGE_SIZE} total={aiQuestions.length} onPageChange={(p: number) => (page = p)} />
+        <Pagination bind:page limit={PAGE_SIZE} total={aiQuestions.length} />
     {/if}
 {/if}
