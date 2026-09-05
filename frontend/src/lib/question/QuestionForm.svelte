@@ -10,6 +10,9 @@
     import TextInput from "@/lib/components/TextInput.svelte";
     import { toast } from "@/lib/toast/toast.svelte";
 
+    import SegmentedControl from "../components/SegmentedControl.svelte";
+    import SegmentedControlOption from "../components/SegmentedControlOption.svelte";
+
     type Question = z.infer<typeof QuestionSchema>;
     type QuestionType = (typeof questionTypeValues)[number];
     type Difficulty = (typeof difficultyLevelValues)[number];
@@ -233,7 +236,7 @@
     role="presentation"
 >
     <div
-        class="w-full max-w-2xl max-h-[88vh] overflow-y-auto bg-surface-container border border-outline-variant rounded-md p-6"
+        class="w-full max-w-4xl max-h-[88vh] overflow-y-auto bg-surface-container border border-outline-variant rounded-md p-6"
         onclick={e => e.stopPropagation()}
         onkeydown={() => {}}
         role="dialog"
@@ -286,17 +289,11 @@
             <div class="grid grid-cols-2 gap-4">
                 <div>
                     <span class="block text-sm font-semibold text-on-surface-variant mb-1.5">Type</span>
-                    <select
-                        id="question-type"
-                        class="w-full h-10 text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2.5 px-3 focus:outline-2 focus:outline-primary disabled:opacity-60 disabled:cursor-not-allowed"
-                        bind:value={form.type}
-                        disabled={fieldLock}
-                    >
-                        <option value="" disabled>Select a type</option>
+                    <SegmentedControl bind:value={form.type} disabled={fieldLock}>
                         {#each questionTypeValues as t}
-                            <option value={t}>{t}</option>
+                            <SegmentedControlOption value={t} label={t} />
                         {/each}
-                    </select>
+                    </SegmentedControl>
                     {#if !form.type}
                         <p class="text-xs text-error mt-1.5">Type is required.</p>
                     {/if}
@@ -304,16 +301,11 @@
 
                 <div>
                     <span class="block text-sm font-semibold text-on-surface-variant mb-1.5">Difficulty</span>
-                    <select
-                        id="question-difficulty"
-                        class="w-full h-10 text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2.5 px-3 focus:outline-2 focus:outline-primary"
-                        bind:value={form.difficulty}
-                    >
-                        <option value="" disabled>Select a difficulty</option>
+                    <SegmentedControl bind:value={form.difficulty}>
                         {#each difficultyLevelValues as d}
-                            <option value={d}>{d}</option>
+                            <SegmentedControlOption value={d} label={d} />
                         {/each}
-                    </select>
+                    </SegmentedControl>
                     {#if !form.difficulty}
                         <p class="text-xs text-error mt-1.5">Difficulty is required.</p>
                     {/if}
@@ -335,15 +327,11 @@
                 {#if mode === "edit"}
                     <div>
                         <span class="block text-sm font-semibold text-on-surface-variant mb-1.5">Status</span>
-                        <select
-                            id="question-status"
-                            class="w-full h-10 text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2.5 px-3 focus:outline-2 focus:outline-primary"
-                            bind:value={form.status}
-                        >
+                        <SegmentedControl bind:value={form.status}>
                             {#each publishStatusValues as s}
-                                <option value={s}>{s}</option>
+                                <SegmentedControlOption value={s} label={s} />
                             {/each}
-                        </select>
+                        </SegmentedControl>
                     </div>
                 {/if}
             </div>

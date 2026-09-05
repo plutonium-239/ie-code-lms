@@ -388,15 +388,11 @@
                     {#if mode === "edit"}
                         <div>
                             <span class="block text-sm font-semibold text-on-surface-variant mb-1.5">Status</span>
-                            <select
-                                id="task-status"
-                                class="w-full h-10 text-sm font-body text-on-surface bg-surface-container-lowest border border-outline-variant rounded-md py-2.5 px-3 focus:outline-2 focus:outline-primary"
-                                bind:value={form.status}
-                            >
+                            <SegmentedControl bind:value={form.status}>
                                 {#each publishStatusValues as s}
-                                    <option value={s}>{s}</option>
+                                    <SegmentedControlOption value={s} label={s} />
                                 {/each}
-                            </select>
+                            </SegmentedControl>
                         </div>
                     {/if}
                 </div>
