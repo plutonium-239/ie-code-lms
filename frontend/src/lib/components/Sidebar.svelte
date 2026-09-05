@@ -49,85 +49,77 @@
 
     const ariaLabel = $derived(variant === "trainee" ? "Trainee navigation" : "Trainer navigation");
 
-    const navLinks = $derived<Record<string, NavLink[]>>(
-        variant === "trainee"
-            ? {
-                  Trainee: [
-                      {
-                          label: "Dashboard",
-                          href: p("/process/:processCode/dashboard", { params: { processCode } }),
-                          svg: LayoutDashboard,
-                      },
-                      {
-                          label: "Courses",
-                          href: p("/process/:processCode/courses", { params: { processCode } }),
-                          svg: GraduationCap,
-                      },
-                      {
-                          label: "My Assignments",
-                          href: p("/process/:processCode/assignments", { params: { processCode } }),
-                          svg: SquareCheckBig,
-                      },
-                  ],
-              }
-            : {
-                  Manage: [
-                      {
-                          label: "Dashboard",
-                          href: p("/manage/process/:processCode/dashboard", { params: { processCode } }),
-                          svg: LayoutDashboard,
-                      },
-                      {
-                          label: "Analytics",
-                          href: p("/manage/process/:processCode/analytics", { params: { processCode } }),
-                          // svg: ChartNetwork, // ChartColumn
-                          svg: ChartSpline,
-                      },
-                      {
-                          label: "Users",
-                          href: p("/manage/process/:processCode/users", { params: { processCode } }),
-                          svg: Users,
-                      },
-                      {
-                          label: "Tags",
-                          href: p("/manage/process/:processCode/tags", { params: { processCode } }),
-                          svg: Tags,
-                      },
-                  ],
-                  Create: [
-                      {
-                          label: "Content Library",
-                          href: p("/manage/process/:processCode/content", { params: { processCode } }),
-                          svg: Book,
-                      },
-                      {
-                          label: "Question Bank",
-                          href: p("/manage/process/:processCode/questions", { params: { processCode } }),
-                          svg: BadgeQuestionMark,
-                      },
-                      {
-                          label: "Tasks",
-                          href: p("/manage/process/:processCode/tasks", { params: { processCode } }),
-                          svg: Scroll,
-                      },
-                      {
-                          label: "Course Builder",
-                          href: p("/manage/process/:processCode/course-builder", { params: { processCode } }),
-                          svg: GraduationCap,
-                      },
-                      {
-                          label: "Assign Work",
-                          href: p("/manage/process/:processCode/assign", { params: { processCode } }),
-                          svg: SquareCheckBig,
-                      },
-                  ],
-              },
-    );
+    const navLinks = $derived.by(() => {
+        const TraineeNavLinks: Record<string, NavLink[]> = {
+            Trainee: [
+                {
+                    label: "Dashboard",
+                    href: p("/process/:processCode/dashboard", { params: { processCode } }),
+                    svg: LayoutDashboard,
+                },
+                {
+                    label: "Courses",
+                    href: p("/process/:processCode/courses", { params: { processCode } }),
+                    svg: GraduationCap,
+                },
+                {
+                    label: "My Assignments",
+                    href: p("/process/:processCode/assignments", { params: { processCode } }),
+                    svg: SquareCheckBig,
+                },
+            ],
+        };
 
-    // Sign out the current user and clear session state
-    function handleSignOut() {
-        void signOut();
-    }
+        const AdminNavLinks: Record<string, NavLink[]> = {
+            Manage: [
+                {
+                    label: "Dashboard",
+                    href: p("/manage/process/:processCode/dashboard", { params: { processCode } }),
+                    svg: LayoutDashboard,
+                },
+                {
+                    label: "Analytics",
+                    href: p("/manage/process/:processCode/analytics", { params: { processCode } }),
+                    // svg: ChartNetwork, // ChartColumn
+                    svg: ChartSpline,
+                },
+                {
+                    label: "Users",
+                    href: p("/manage/process/:processCode/users", { params: { processCode } }),
+                    svg: Users,
+                },
+                { label: "Tags", href: p("/manage/process/:processCode/tags", { params: { processCode } }), svg: Tags },
+            ],
+            Create: [
+                {
+                    label: "Content Library",
+                    href: p("/manage/process/:processCode/content", { params: { processCode } }),
+                    svg: Book,
+                },
+                {
+                    label: "Question Bank",
+                    href: p("/manage/process/:processCode/questions", { params: { processCode } }),
+                    svg: BadgeQuestionMark,
+                },
+                {
+                    label: "Tasks",
+                    href: p("/manage/process/:processCode/tasks", { params: { processCode } }),
+                    svg: Scroll,
+                },
+                {
+                    label: "Course Builder",
+                    href: p("/manage/process/:processCode/course-builder", { params: { processCode } }),
+                    svg: GraduationCap,
+                },
+                {
+                    label: "Assign Work",
+                    href: p("/manage/process/:processCode/assign", { params: { processCode } }),
+                    svg: SquareCheckBig,
+                },
+            ],
+        };
+        return variant === "trainee" ? TraineeNavLinks : AdminNavLinks;
+    });
 </script>
 
 <svelte:window bind:innerWidth={windowWidth} />
@@ -210,7 +202,7 @@
                 <div class="rounded-md py-2">
                     <button
                         class="w-full text-left px-3 py-2 text-base rounded-t-md bg-error-container text-on-error-container hover:bg-error hover:text-on-error cursor-pointer"
-                        onclick={handleSignOut}
+                        onclick={signOut}
                     >
                         Sign out
                     </button>
