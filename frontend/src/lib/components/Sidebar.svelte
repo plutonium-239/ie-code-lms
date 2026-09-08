@@ -35,7 +35,16 @@
     const process = $derived(ctx.process());
     let userMenuOpen = $state(false);
     let windowWidth = $state(0);
-    let sidebarOpen = $derived(windowWidth > 800);
+
+    let sidebarOpen = $derived.by(() => {
+        const raw = localStorage.getItem('sidebar-open');
+        const sidebarPref = raw === null ? null : JSON.parse(raw) === true;
+        return sidebarPref ?? windowWidth > 800
+    });
+    let sidebarHovered = $state(false);
+    $effect(() => {
+        localStorage.setItem('sidebar-open', JSON.stringify(sidebarOpen))
+    })
 
     // Resolved process code from context or route param, used to build nav hrefs
     const processCode = $derived(process?.code ?? route.params.processCode ?? "");
@@ -123,19 +132,32 @@
 </script>
 
 <svelte:window bind:innerWidth={windowWidth} />
-<SlidingDisplay expanded={sidebarOpen} orientation="horizontal">
-    <aside class="w-[max(250px,20vh)] shrink-0 bg-surface h-screen flex flex-col border-r border-outline-variant">
+
+{#snippet sidebarAside(collapsed: boolean)}
+    {@const hidden = collapsed ? "opacity-0" : ""}
+    <!-- Only expanded states may clear the hover flag: when the overlay grows over the pointer it fires a spurious
+         pointerleave on the rail, which would loop expand/collapse forever (same topology as the old peek strip) -->
+    <aside
+        class="shrink-0 bg-surface h-screen flex flex-col border-r border-outline-variant overflow-clip {collapsed
+            ? 'w-14 rail'
+            : 'w-[max(250px,20vh)]'}"
+        onpointerenter={() => (sidebarHovered = true)}
+        onpointerleave={!collapsed ? () => (sidebarHovered = false) : undefined}
+    >
         <!-- Product name -->
         <div class="px-5 py-5 border-b border-outline-variant relative">
-            <a href={dashboardHref} class="font-display text-2xl font-bold tracking-tight text-primary"> LMS </a>
+            <a href={dashboardHref} class="font-display text-2xl font-bold tracking-tight text-primary {hidden}">
+                LMS
+            </a>
 
             <div class="absolute -bottom-4 right-0">
-                <Tooltip tooltipText="Collapse sidebar" position="right">
+                <!-- this button can be used to collapse an expanded sidebar and also set it to expanded when the sidebar is hover-expanded (sidebarOpen = false && sidebarHovered = true) -->
+                <Tooltip tooltipText={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"} position="right">
                     <button
                         class="p-1 bg-surface hover:bg-surface-bright rounded-xs cursor-pointer"
                         onclick={() => (sidebarOpen = !sidebarOpen)}
                     >
-                        <ChevronsLeft size={24} />
+                        <ChevronsLeft class={sidebarOpen ? "" : "rotate-180"} size={24} />
                     </button>
                 </Tooltip>
             </div>
@@ -143,8 +165,8 @@
 
         <!-- Current process block -->
         {#if process}
-            <div class="px-4 py-4 border-b border-outline-variant">
-                <div class="flex items-center gap-3">
+            <div class="{collapsed ? 'px-0' : 'px-4'} py-4 border-b border-outline-variant">
+                <div class="flex items-center gap-3 min-h-11 {collapsed ? 'pl-[8px] pr-[8px]' : ''}">
                     {#if process.profilePicture}
                         <img src={process.profilePicture} alt="" class="w-10 h-10 rounded-md object-cover shrink-0" />
                     {:else}
@@ -154,7 +176,7 @@
                             {process.name.slice(0, 2).toUpperCase()}
                         </div>
                     {/if}
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-1 {collapsed ? 'hidden' : ''}">
                         <p class="text-lg font-bold text-fg truncate">{process.name}</p>
                         <p class="text-xs text-on-surface-variant">
                             {process.status === "Active" ? "Active" : "Inactive"}
@@ -163,7 +185,7 @@
                 </div>
                 <a
                     href={p("/processes")}
-                    class="mt-3 p-1 rounded-sm block text-center w-full text-sm text-on-surface-variant bg-surface-container hover:bg-primary-container hover:text-on-primary-container transition"
+                    class="mt-3 p-1 rounded-sm block text-center w-full text-sm text-on-surface-variant bg-surface-container hover:bg-primary-container hover:text-on-primary-container transition whitespace-nowrap {hidden}"
                 >
                     Switch Process
                 </a>
@@ -178,7 +200,7 @@
                     class="px-5 pt-2 pb-1 relative flex items-center text-sm font-bold uppercase tracking-[0.08em] text-on-surface-variant"
                 >
                     <div class="grow border-t"></div>
-                    <span class="shrink mx-4">{section}</span>
+                    <span class="shrink mx-4 {collapsed ? 'max-w-0 overflow-clip opacity-0' : ''}">{section}</span>
                     <div class="grow border-t"></div>
                     <!-- </div> -->
                 </div>
@@ -187,17 +209,21 @@
                     <a
                         href={link.href}
                         {@attach isActiveLink({ startsWith: true })}
-                        class="flex items-center gap-3 px-5 py-2.5 text-base font-normal leading-[1.43] text-fg no-underline transition-colors border-l-3 border-l-transparent hover:bg-fg/8 hover:text-on-surface [&.is-active]:bg-primary/14 [&.is-active]:border-l-primary [&.is-active]:text-primary [&.is-active]:font-semibold"
+                        class="flex items-center gap-3 px-5 py-2.5 text-base font-normal leading-[1.43] text-fg no-underline transition-colors border-l-3 border-l-transparent hover:bg-fg/8 hover:text-on-surface [&.is-active]:bg-primary/14 [&.is-active]:border-l-primary [&.is-active]:text-primary [&.is-active]:font-semibold [.rail_&]:justify-center"
                     >
                         <Icon size="20" class="shrink-0" />
-                        {link.label}
+                        <!-- Label stays in the layout when collapsed (keeps row height identical to the expanded sidebar), just clipped out;
+                             -ml-3 cancels the gap so justify-center centers the icon exactly -->
+                        <span class="shrink-0 whitespace-nowrap {collapsed ? 'max-w-0 overflow-clip opacity-0 -ml-3' : ''}"
+                            >{link.label}</span
+                        >
                     </a>
                 {/each}
             {/each}
         </nav>
 
         <!-- User block -->
-        <div class="px-3 py-4 border-t border-outline-variant">
+        <div class="{collapsed ? 'px-0' : 'px-3'} py-4 border-t border-outline-variant">
             <SlidingDisplay expanded={userMenuOpen} orientation="vertical">
                 <div class="rounded-md py-2">
                     <button
@@ -215,18 +241,32 @@
                 </div>
             </SlidingDisplay>
             <button
-                class="flex items-center gap-2.5 w-full px-2 py-1.5 rounded-md hover:bg-surface-container cursor-pointer transition-colors"
+                class="flex items-center gap-2.5 w-full {collapsed
+                    ? 'pl-[10px]'
+                    : 'px-2'} py-1.5 min-h-13 rounded-md hover:bg-surface-container cursor-pointer transition-colors"
                 onclick={() => {
                     userMenuOpen = !userMenuOpen;
                 }}
             >
                 <Avatar name={auth.user?.name ?? "User"} />
-                <div class="min-w-0 flex-1 text-left">
+                <div class="min-w-0 flex-1 text-left {collapsed ? 'hidden' : ''}">
                     <p class="text-base font-semibold text-fg truncate">{auth.user?.name}</p>
                     <p class="text-xs text-on-surface-variant truncate">{auth.user?.empId}</p>
                 </div>
-                <ChevronsUp size="18" class={userMenuOpen ? "rotate-180" : ""} />
+                <ChevronsUp size="18" class="{hidden} {userMenuOpen ? 'rotate-180' : ''}" />
             </button>
         </div>
     </aside>
+{/snippet}
+
+<!-- : In-flow sidebar, morphs between pinned and icon-rail widths so every row stays aligned with the expanded version -->
+{@render sidebarAside(!sidebarOpen)}
+
+<!-- : Hover overlay, always out of flow so expanding it never reflows the main content -->
+<SlidingDisplay
+    expanded={!sidebarOpen && sidebarHovered}
+    orientation="horizontal"
+    classOuter="absolute top-0 left-0 z-40"
+>
+    {@render sidebarAside(false)}
 </SlidingDisplay>

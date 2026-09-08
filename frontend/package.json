@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.app.json --tsgo && tsgo -p tsconfig.node.json"
+    "check": "svelte-check --tsconfig ./tsconfig.app.json --incremental --tsgo && tsgo -p tsconfig.node.json"
   },
   "dependencies": {
     "@lms/shared": "workspace:*",
