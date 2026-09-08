@@ -37,14 +37,14 @@
     let windowWidth = $state(0);
 
     let sidebarOpen = $derived.by(() => {
-        const raw = localStorage.getItem('sidebar-open');
+        const raw = localStorage.getItem("sidebar-open");
         const sidebarPref = raw === null ? null : JSON.parse(raw) === true;
-        return sidebarPref ?? windowWidth > 800
+        return sidebarPref ?? windowWidth > 800;
     });
     let sidebarHovered = $state(false);
     $effect(() => {
-        localStorage.setItem('sidebar-open', JSON.stringify(sidebarOpen))
-    })
+        localStorage.setItem("sidebar-open", JSON.stringify(sidebarOpen));
+    });
 
     // Resolved process code from context or route param, used to build nav hrefs
     const processCode = $derived(process?.code ?? route.params.processCode ?? "");
@@ -145,17 +145,18 @@
         onpointerleave={!collapsed ? () => (sidebarHovered = false) : undefined}
     >
         <!-- Product name -->
-        <div class="px-5 py-5 border-b border-outline-variant relative">
-            <a href={dashboardHref} class="font-display text-2xl font-bold tracking-tight text-primary {hidden}">
-                LMS
-            </a>
+        <div class="{collapsed ? 'px-1' : 'px-5'} py-5 border-b border-outline-variant relative">
+            <a href={dashboardHref} class="font-display text-2xl font-bold tracking-tight text-primary"> LMS </a>
 
-            <div class="absolute -bottom-4 right-0">
+            <div class="absolute -bottom-4 {collapsed ? 'left-1/2 -translate-x-1/2' : 'right-0'}">
                 <!-- this button can be used to collapse an expanded sidebar and also set it to expanded when the sidebar is hover-expanded (sidebarOpen = false && sidebarHovered = true) -->
                 <Tooltip tooltipText={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"} position="right">
                     <button
-                        class="p-1 bg-surface hover:bg-surface-bright rounded-xs cursor-pointer"
-                        onclick={() => (sidebarOpen = !sidebarOpen)}
+                        class="p-1 pl-1.5 bg-surface hover:bg-surface-bright rounded-xs cursor-pointer"
+                        onclick={() => {
+                            sidebarHovered = false;
+                            sidebarOpen = !sidebarOpen;
+                        }}
                     >
                         <ChevronsLeft class={sidebarOpen ? "" : "rotate-180"} size={24} />
                     </button>
@@ -179,7 +180,7 @@
                     <div class="min-w-0 flex-1 {collapsed ? 'hidden' : ''}">
                         <p class="text-lg font-bold text-fg truncate">{process.name}</p>
                         <p class="text-xs text-on-surface-variant">
-                            {process.status === "Active" ? "Active" : "Inactive"}
+                            {process.status}
                         </p>
                     </div>
                 </div>
@@ -197,10 +198,12 @@
             {#each Object.entries(navLinks) as [section, links] (section)}
                 <!-- <div class="relative flex py-5 items-center"> -->
                 <div
-                    class="px-5 pt-2 pb-1 relative flex items-center text-sm font-bold uppercase tracking-[0.08em] text-on-surface-variant"
+                    class="{!collapsed &&
+                        'px-5'} pt-2 pb-1 relative flex items-center text-sm font-bold uppercase tracking-[0.08em] text-on-surface-variant"
                 >
                     <div class="grow border-t"></div>
-                    <span class="shrink mx-4 {collapsed ? 'max-w-0 overflow-clip opacity-0' : ''}">{section}</span>
+                    <span class="shrink {collapsed ? 'mx-1' : 'mx-4'}">{collapsed ? section.slice(0, 1) : section}</span
+                    >
                     <div class="grow border-t"></div>
                     <!-- </div> -->
                 </div>
@@ -209,13 +212,15 @@
                     <a
                         href={link.href}
                         {@attach isActiveLink({ startsWith: true })}
-                        class="flex items-center gap-3 px-5 py-2.5 text-base font-normal leading-[1.43] text-fg no-underline transition-colors border-l-3 border-l-transparent hover:bg-fg/8 hover:text-on-surface [&.is-active]:bg-primary/14 [&.is-active]:border-l-primary [&.is-active]:text-primary [&.is-active]:font-semibold in-[.rail]:justify-center"
+                        class="flex items-center gap-3 px-5 py-2.5 text-base font-normal leading-[1.43] text-fg no-underline transition-colors border-l-3 border-l-transparent hover:bg-primary-container/50 hover:text-on-surface [&.is-active]:bg-primary/20 [&.is-active]:border-l-primary [&.is-active]:text-primary [&.is-active]:font-semibold in-[.rail]:justify-center"
                     >
                         <Icon size="20" class="shrink-0" />
                         <!-- Label stays in the layout when collapsed (keeps row height identical to the expanded sidebar), just clipped out;
                              -ml-3 cancels the gap so justify-center centers the icon exactly -->
-                        <span class="shrink-0 whitespace-nowrap {collapsed ? 'max-w-0 overflow-clip opacity-0 -ml-3' : ''}"
-                            >{link.label}</span
+                        <span
+                            class="shrink-0 whitespace-nowrap {collapsed
+                                ? 'max-w-0 overflow-clip opacity-0 -ml-3'
+                                : ''}">{link.label}</span
                         >
                     </a>
                 {/each}
@@ -242,7 +247,7 @@
             </SlidingDisplay>
             <button
                 class="flex items-center gap-2.5 w-full {collapsed
-                    ? 'pl-[10px]'
+                    ? 'pl-2.5'
                     : 'px-2'} py-1.5 min-h-13 rounded-md hover:bg-surface-container cursor-pointer transition-colors"
                 onclick={() => {
                     userMenuOpen = !userMenuOpen;
