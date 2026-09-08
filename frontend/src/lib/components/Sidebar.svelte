@@ -166,7 +166,7 @@
         <!-- Current process block -->
         {#if process}
             <div class="{collapsed ? 'px-0' : 'px-4'} py-4 border-b border-outline-variant">
-                <div class="flex items-center gap-3 min-h-11 {collapsed ? 'pl-[8px] pr-[8px]' : ''}">
+                <div class="flex items-center gap-3 min-h-11 {collapsed ? 'pl-2 pr-2' : ''}">
                     {#if process.profilePicture}
                         <img src={process.profilePicture} alt="" class="w-10 h-10 rounded-md object-cover shrink-0" />
                     {:else}
@@ -209,7 +209,7 @@
                     <a
                         href={link.href}
                         {@attach isActiveLink({ startsWith: true })}
-                        class="flex items-center gap-3 px-5 py-2.5 text-base font-normal leading-[1.43] text-fg no-underline transition-colors border-l-3 border-l-transparent hover:bg-fg/8 hover:text-on-surface [&.is-active]:bg-primary/14 [&.is-active]:border-l-primary [&.is-active]:text-primary [&.is-active]:font-semibold [.rail_&]:justify-center"
+                        class="flex items-center gap-3 px-5 py-2.5 text-base font-normal leading-[1.43] text-fg no-underline transition-colors border-l-3 border-l-transparent hover:bg-fg/8 hover:text-on-surface [&.is-active]:bg-primary/14 [&.is-active]:border-l-primary [&.is-active]:text-primary [&.is-active]:font-semibold in-[.rail]:justify-center"
                     >
                         <Icon size="20" class="shrink-0" />
                         <!-- Label stays in the layout when collapsed (keeps row height identical to the expanded sidebar), just clipped out;
