@@ -27,14 +27,16 @@ export default defineConfig({
     svelte(),
     apiClientPlugin({
       output: "src/api/api-client.ts",
-      specDir: "../shared/spec",
     }),
   ],
 });
 ```
 
 - `output` — path (relative to frontend root) where the generated client is written
-- `specDir` — path (relative to frontend root) to the `shared/spec` directory
+
+The spec directory and the import specifier used in the generated file are derived from this
+package's own location and `package.json` `name` — no configuration needed, and the generated
+imports use the installed package name (e.g. `@ienergizer-ai/lms-shared` when installed from a registry).
 
 ## How route names are derived
 

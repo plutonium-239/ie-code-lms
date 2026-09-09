@@ -26,7 +26,7 @@ export default defineConfig(({ mode }) => {
             tailwindcss(),
             svelte(),
             router({ path: "src/routes" }),
-            apiClientPlugin({ output: "src/api/api-client.ts", specDir: "../shared/spec" }),
+            apiClientPlugin({ output: "src/api/api-client.ts" }),
         ],
         css: { lightningcss: { exclude: Features.LightDark } },
         build: { sourcemap: true },

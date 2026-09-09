@@ -1,8 +1,11 @@
 import { readdirSync, writeFileSync } from "fs";
 import { resolve } from "path";
+import { fileURLToPath } from "url";
 
 import type { RouteConfig } from "@hono/zod-openapi";
 import type { Plugin, ViteDevServer } from "vite";
+
+import pkg from "../package.json" with { type: "json" };
 
 type SpecGroup = { prefix: string; routes: readonly RouteConfig[] };
 type LoadedGroup = { group: SpecGroup; module: Record<string, unknown>; modulePath: string };
@@ -189,11 +192,16 @@ function generateClient(groups: LoadedGroup[]): string {
     return lines.join("\n") + "\n";
 }
 
-export function apiClientPlugin(opts: { output: string; specDir: string }): Plugin {
+// Specs live next to the plugin inside this package, and the generated imports must use the
+// installed package name — which differs between this workspace (@lms/shared) and the published
+// package (@ienergizer-ai/lms-shared, renamed by CI before packing). Both are derived at runtime.
+const specDir = fileURLToPath(new URL("../spec", import.meta.url));
+const packageName = pkg.name;
+
+export function apiClientPlugin(opts: { output: string }): Plugin {
     let server: ViteDevServer;
 
     async function loadSpecGroups(): Promise<LoadedGroup[]> {
-        const specDir = resolve(opts.specDir);
         const files = readdirSync(specDir).filter(f => f.endsWith(".spec.ts"));
 
         const groups: LoadedGroup[] = [];
@@ -213,7 +221,7 @@ export function apiClientPlugin(opts: { output: string; specDir: string }): Plug
                     groups.push({
                         group: value as SpecGroup,
                         module: mod,
-                        modulePath: `@lms/shared/spec/${file.replace(".ts", "")}`,
+                        modulePath: `${packageName}/spec/${file.replace(".ts", "")}`,
                     });
                 }
             }

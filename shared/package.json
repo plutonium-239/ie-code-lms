@@ -1,7 +1,17 @@
 {
   "name": "@lms/shared",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/IEnergizer-AI/lms.git",
+    "directory": "shared"
+  },
+  "files": [
+    "spec",
+    "enums.ts",
+    "api-client-plugin"
+  ],
   "type": "module",
   "exports": {
     "./enums": "./enums.ts",
@@ -10,16 +20,6 @@
     "./api-client-plugin": "./api-client-plugin/index.ts",
     "./api-client-plugin/*": "./api-client-plugin/*",
     "./registration-email.template.html": "./registration-email.template.html"
-  },
-  "files": [
-    "spec",
-    "enums.ts",
-    "api-client-plugin"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/IEnergizer-AI/lms.git",
-    "directory": "shared"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
