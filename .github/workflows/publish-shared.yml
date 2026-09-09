@@ -37,9 +37,10 @@ jobs:
           fi
 
       - name: Publish
+        working-directory: shared
         run: |
-          npm pkg set name=@ienergizer-ai/lms-shared
-          npm pkg delete private
-          npm publish
+          bun pm pkg set name=@ienergizer-ai/lms-shared
+          bun pm pkg delete private
+          bun publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
