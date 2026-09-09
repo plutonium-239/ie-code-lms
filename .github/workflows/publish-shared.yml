@@ -19,6 +19,9 @@ jobs:
 
       - run: bun install
 
+      # check needs frontend/src/api/api-client.ts, which the Vite plugin generates during build
+      - run: bun run --cwd frontend build
+
       - run: bun run check
 
       - run: bun run lint
