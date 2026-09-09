@@ -29,6 +29,7 @@ export default defineConfig(({ mode }) => {
             apiClientPlugin({ output: "src/api/api-client.ts", specDir: "../shared/spec" }),
         ],
         css: { lightningcss: { exclude: Features.LightDark } },
+        build: { sourcemap: true },
         resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
         // strictPort is needed because of S3 presigned url CORS config
         server: {

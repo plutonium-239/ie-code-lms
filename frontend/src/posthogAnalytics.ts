@@ -11,7 +11,7 @@ export function initPosthog(): void {
     if (!key) return;
     posthog.init(key, {
         // US cloud unless the environment says otherwise (EU: https://eu.i.posthog.com).
-        api_host: import.meta.env.VITE_POSTHOG_HOST ?? "https://us.i.posthog.com",
+        api_host: import.meta.env.VITE_POSTHOG_HOST || "https://us.i.posthog.com",
         // PostHog's dated defaults bundle: pageviews fire on history changes
         // (sv-router navigations), pageleave on exit — without this, a SPA
         // records only the first pageview per hard load.
@@ -19,6 +19,8 @@ export function initPosthog(): void {
         // Person profiles only for identified users; anonymous events stay in
         // the cheaper anonymous tier until identifyUser() runs after login.
         person_profiles: "identified_only",
+        // Report JS exceptions here. Explicit, so it does not depend on a toggle in the PostHog UI.
+        capture_exceptions: true,
         session_recording: {
             // An LMS shows and collects personal data; masking every input
             // keeps session replays useful without recording what people type.

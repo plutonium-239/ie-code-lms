@@ -95,6 +95,23 @@ jobs:
       - name: Type-check
         run: bun run --cwd frontend check
 
+      # Source maps make PostHog exceptions point at real files and lines.
+      # Nothing here reaches the browser: the maps are uploaded, then deleted.
+      - name: Upload source maps to PostHog
+        if: ${{ secrets.POSTHOG_CLI_API_KEY != '' }}
+        env:
+          POSTHOG_CLI_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+        run: |
+          bunx @posthog/cli sourcemap inject --directory frontend/dist
+          bunx @posthog/cli sourcemap upload --directory frontend/dist \
+            --release-name lms-frontend --release-version "${{ github.sha }}"
+
+      # Unconditional: dist syncs to a public bucket, so a stray .map would
+      # publish the whole un-minified source.
+      - name: Strip source maps
+        run: find frontend/dist -name '*.map' -delete
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6
         with:
