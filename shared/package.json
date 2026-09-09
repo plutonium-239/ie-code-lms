@@ -1,18 +1,39 @@
 {
   "name": "@lms/shared",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "module": "index.ts",
+  "exports": {
+    "./enums": "./enums.ts",
+    "./spec/*.ts": "./spec/*.ts",
+    "./spec/*": "./spec/*.ts",
+    "./api-client-plugin": "./api-client-plugin/index.ts",
+    "./api-client-plugin/*": "./api-client-plugin/*",
+    "./registration-email.template.html": "./registration-email.template.html"
+  },
+  "files": [
+    "spec",
+    "enums.ts",
+    "api-client-plugin"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/IEnergizer-AI/lms.git",
+    "directory": "shared"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "dependencies": {
     "@hono/zod-openapi": "^1.4.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/bun": "latest",
-    "openapi3-ts": "^4.6.0",
-    "vite": "^8.1.1"
+    "openapi3-ts": "^4.6.0"
   },
   "peerDependencies": {
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite": "^8"
   }
 }
