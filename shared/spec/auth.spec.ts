@@ -149,7 +149,30 @@ export const setPasswordSpec = createRoute({
         "Set a new password on first login (replaces the temporary <EMPID>@IE password). Requires authentication.",
 });
 
+// # token
+
+export const tokenSpec = createRoute({
+    method: "get",
+    path: "/token",
+    tags: [APITags.Auth.name],
+    responses: {
+        200: {
+            content: { "application/json": { schema: z.object({ token: z.string() }) } },
+            description:
+                "A short-lived JWT for the authenticated user, readable by JavaScript. Issued so a " +
+                "SEPARATE service can verify the caller's identity: the `auth` cookie is HttpOnly and " +
+                "scoped to this host, so it can neither be read by a browser client nor reach another " +
+                "backend. Expires in 9 hours, independently of the 7-day session cookie.",
+        },
+        401: { content: { "application/json": { schema: ErrorSchema } }, description: "Unauthorized" },
+    },
+    description:
+        "Exchange the HttpOnly session cookie for a short-lived bearer token. Requires authentication. " +
+        "The token is a fresh signing, not a copy of the cookie, so its lifetime is deliberately much " +
+        "shorter than the session's.",
+});
+
 export const authSpecs = {
     prefix: "/auth",
-    routes: [registerSpec, loginSpec, logoutSpec, forgotPasswordSpec, resetPasswordSpec, setPasswordSpec],
+    routes: [registerSpec, loginSpec, logoutSpec, tokenSpec, forgotPasswordSpec, resetPasswordSpec, setPasswordSpec],
 } as const satisfies SpecGroup;

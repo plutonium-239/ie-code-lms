@@ -6,6 +6,7 @@ import {
     registerSpec,
     resetPasswordSpec,
     setPasswordSpec,
+    tokenSpec,
 } from "@lms/shared/spec/auth.spec";
 import { captureException, flush } from "@sentry/bun";
 import bcrypt from "bcryptjs";
@@ -142,6 +143,35 @@ const logoutHandler: SafeRouteHandler<typeof logoutSpec> = async c => {
 };
 
 authAPI.safeOpenapi(logoutSpec, logoutHandler);
+
+// # Token
+
+// Hands the caller a short-lived bearer token for their own identity.
+//
+// Why this exists: the `auth` cookie is HttpOnly and has no Domain, so it is unreadable from
+// JavaScript and is only ever sent to this host. A separate service (training-sim) therefore has
+// no way to learn who the caller is. This endpoint is the controlled hand-off — the browser
+// fetches a token it CAN read and forwards it, and the other service verifies the signature.
+//
+// It signs a FRESH token rather than returning the cookie's value, so this token's life is
+// decoupled from the 7-day session: 9 hours, roughly a working day. Returning the cookie verbatim
+// would put a week-long credential into JavaScript, which is the thing this design avoids.
+const TOKEN_EXPIRY = "9h";
+
+const tokenHandler: SafeRouteHandler<typeof tokenSpec> = async c => {
+    const userId = c.get("userId");
+
+    const token = await new SignJWT({ sub: userId })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime(TOKEN_EXPIRY)
+        .sign(JWT_SECRET);
+
+    return c.json({ token }, 200);
+};
+
+authAPI.use("/token", requireAuth);
+authAPI.safeOpenapi(tokenSpec, tokenHandler);
 
 // # Forgot Password
 

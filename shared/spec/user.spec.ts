@@ -5,7 +5,9 @@ import { APITags } from "./api_tags";
 import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 
-// Shared User Schema (no role — role is per-process, read from JWT)
+// Shared User Schema. No role field: roles are per-process, so they are a map rather than a
+// property of the user. NOT read from the JWT — the token payload is `{ sub }` only. They come
+// from the login response and from GET /user/me.
 export const UserSchema = z
     .object({
         id: z.uuid(),
@@ -53,15 +55,28 @@ export const getUsersByProcessSpec = createRoute({
 
 // # Get Me
 
+// Profile plus the caller's per-process roles. Roles are included here, and not only in the login
+// response, so that (a) a client can refresh them without signing out — previously a role change
+// was invisible until the next login — and (b) a service holding only a bearer token can learn
+// what the caller may do, not just who they are.
+const getMeResSchema = UserSchema.extend({ roles: z.record(z.string(), z.enum(userRoleValues)) }).openapi(
+    "currentUser",
+);
+
 export const getMeSpec = createRoute({
     method: "get",
     path: "/me",
     tags: [APITags.Users.name],
     responses: {
-        200: { content: { "application/json": { schema: UserSchema } }, description: "Current user details" },
+        200: {
+            content: { "application/json": { schema: getMeResSchema } },
+            description:
+                "Current user details, including a map of process id to the caller's role in that " +
+                "process. The map is empty for a user enrolled in no processes.",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "User not found" },
     },
-    description: "Get the authenticated user's own profile",
+    description: "Get the authenticated user's own profile and per-process roles",
 });
 
 // # Update User

@@ -1,3 +1,4 @@
+import { userRoleValues } from "@lms/shared/enums";
 import {
     emailAvailabilitySpec,
     empIdAvailabilitySpec,
@@ -85,7 +86,20 @@ const getMeHandler: SafeRouteHandler<typeof getMeSpec> = async c => {
     const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     if (!user) return c.json({ message: "User not found" }, 404);
 
-    return c.json(mapUser(user), 200);
+    // Same enrollment lookup the login handler does. Returning roles here as well as at login is
+    // what lets a client refresh them without signing out, and what lets a service holding only a
+    // bearer token authorize the caller rather than merely identify them.
+    const enrollments = await db
+        .select({ processId: userProcesses.processId, role: userProcesses.role })
+        .from(userProcesses)
+        .where(eq(userProcesses.userId, user.id));
+
+    const roles: Record<string, (typeof userRoleValues)[number]> = {};
+    for (const enrollment of enrollments) {
+        roles[enrollment.processId] = enrollment.role;
+    }
+
+    return c.json({ ...mapUser(user), roles }, 200);
 };
 
 userAPI.safeOpenapi(getMeSpec, getMeHandler);
