@@ -158,18 +158,12 @@ export const tokenSpec = createRoute({
     responses: {
         200: {
             content: { "application/json": { schema: z.object({ token: z.string() }) } },
-            description:
-                "A short-lived JWT for the authenticated user, readable by JavaScript. Issued so a " +
-                "SEPARATE service can verify the caller's identity: the `auth` cookie is HttpOnly and " +
-                "scoped to this host, so it can neither be read by a browser client nor reach another " +
-                "backend. Expires in 9 hours, independently of the 7-day session cookie.",
+            description: "Token generated."
         },
         401: { content: { "application/json": { schema: ErrorSchema } }, description: "Unauthorized" },
     },
     description:
-        "Exchange the HttpOnly session cookie for a short-lived bearer token. Requires authentication. " +
-        "The token is a fresh signing, not a copy of the cookie, so its lifetime is deliberately much " +
-        "shorter than the session's.",
+        "Exchange the session cookie for a short-lived JWT for an authenticated user (used by training sim). Requires authentication. Note that LMS should not use this route."
 });
 
 export const authSpecs = {

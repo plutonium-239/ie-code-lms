@@ -113,6 +113,40 @@ Authenticate an existing user by employee ID and issue a signed JWT.
 
 ---
 
+## `POST /v1/auth/token`
+
+### Purpose
+Generate a short-lived JWT for training-sim to authenticate users.
+
+### What the route does
+1. Generates a JWT, sets a short expiry (9h), with the `subject` set to the user_id and a `roles` payload set to the user's roles.
+2. Returns the JWT.
+
+### How it does it
+
+#### Request body schema
+No request body.
+
+#### Database objects touched
+
+**`user_processes` table**
+- Query `user_processes` by `id` = the authenticated user's `userId` to find all processes the user is a part of.
+
+#### Data transformations
+- JWT construction (using the `jose` library):
+  - Sign with `TRAININGSIM_JWT_SECRET_KEY` (from env).
+  - Expiry: `TRAININGSIM_JWT_EXPIRY` (default `"7d"`).
+  - Payload claims:
+    - `sub`: user `id` (UUID)
+    - `iat`, `exp`: standard JWT timestamps
+    - `roles`: object mapping process IDs to role strings, e.g. `{ "<processUuid>": "Admin", "<processUuid>": "Trainee" }`.
+  - Algorithm: HS256.
+
+#### Response contract
+- `200 OK` - `{ token: "<JWT>" }`.
+
+---
+
 ## `POST /v1/auth/forgot-password`
 
 ### Purpose
@@ -218,10 +252,10 @@ Set a new password on first login, replacing the temporary `<EMPID>@IE` password
 ### How it does it
 
 #### Request body schema
-| Field             | Type     | Required | Notes                             |
-|:------------------|:---------|:---------|:----------------------------------|
+| Field             | Type     | Required | Notes                               |
+|:------------------|:---------|:---------|:------------------------------------|
 | `newPassword`     | `string` | Yes      | The desired new plaintext password. |
-| `confirmPassword` | `string` | Yes      | Must match `newPassword` exactly.  |
+| `confirmPassword` | `string` | Yes      | Must match `newPassword` exactly.   |
 
 #### Database objects touched
 

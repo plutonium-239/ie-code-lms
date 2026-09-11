@@ -21,8 +21,10 @@ import { users } from "../db/schema/users_processes.ts";
 import { requireAuth } from "../middlewares/auth.ts";
 import { sendMail, sendRegistrationMail } from "../utils/email.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { userRoleValues } from "@lms/shared/enums.ts";
 
 const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET_KEY);
+const TRAININGSIM_JWT_SECRET = new TextEncoder().encode(env.TRAININGSIM_JWT_SECRET_KEY);
 
 export const authAPI = new SafeOpenAPIHono();
 
@@ -80,7 +82,7 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
         .from(userProcesses)
         .where(eq(userProcesses.userId, user.id));
 
-    const roles: Record<string, string> = {};
+    const roles: Record<string, typeof userRoleValues[number]> = {};
     for (const e of enrollments) {
         roles[e.processId] = e.role;
     }
@@ -146,26 +148,24 @@ authAPI.safeOpenapi(logoutSpec, logoutHandler);
 
 // # Token
 
-// Hands the caller a short-lived bearer token for their own identity.
-//
-// Why this exists: the `auth` cookie is HttpOnly and has no Domain, so it is unreadable from
-// JavaScript and is only ever sent to this host. A separate service (training-sim) therefore has
-// no way to learn who the caller is. This endpoint is the controlled hand-off — the browser
-// fetches a token it CAN read and forwards it, and the other service verifies the signature.
-//
-// It signs a FRESH token rather than returning the cookie's value, so this token's life is
-// decoupled from the 7-day session: 9 hours, roughly a working day. Returning the cookie verbatim
-// would put a week-long credential into JavaScript, which is the thing this design avoids.
-const TOKEN_EXPIRY = "9h";
-
 const tokenHandler: SafeRouteHandler<typeof tokenSpec> = async c => {
     const userId = c.get("userId");
 
-    const token = await new SignJWT({ sub: userId })
+    const enrollments = await db
+        .select({ processId: userProcesses.processId, role: userProcesses.role })
+        .from(userProcesses)
+        .where(eq(userProcesses.userId, userId));
+
+    const roles: Record<string, typeof userRoleValues[number]> = {};
+    for (const e of enrollments) {
+        roles[e.processId] = e.role;
+    }
+
+    const token = await new SignJWT({ sub: userId, roles: roles })
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt()
-        .setExpirationTime(TOKEN_EXPIRY)
-        .sign(JWT_SECRET);
+        .setExpirationTime(env.TRAININGSIM_JWT_EXPIRY)
+        .sign(TRAININGSIM_JWT_SECRET);
 
     return c.json({ token }, 200);
 };
