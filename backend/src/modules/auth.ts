@@ -6,6 +6,7 @@ import {
     registerSpec,
     resetPasswordSpec,
     setPasswordSpec,
+    tokenSpec,
 } from "@lms/shared/spec/auth.spec";
 import { captureException, flush } from "@sentry/bun";
 import bcrypt from "bcryptjs";
@@ -20,8 +21,10 @@ import { users } from "../db/schema/users_processes.ts";
 import { requireAuth } from "../middlewares/auth.ts";
 import { sendMail, sendRegistrationMail } from "../utils/email.ts";
 import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import { userRoleValues } from "@lms/shared/enums.ts";
 
 const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET_KEY);
+const TRAININGSIM_JWT_SECRET = new TextEncoder().encode(env.TRAININGSIM_JWT_SECRET_KEY);
 
 export const authAPI = new SafeOpenAPIHono();
 
@@ -79,7 +82,7 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
         .from(userProcesses)
         .where(eq(userProcesses.userId, user.id));
 
-    const roles: Record<string, string> = {};
+    const roles: Record<string, typeof userRoleValues[number]> = {};
     for (const e of enrollments) {
         roles[e.processId] = e.role;
     }
@@ -142,6 +145,33 @@ const logoutHandler: SafeRouteHandler<typeof logoutSpec> = async c => {
 };
 
 authAPI.safeOpenapi(logoutSpec, logoutHandler);
+
+// # Token
+
+const tokenHandler: SafeRouteHandler<typeof tokenSpec> = async c => {
+    const userId = c.get("userId");
+
+    const enrollments = await db
+        .select({ processId: userProcesses.processId, role: userProcesses.role })
+        .from(userProcesses)
+        .where(eq(userProcesses.userId, userId));
+
+    const roles: Record<string, typeof userRoleValues[number]> = {};
+    for (const e of enrollments) {
+        roles[e.processId] = e.role;
+    }
+
+    const token = await new SignJWT({ sub: userId, roles: roles })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime(env.TRAININGSIM_JWT_EXPIRY)
+        .sign(TRAININGSIM_JWT_SECRET);
+
+    return c.json({ token }, 200);
+};
+
+authAPI.use("/token", requireAuth);
+authAPI.safeOpenapi(tokenSpec, tokenHandler);
 
 // # Forgot Password
 

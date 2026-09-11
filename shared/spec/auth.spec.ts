@@ -149,7 +149,24 @@ export const setPasswordSpec = createRoute({
         "Set a new password on first login (replaces the temporary <EMPID>@IE password). Requires authentication.",
 });
 
+// # token
+
+export const tokenSpec = createRoute({
+    method: "get",
+    path: "/token",
+    tags: [APITags.Auth.name],
+    responses: {
+        200: {
+            content: { "application/json": { schema: z.object({ token: z.string() }) } },
+            description: "Token generated."
+        },
+        401: { content: { "application/json": { schema: ErrorSchema } }, description: "Unauthorized" },
+    },
+    description:
+        "Exchange the session cookie for a short-lived JWT for an authenticated user (used by training sim). Requires authentication. Note that LMS should not use this route."
+});
+
 export const authSpecs = {
     prefix: "/auth",
-    routes: [registerSpec, loginSpec, logoutSpec, forgotPasswordSpec, resetPasswordSpec, setPasswordSpec],
+    routes: [registerSpec, loginSpec, logoutSpec, tokenSpec, forgotPasswordSpec, resetPasswordSpec, setPasswordSpec],
 } as const satisfies SpecGroup;

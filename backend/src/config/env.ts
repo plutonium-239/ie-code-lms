@@ -13,6 +13,9 @@ const envSchema = z.object({
 
     JWT_SECRET_KEY: z.string(),
     JWT_EXPIRY: z.string().default("7d"),
+    // token for training-sim
+    TRAININGSIM_JWT_SECRET_KEY: z.string(),
+    TRAININGSIM_JWT_EXPIRY: z.string().default("9h"),
 
     SMTP_EMAIL_USER: z.email(),
     SMTP_EMAIL_PASSWORD: z.string(),
