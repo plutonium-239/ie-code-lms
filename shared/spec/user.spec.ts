@@ -5,7 +5,7 @@ import { APITags } from "./api_tags";
 import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
 
-// Shared User Schema (no role — role is per-process, read from JWT)
+// Shared User Schema (no role — role is per-process)
 export const UserSchema = z
     .object({
         id: z.uuid(),
