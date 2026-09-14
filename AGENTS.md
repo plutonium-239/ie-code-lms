@@ -117,7 +117,7 @@ The folder has three doc types with distinct purposes:
 
 The shared concepts in `docs/pages/README.md` are **domain rules that constrain code across the whole app**.
 
-`docs/DEPLOYMENT.md` covers the deploy pipeline — note that `VITE_API_URL` is baked at build time (not a runtime setting), and there is no branch protection by design (the `prod` environment's required reviewers is the only gate). Env var changes must update this file alongside `env.ts`.
+`docs/DEPLOYMENT.md` covers the deploy pipeline, and there is no branch protection by design (the `prod` environment's required reviewers is the only gate). Env var changes must update this file alongside `env.ts`. The frontend envs (build time substitution) are defined in `vite.config.ts`.
 
 Markdown is not formatted by oxfmt (`.oxfmtrc.json` ignores `*.md`); don't run formatters on docs.
 
