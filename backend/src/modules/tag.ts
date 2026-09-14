@@ -1,3 +1,4 @@
+import type { TagSchema, GeneratedTagSchema } from "@lms/shared/spec/tag.spec";
 import {
     acceptContentTagsSpec,
     createTagSpec,
@@ -5,17 +6,16 @@ import {
     getTagsByProcessSpec,
     reviewContentTagsSpec,
     updateTagSpec,
-    TagSchema,
-    GeneratedTagSchema,
 } from "@lms/shared/spec/tag.spec";
 import { and, eq, ilike, inArray } from "drizzle-orm";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents, generatedContentTags, tags } from "../db/schema/content_questions.ts";
 import { contentTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 
 export const tagAPI = new SafeOpenAPIHono();
 

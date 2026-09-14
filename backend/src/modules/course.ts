@@ -1,9 +1,8 @@
+import type { CourseSchema, EnrollmentSchema } from "@lms/shared/spec/course.spec";
 import {
     assignCourseSpec,
     checkCourseTitleSpec,
-    CourseSchema,
     createCourseSpec,
-    EnrollmentSchema,
     getAllCoursesSpec,
     getAssigneeListSpec,
     getCourseByIdSpec,
@@ -17,7 +16,7 @@ import {
     updateCourseSpec,
 } from "@lms/shared/spec/course.spec";
 import { and, desc, eq, inArray, max, sum } from "drizzle-orm";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents, questionOptions, questions } from "../db/schema/content_questions.ts";
@@ -33,7 +32,8 @@ import {
 } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
 import { isTrainerOrAdmin } from "../utils/general.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { buildMetaInsert, mapAttempt, mapMetaAssignment } from "./assignment.ts";
 
 export const courseAPI = new SafeOpenAPIHono();

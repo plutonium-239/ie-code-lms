@@ -1,3 +1,4 @@
+import type { ProcessSchema } from "@lms/shared/spec/process.spec";
 import {
     createBatchInProcessSpec,
     blockUserSpec,
@@ -10,17 +11,17 @@ import {
     getProcessesByUserSpec,
     updateProcessSpec,
     addUsersToProcessSpec,
-    ProcessSchema,
 } from "@lms/shared/spec/process.spec";
 import { eq, and, count, inArray } from "drizzle-orm";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents } from "../db/schema/content_questions.ts";
 import { userProcesses } from "../db/schema/jointables.ts";
 import { assignments, courses, tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, batches, users } from "../db/schema/users_processes.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { promoteObject } from "../utils/s3.ts";
 
 export const processAPI = new SafeOpenAPIHono();

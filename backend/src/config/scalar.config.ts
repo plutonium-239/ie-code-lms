@@ -1,4 +1,4 @@
-import { ApiReferenceConfiguration } from "@scalar/types";
+import type { ApiReferenceConfiguration } from "@scalar/types";
 
 export default {
     theme: "laserwave",

@@ -1,13 +1,12 @@
+import type { AttemptInfoSchema, QuizQuestionSchema } from "@lms/shared/spec/quiz.spec";
 import {
-    AttemptInfoSchema,
     getAttemptInfoSpec,
     getLatestAttemptSpec,
     getQuizQuestionsSpec,
-    QuizQuestionSchema,
     syncAttemptSpec,
 } from "@lms/shared/spec/quiz.spec";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { questionOptions, questions } from "../db/schema/content_questions.ts";
@@ -21,7 +20,8 @@ import {
     tasks,
 } from "../db/schema/tasks_assignments_courses.ts";
 import { isTrainerOrAdmin } from "../utils/general.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 
 export const quizAPI = new SafeOpenAPIHono();
 

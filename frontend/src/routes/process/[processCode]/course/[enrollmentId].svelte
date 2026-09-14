@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { AttemptSchema } from "@lms/shared/spec/common";
-    import {
+    import type {
         CourseSchema,
         enrollmentProgressResponseSchema,
         EnrollmentSchema,

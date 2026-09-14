@@ -1,18 +1,19 @@
+import type { QuestionSchema } from "@lms/shared/spec/question.spec";
 import {
     checkQuestionTitleSpec,
     createQuestionSpec,
     getQuestionsByProcessSpec,
-    QuestionSchema,
     updateQuestionSpec,
 } from "@lms/shared/spec/question.spec";
 import { and, eq, ilike, inArray, isNotNull, isNull } from "drizzle-orm";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { questionOptions, questions, tags } from "../db/schema/content_questions.ts";
 import { questionTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { mapTag } from "./tag.ts";
 
 export const questionAPI = new SafeOpenAPIHono();

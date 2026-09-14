@@ -1,20 +1,21 @@
+import type { ContentSchema } from "@lms/shared/spec/content.spec";
 import {
     checkContentTitleSpec,
-    ContentSchema,
     createContentSpec,
     getContentByIdSpec,
     getContentByProcessSpec,
     updateContentSpec,
 } from "@lms/shared/spec/content.spec";
 import { and, eq, ilike, inArray } from "drizzle-orm";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents, tags } from "../db/schema/content_questions.ts";
 import { contentTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { autoTagContentAsync } from "../utils/ai.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { promoteObject } from "../utils/s3.ts";
 import { mapTag } from "./tag.ts";
 

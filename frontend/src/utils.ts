@@ -1,6 +1,6 @@
 // Helpers for direct-to-S3 uploads via presigned URLs (see docs/flows/upload-pipeline.md).
 
-import { assignmentTypeValues, type publishStatusValues, type uploadUseCaseValues } from "@lms/shared/enums";
+import type { assignmentTypeValues, publishStatusValues, uploadUseCaseValues } from "@lms/shared/enums";
 
 import { client } from "./api/api-client";
 

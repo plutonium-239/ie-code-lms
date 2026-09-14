@@ -1,19 +1,20 @@
+import type { GeneratedSessionSchema } from "@lms/shared/spec/generated-session.spec";
 import {
     bulkChangeSessionStatusSpec,
-    GeneratedSessionSchema,
     generateSessionSpec,
     getAllSessionsSpec,
 } from "@lms/shared/spec/generated-session.spec";
 import { captureException } from "@sentry/bun";
 import { and, eq, inArray } from "drizzle-orm";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { generatedQuestionSessions, questionOptions, questions, tags } from "../db/schema/content_questions.ts";
 import { questionTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { generateQuestions } from "../utils/ai.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { generateColorFromName } from "./tag.ts";
 
 export const generatedSessionAPI = new SafeOpenAPIHono();

@@ -1,4 +1,5 @@
 import { getSignedCookies } from "@aws-sdk/cloudfront-signer";
+import type { userRoleValues } from "@lms/shared/enums.ts";
 import {
     forgotPasswordSpec,
     loginSpec,
@@ -20,8 +21,8 @@ import { userProcesses } from "../db/schema/jointables.ts";
 import { users } from "../db/schema/users_processes.ts";
 import { requireAuth } from "../middlewares/auth.ts";
 import { sendMail, sendRegistrationMail } from "../utils/email.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
-import { userRoleValues } from "@lms/shared/enums.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 
 const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET_KEY);
 const TRAININGSIM_JWT_SECRET = new TextEncoder().encode(env.TRAININGSIM_JWT_SECRET_KEY);
@@ -82,7 +83,7 @@ const loginHandler: SafeRouteHandler<typeof loginSpec> = async c => {
         .from(userProcesses)
         .where(eq(userProcesses.userId, user.id));
 
-    const roles: Record<string, typeof userRoleValues[number]> = {};
+    const roles: Record<string, (typeof userRoleValues)[number]> = {};
     for (const e of enrollments) {
         roles[e.processId] = e.role;
     }
@@ -156,7 +157,7 @@ const tokenHandler: SafeRouteHandler<typeof tokenSpec> = async c => {
         .from(userProcesses)
         .where(eq(userProcesses.userId, userId));
 
-    const roles: Record<string, typeof userRoleValues[number]> = {};
+    const roles: Record<string, (typeof userRoleValues)[number]> = {};
     for (const e of enrollments) {
         roles[e.processId] = e.role;
     }

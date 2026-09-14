@@ -3,7 +3,7 @@
     import type { AssignmentSchema } from "@lms/shared/spec/assignment.spec";
     import type { UserScopedToProcessSchema } from "@lms/shared/spec/user.spec";
     import { ArrowLeft, ScanSearch, UserPlus } from "@lucide/svelte";
-    import { type z } from "zod";
+    import type { z } from "zod";
 
     import { client } from "@/api/api-client";
     import Button from "@/lib/components/Button.svelte";

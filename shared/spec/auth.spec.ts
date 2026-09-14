@@ -158,12 +158,12 @@ export const tokenSpec = createRoute({
     responses: {
         200: {
             content: { "application/json": { schema: z.object({ token: z.string() }) } },
-            description: "Token generated."
+            description: "Token generated.",
         },
         401: { content: { "application/json": { schema: ErrorSchema } }, description: "Unauthorized" },
     },
     description:
-        "Exchange the session cookie for a short-lived JWT for an authenticated user (used by training sim). Requires authentication. Note that LMS should not use this route."
+        "Exchange the session cookie for a short-lived JWT for an authenticated user (used by training sim). Requires authentication. Note that LMS should not use this route.",
 });
 
 export const authSpecs = {

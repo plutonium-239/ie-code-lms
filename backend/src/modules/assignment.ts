@@ -1,8 +1,7 @@
+import type { AssignmentSchema, createMetaAssignmentSchema } from "@lms/shared/spec/assignment.spec";
 import {
-    AssignmentSchema,
     assignTraineesSpec,
     createAssignmentSpec,
-    createMetaAssignmentSchema,
     getAssignmentByIdSpec,
     getAssignmentsByProcessSpec,
     getAssignmentsByUserSpec,
@@ -10,16 +9,17 @@ import {
     startAssignmentSpec,
     submitAssignmentSpec,
 } from "@lms/shared/spec/assignment.spec";
-import { AttemptSchema, MetaAssignmentSchema } from "@lms/shared/spec/common";
+import type { AttemptSchema, MetaAssignmentSchema } from "@lms/shared/spec/common";
 import { and, desc, eq, ilike, inArray, max } from "drizzle-orm";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { contents, questionOptions, questions } from "../db/schema/content_questions.ts";
 import { taskQuestions, userProcesses } from "../db/schema/jointables.ts";
 import { assignments, attempts, metaAssignments, tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 
 export const assignmentAPI = new SafeOpenAPIHono();
 

@@ -1,5 +1,5 @@
+import type { analyzedAttemptSchema } from "@lms/shared/spec/analytics.spec";
 import {
-    analyzedAttemptSchema,
     getBatchAttemptsSpec,
     getBatchBottlenecksSpec,
     getBatchSummarySpec,
@@ -7,7 +7,7 @@ import {
     getTraineeOverviewSpec,
 } from "@lms/shared/spec/analytics.spec";
 import { and, eq, inArray } from "drizzle-orm";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { tags } from "../db/schema/content_questions.ts";
@@ -22,7 +22,8 @@ import {
     tasks,
 } from "../db/schema/tasks_assignments_courses.ts";
 import { batches } from "../db/schema/users_processes.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 
 export const analyticsAPI = new SafeOpenAPIHono();
 

@@ -10,7 +10,8 @@ import env from "../config/env.ts";
 import { db } from "../db/client.ts";
 import { userProcesses } from "../db/schema/jointables.ts";
 import { users } from "../db/schema/users_processes.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { s3 } from "../utils/s3.ts";
 
 export const assetAPI = new SafeOpenAPIHono();

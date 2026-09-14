@@ -1,3 +1,4 @@
+import type { UserSchema } from "@lms/shared/spec/user.spec";
 import {
     emailAvailabilitySpec,
     empIdAvailabilitySpec,
@@ -5,15 +6,15 @@ import {
     getUsersByProcessSpec,
     lookupUsersSpec,
     updateUserSpec,
-    UserSchema,
 } from "@lms/shared/spec/user.spec";
 import { and, eq, ilike, inArray, or } from "drizzle-orm";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { db } from "../db/client.ts";
 import { userProcesses } from "../db/schema/jointables.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
-import { SafeOpenAPIHono, SafeRouteHandler } from "../utils/route-typing.ts";
+import type { SafeRouteHandler } from "../utils/route-typing.ts";
+import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { promoteObject } from "../utils/s3.ts";
 
 export const userAPI = new SafeOpenAPIHono();

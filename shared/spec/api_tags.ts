@@ -1,4 +1,4 @@
-import { type TagObject } from "openapi3-ts/oas31";
+import type { TagObject } from "openapi3-ts/oas31";
 
 export const APITags = {
     // Primary — one per spec file / mount prefix

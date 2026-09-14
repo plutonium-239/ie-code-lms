@@ -1,4 +1,4 @@
-import { userPermissionValues, userRoleValues } from "@lms/shared/enums";
+import type { userPermissionValues, userRoleValues } from "@lms/shared/enums";
 
 export type Permission = (typeof userPermissionValues)[number];
 export type ProcessRole = (typeof userRoleValues)[number];
