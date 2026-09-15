@@ -23,6 +23,7 @@ import { requireAuth } from "../middlewares/auth.ts";
 import { sendMail, sendRegistrationMail } from "../utils/email.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
+import { isSuperAdmin } from "../utils/general.ts";
 
 const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET_KEY);
 const TRAININGSIM_JWT_SECRET = new TextEncoder().encode(env.TRAININGSIM_JWT_SECRET_KEY);
@@ -151,13 +152,12 @@ authAPI.safeOpenapi(logoutSpec, logoutHandler);
 const tokenHandler: SafeRouteHandler<typeof tokenSpec> = async c => {
     const userId = c.get("userId");
 
-    // Two queries, run together so this costs one round trip rather than two.
-    const [enrollments, [user]] = await Promise.all([
+    const [enrollments, userIsSuperAdmin] = await Promise.all([
         db
             .select({ processId: userProcesses.processId, role: userProcesses.role })
             .from(userProcesses)
             .where(and(eq(userProcesses.userId, userId), eq(userProcesses.isBlocked, false))),
-        db.select({ isSuperAdmin: users.isSuperAdmin }).from(users).where(eq(users.id, userId)).limit(1),
+        isSuperAdmin(userId),
     ]);
 
     const roles: Record<string, (typeof userRoleValues)[number]> = {};
@@ -165,7 +165,7 @@ const tokenHandler: SafeRouteHandler<typeof tokenSpec> = async c => {
         roles[e.processId] = e.role;
     }
 
-    const token = await new SignJWT({ sub: userId, roles, isSuperAdmin: user?.isSuperAdmin ?? false })
+    const token = await new SignJWT({ sub: userId, roles, isSuperAdmin: userIsSuperAdmin })
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt()
         .setExpirationTime(env.TRAININGSIM_JWT_EXPIRY)
