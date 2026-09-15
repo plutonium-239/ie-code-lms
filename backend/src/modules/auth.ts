@@ -156,13 +156,6 @@ const tokenHandler: SafeRouteHandler<typeof tokenSpec> = async c => {
         db
             .select({ processId: userProcesses.processId, role: userProcesses.role })
             .from(userProcesses)
-            // isBlocked is EXCLUDED, and that is the point of this filter. Training-sim scopes
-            // every request to one process by looking the process id up in this roles map, and it
-            // cannot see is_blocked any other way: the token is its only authorization input and
-            // it makes no call back to LMS. Without this, blocking someone from a process still
-            // leaves them a working Trainer there in training-sim. LMS already honours the flag in
-            // getProcessesByUserHandler, getProcessByIdHandler and analytics — this was the
-            // outlier.
             .where(and(eq(userProcesses.userId, userId), eq(userProcesses.isBlocked, false))),
         db.select({ permissions: users.permissions }).from(users).where(eq(users.id, userId)).limit(1),
     ]);
@@ -172,13 +165,6 @@ const tokenHandler: SafeRouteHandler<typeof tokenSpec> = async c => {
         roles[e.processId] = e.role;
     }
 
-    // Global permissions, orthogonal to the per-process role map: "All" is the superuser bypass
-    // that LMS itself applies in asset.ts and course.ts. Training-sim needs it because such a user
-    // holds no user_processes row at all and would otherwise see nothing there.
-    //
-    // Normalised to [] rather than left null or absent: a consumer must not have to tell three
-    // states apart, and training-sim's decoder has to tolerate the absent case anyway for the ~9h
-    // life of any token minted before this shipped.
     const permissions = user?.permissions ?? [];
 
     const token = await new SignJWT({ sub: userId, roles, permissions })
