@@ -9,7 +9,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import env from "../config/env.ts";
 import { db } from "../db/client.ts";
 import { userProcesses } from "../db/schema/jointables.ts";
-import { users } from "../db/schema/users_processes.ts";
+import { isProcessAdmin, isSuperAdmin, isTrainerOrAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { s3 } from "../utils/s3.ts";
@@ -27,10 +27,7 @@ const presignedUploadHandler: SafeRouteHandler<typeof presignedUploadSpec> = asy
 
     if (contentLength > MAX_FILE_SIZE) return c.json({ message: "File exceeds the 200 MB size limit" }, 422);
 
-    const [user] = await db.select({ permissions: users.permissions }).from(users).where(eq(users.id, userId)).limit(1);
-    const permissions = user?.permissions ?? [];
-
-    const authorized = await checkPermission(useCase, processId, userId, permissions);
+    const authorized = await checkPermission(useCase, processId, userId);
     if (!authorized) return c.json({ message: "You do not have permission for this upload use case" }, 403);
 
     const ext = path.extname(filename).toLowerCase();
@@ -53,36 +50,27 @@ assetAPI.safeOpenapi(presignedUploadSpec, presignedUploadHandler);
 
 // # Permission helpers
 
-async function checkPermission(
-    useCase: string,
-    processId: string | undefined,
-    userId: string,
-    permissions: string[],
-): Promise<boolean> {
-    if (permissions.includes("All")) return true;
+async function checkPermission(useCase: string, processId: string | undefined, userId: string): Promise<boolean> {
+    if (await isSuperAdmin(userId)) return true;
 
     switch (useCase) {
+        // Content authoring is Trainer/Admin work in the owning process; without a process to
+        // attribute the upload to, only a super admin may proceed.
         case "course-content":
-            return permissions.includes("Add Content");
+            return processId ? isTrainerOrAdmin(userId, processId) : false;
 
         case "process-banner":
-        case "process-profile-picture": {
-            if (!processId) return false;
-            const [up] = await db
-                .select()
-                .from(userProcesses)
-                .where(and(eq(userProcesses.userId, userId), eq(userProcesses.processId, processId)))
-                .limit(1);
-            return up?.role === "Admin";
-        }
+        case "process-profile-picture":
+            return processId ? isProcessAdmin(userId, processId) : false;
 
+        // Profile pictures are self-service, so any staff-level role can upload one.
         case "user-profile-picture": {
-            const [up] = await db
-                .select()
+            const rows = await db
+                .select({ processId: userProcesses.processId })
                 .from(userProcesses)
                 .where(and(eq(userProcesses.userId, userId), inArray(userProcesses.role, ["Admin", "Trainer"])))
                 .limit(1);
-            return !!up;
+            return rows.length > 0;
         }
 
         default:

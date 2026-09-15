@@ -24,7 +24,6 @@ function mapUser(user: typeof users.$inferSelect): z.infer<typeof UserSchema> {
         ...user,
         createdAt: user.createdAt.toISOString(),
         mobileNumber: user.mobileNumber ?? undefined,
-        permissions: user.permissions ?? undefined,
         profilePicture: user.profilePicture ?? undefined,
     };
 }

@@ -1,6 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 
-import { userPermissionValues, userRoleValues } from "../enums";
+import { userRoleValues } from "../enums";
 import { APITags } from "./api_tags";
 import type { SpecGroup } from "./common";
 import { ErrorSchema } from "./common";
@@ -13,7 +13,7 @@ export const UserSchema = z
         email: z.email().nullable(),
         empId: z.string(),
         mobileNumber: z.string().optional(),
-        permissions: z.array(z.enum(userPermissionValues)).optional(),
+        isSuperAdmin: z.boolean(),
         profilePicture: z.string().optional(),
         createdAt: z.iso.datetime(),
     })
