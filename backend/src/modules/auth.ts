@@ -157,7 +157,7 @@ const tokenHandler: SafeRouteHandler<typeof tokenSpec> = async c => {
             .select({ processId: userProcesses.processId, role: userProcesses.role })
             .from(userProcesses)
             .where(and(eq(userProcesses.userId, userId), eq(userProcesses.isBlocked, false))),
-        db.select({ permissions: users.permissions }).from(users).where(eq(users.id, userId)).limit(1),
+        db.select({ isSuperAdmin: users.isSuperAdmin }).from(users).where(eq(users.id, userId)).limit(1),
     ]);
 
     const roles: Record<string, (typeof userRoleValues)[number]> = {};
@@ -165,9 +165,7 @@ const tokenHandler: SafeRouteHandler<typeof tokenSpec> = async c => {
         roles[e.processId] = e.role;
     }
 
-    const permissions = user?.permissions ?? [];
-
-    const token = await new SignJWT({ sub: userId, roles, permissions })
+    const token = await new SignJWT({ sub: userId, roles, isSuperAdmin: user?.isSuperAdmin ?? false })
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt()
         .setExpirationTime(env.TRAININGSIM_JWT_EXPIRY)
