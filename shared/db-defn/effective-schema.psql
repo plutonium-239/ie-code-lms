@@ -15,7 +15,6 @@ For mutable referenec fields, use join tables.
 -- ============================================================================
 
 CREATE TYPE user_role_enum AS ENUM ('Admin', 'Trainer', 'Trainee');
-CREATE TYPE user_permission_enum AS ENUM ('Add Users', 'Assign Tasks', 'Review Tasks', 'Add Content', 'All');
 CREATE TYPE process_status_enum AS ENUM ('Active', 'Inactive');
 CREATE TYPE content_type_enum AS ENUM ('Video', 'Presentation', 'PDF', 'Document', 'Spreadsheet', 'Embedded Link', 'Image');
 CREATE TYPE difficulty_level_enum AS ENUM ('Beginner', 'Intermediate', 'Advanced');
@@ -88,7 +87,7 @@ CREATE TABLE users (
     professional_bio TEXT,
     password TEXT NOT NULL,
     emp_id VARCHAR(100) NOT NULL UNIQUE,
-    permissions user_permission_enum[], -- Array of permission enums
+    is_super_admin BOOLEAN DEFAULT false NOT NULL,
     is_verified BOOLEAN DEFAULT false NOT NULL,
     online BOOLEAN DEFAULT false,
     is_temp_password_updated BOOLEAN DEFAULT false NOT NULL,

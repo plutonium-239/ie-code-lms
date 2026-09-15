@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { userPermissionValues } from "@lms/shared/enums";
     import { z as zMini } from "zod/mini";
 
     import { client } from "@/api/api-client";
@@ -10,7 +9,6 @@
     import { toast } from "@/lib/toast/toast.svelte";
 
     type AssignableRole = "Admin" | "Trainer";
-    type Permission = (typeof userPermissionValues)[number];
     type Availability = "idle" | "checking" | "available" | "taken";
 
     type Props = { processId: string; onClose: () => void; onSaved: () => Promise<void> };
@@ -20,7 +18,6 @@
     // Form input fields
     let form = $state({ name: "", email: "", empId: "", mobileNumber: "" });
     let role = $state<AssignableRole>("Trainer");
-    let permissions = $state<Permission[]>([]);
 
     // Per-field validity flags, synced from TextInput via bind:invalid
     let invalid = $state({ name: false, email: false, empId: false });
@@ -89,16 +86,6 @@
         }, 400);
     }
 
-    // "All" implies every other permission, so selecting it replaces the set
-    function togglePermission(p: Permission) {
-        if (p === "All") {
-            permissions = permissions.includes("All") ? [] : ["All"];
-            return;
-        }
-        const withoutAll = permissions.filter(x => x !== "All");
-        permissions = withoutAll.includes(p) ? withoutAll.filter(x => x !== p) : [...withoutAll, p];
-    }
-
     // Register the account, then enroll the new user into this Process with the chosen role
     async function handleSubmit(e: SubmitEvent) {
         e.preventDefault();
@@ -111,7 +98,6 @@
                     empId: form.empId.trim(),
                     email: form.email.trim() || null,
                     mobileNumber: form.mobileNumber.trim() || undefined,
-                    permissions: permissions.length > 0 ? permissions : undefined,
                 },
             });
             if (registerRes.status === 409) {
@@ -239,30 +225,6 @@
                     placeholder="Optional"
                     bind:value={form.mobileNumber}
                 />
-            </div>
-
-            <div>
-                <span class="block text-sm font-semibold text-on-surface-variant mb-1.5">Permissions</span>
-                <div
-                    class="inline-flex rounded-lg overflow-clip divide-x divide-bg bg-surface-variant"
-                    role="group"
-                    aria-label="Permissions"
-                >
-                    {#each userPermissionValues as p (p)}
-                        <button
-                            type="button"
-                            class="h-10 px-4 text-sm font-semibold leading-none font-body cursor-pointer transition-[background-color,color] duration-100 {permissions.includes(
-                                p,
-                            )
-                                ? 'bg-primary text-on-primary'
-                                : 'bg-transparent text-on-surface hover:bg-surface-container-high'}"
-                            aria-pressed={permissions.includes(p)}
-                            onclick={() => togglePermission(p)}
-                        >
-                            {p}
-                        </button>
-                    {/each}
-                </div>
             </div>
 
             <!-- : Form actions: cancel + submit -->

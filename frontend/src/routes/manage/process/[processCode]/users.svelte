@@ -522,7 +522,6 @@
                     <th class="py-3 px-3 font-semibold">User</th>
                     <th class="py-3 px-3 font-semibold">Email</th>
                     <th class="py-3 px-3 font-semibold">Role</th>
-                    <th class="py-3 px-3 font-semibold">Permissions</th>
                     <th class="py-3 px-3 font-semibold">Joined</th>
                     {#if isAdmin}
                         <th class="py-3 px-3 font-semibold text-right">Actions</th>
@@ -563,21 +562,6 @@
                                 >
                                     Blocked
                                 </span>
-                            {/if}
-                        </td>
-                        <td class="py-3 px-4 align-center">
-                            {#if u.permissions && u.permissions.length > 0}
-                                <div class="flex flex-wrap gap-1">
-                                    {#each u.permissions as perm (perm)}
-                                        <span
-                                            class="inline-flex items-center text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant"
-                                        >
-                                            {perm}
-                                        </span>
-                                    {/each}
-                                </div>
-                            {:else}
-                                <span class="text-xs text-on-surface-variant">—</span>
                             {/if}
                         </td>
                         <td class="py-3 px-4 align-center whitespace-nowrap text-on-surface-variant">

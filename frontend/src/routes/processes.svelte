@@ -23,8 +23,8 @@
     const loading = $derived(map.loading || !map.loaded);
     const loadError = $derived(map.error);
 
-    // Whether the current user has the global "All" permission to create processes
-    const canCreateProcess = $derived(auth.user?.permissions?.includes("All") ?? false);
+    // Only super admins can create processes; per-process admins can edit their own
+    const canCreateProcess = $derived(auth.user?.isSuperAdmin ?? false);
 
     const canEditProcess = (processId: string) => canCreateProcess || (auth.roles[processId] ?? null) === "Admin";
 

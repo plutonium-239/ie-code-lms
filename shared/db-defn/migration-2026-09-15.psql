@@ -1,0 +1,13 @@
+-- Replace users.permissions (legacy LMS permission array) with a single is_super_admin boolean.
+-- The granular permission values were never enforced; only "All" acted as a global super-admin flag.
+BEGIN;
+
+ALTER TABLE users ADD COLUMN is_super_admin boolean NOT NULL DEFAULT FALSE;
+
+UPDATE users SET is_super_admin = TRUE WHERE 'All' = ANY (permissions);
+
+ALTER TABLE users DROP COLUMN permissions;
+
+DROP TYPE user_permission_enum;
+
+COMMIT;

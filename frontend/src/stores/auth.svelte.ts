@@ -1,6 +1,5 @@
-import type { userPermissionValues, userRoleValues } from "@lms/shared/enums";
+import type { userRoleValues } from "@lms/shared/enums";
 
-export type Permission = (typeof userPermissionValues)[number];
 export type ProcessRole = (typeof userRoleValues)[number];
 
 export type CurrentUser = {
@@ -9,7 +8,7 @@ export type CurrentUser = {
     email: string | null;
     empId: string;
     profilePicture?: string;
-    permissions?: Permission[];
+    isSuperAdmin: boolean;
 };
 
 type AuthState = {

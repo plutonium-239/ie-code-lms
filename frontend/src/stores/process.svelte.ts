@@ -18,7 +18,7 @@ type ProcessMapState = {
 let state = $state<ProcessMapState>({ byCode: {}, byId: {}, loaded: false, loading: false, error: null });
 
 function canFetchAll(): boolean {
-    return getAuth().user?.permissions?.includes("All") ?? false;
+    return getAuth().user?.isSuperAdmin ?? false;
 }
 
 function setFromList(processes: Process[]) {

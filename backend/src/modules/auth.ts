@@ -50,7 +50,6 @@ const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
             email: body.email ?? null,
             empId: body.empId,
             mobileNumber: body.mobileNumber,
-            permissions: body.permissions,
             password: hashedPassword,
             isTempPasswordUpdated: false,
             createdBy: c.get("userId"),

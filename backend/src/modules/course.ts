@@ -31,7 +31,7 @@ import {
     tasks,
 } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
-import { isTrainerOrAdmin } from "../utils/general.ts";
+import { isSuperAdmin, isTrainerOrAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { buildMetaInsert, mapAttempt, mapMetaAssignment } from "./assignment.ts";
@@ -453,10 +453,7 @@ const getEnrollmentsByProcessHandler: SafeRouteHandler<typeof getEnrollmentsByPr
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
-    const [user] = await db.select({ permissions: users.permissions }).from(users).where(eq(users.id, userId)).limit(1);
-    const permissions = user?.permissions ?? [];
-
-    const authorized = permissions.includes("All") || (await isTrainerOrAdmin(userId, process_id));
+    const authorized = (await isSuperAdmin(userId)) || (await isTrainerOrAdmin(userId, process_id));
     if (!authorized) return c.json({ message: "Not authorized to access this resource." }, 403);
 
     const enrollments = await db.select().from(courseEnrollments).where(eq(courseEnrollments.processId, process_id));

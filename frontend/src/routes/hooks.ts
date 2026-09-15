@@ -1,7 +1,7 @@
 import type { Hooks } from "sv-router";
 
 import { client } from "@/api/api-client";
-import { bootstrap, getAuth, setSession, type Permission } from "@/stores/auth.svelte";
+import { bootstrap, getAuth, setSession, type CurrentUser } from "@/stores/auth.svelte";
 import { navigate } from "@/stores/router";
 
 function isProcessRoute(path: string): boolean {
@@ -17,13 +17,7 @@ export default {
                 try {
                     const res = await client.user.me.$get({});
                     if (res.status === 200) {
-                        const me = res.data as {
-                            id: string;
-                            name: string;
-                            email: string | null;
-                            empId: string;
-                            permissions?: Permission[];
-                        };
+                        const me = res.data as CurrentUser;
                         setSession(me, auth.roles);
                     }
                 } catch {

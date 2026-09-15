@@ -8,13 +8,7 @@ import { UserSchema } from "./user.spec";
 
 // # register
 
-const registerReqSchema = UserSchema.pick({
-    name: true,
-    email: true,
-    empId: true,
-    mobileNumber: true,
-    permissions: true,
-});
+const registerReqSchema = UserSchema.pick({ name: true, email: true, empId: true, mobileNumber: true });
 
 export const registerSpec = createRoute({
     method: "post",

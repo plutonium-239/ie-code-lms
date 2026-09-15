@@ -3,7 +3,7 @@
     import Button from "@/lib/components/Button.svelte";
     import TextInput from "@/lib/components/TextInput.svelte";
     import { identifyUser } from "@/posthogAnalytics";
-    import { setSession, type ProcessRole } from "@/stores/auth.svelte";
+    import { setSession, type CurrentUser, type ProcessRole } from "@/stores/auth.svelte";
     import { navigate } from "@/stores/router";
 
     // Login form state
@@ -24,7 +24,7 @@
                 const data = res.data as { roles: Record<string, string>; isTempPassword: boolean };
                 const meRes = await client.user.me.$get({});
                 if (meRes.status === 200) {
-                    const me = meRes.data as { id: string; name: string; email: string | null; empId: string };
+                    const me = meRes.data as CurrentUser;
                     setSession(me, data.roles as Record<string, ProcessRole>, data.isTempPassword);
                     identifyUser(me.empId, me);
                     void navigate(data.isTempPassword ? "/set-password" : "/processes");
