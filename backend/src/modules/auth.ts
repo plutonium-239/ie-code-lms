@@ -21,9 +21,9 @@ import { userProcesses } from "../db/schema/jointables.ts";
 import { users } from "../db/schema/users_processes.ts";
 import { requireAuth } from "../middlewares/auth.ts";
 import { sendMail, sendRegistrationMail } from "../utils/email.ts";
+import { isSuperAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
-import { isSuperAdmin } from "../utils/general.ts";
 
 const JWT_SECRET = new TextEncoder().encode(env.JWT_SECRET_KEY);
 const TRAININGSIM_JWT_SECRET = new TextEncoder().encode(env.TRAININGSIM_JWT_SECRET_KEY);
