@@ -90,7 +90,9 @@
         actionModal = { ...actionModal, phase: "result", result: { success: false, message: "" } };
         try {
             if (type === "reset") {
-                const res = await client.auth.forgotPassword.$post({ json: { empId: user.empId } });
+                const res = await client.auth.forgotPassword.$post({
+                    json: { empId: user.empId, processId: process.id },
+                });
                 if (res.status === 200) {
                     const token = (res.data as { token: string }).token;
                     actionModal = {

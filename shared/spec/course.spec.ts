@@ -76,10 +76,14 @@ export const createCourseSpec = createRoute({
     request: { body: { content: { "application/json": { schema: createCourseReqSchema } } } },
     responses: {
         201: { content: { "application/json": { schema: CourseSchema } }, description: "Course created successfully" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
-    description: "Create a new course",
+    description: "Create a new course (trainer/admin of the process)",
 });
 
 // # Get All Courses
@@ -94,9 +98,13 @@ export const getAllCoursesSpec = createRoute({
             content: { "application/json": { schema: CourseSchema.array() } },
             description: "List of all courses for the process",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
-    description: "Get all courses for a specific process",
+    description: "Get all courses for a specific process (trainer/admin of the process)",
 });
 
 // # Get Course By ID
@@ -108,9 +116,13 @@ export const getCourseByIdSpec = createRoute({
     request: { params: z.object({ course_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: CourseSchema } }, description: "Course details" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not enrolled in the course and not a trainer/admin of its process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Course not found" },
     },
-    description: "Get a specific course by ID",
+    description: "Get a specific course by ID (enrolled trainee or trainer/admin of the process)",
 });
 
 // # Update Course
@@ -129,6 +141,10 @@ export const updateCourseSpec = createRoute({
     },
     responses: {
         200: { content: { "application/json": { schema: CourseSchema } }, description: "Course updated successfully" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Course not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
@@ -146,6 +162,10 @@ export const getAssigneeListSpec = createRoute({
         200: {
             content: { "application/json": { schema: EnrollmentSchema.array() } },
             description: "List of assignees for the course",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Course not found" },
     },
@@ -168,6 +188,10 @@ export const assignCourseSpec = createRoute({
     },
     responses: {
         201: { description: "Users assigned to course successfully" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: {
             content: { "application/json": { schema: ErrorSchema } },
             description: "Course not found or user not in process",
@@ -189,8 +213,12 @@ export const checkCourseTitleSpec = createRoute({
             content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
             description: "Whether the course name is available",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
     },
-    description: "Check if a course title is available",
+    description: "Check if a course title is available (trainer/admin of the process)",
 });
 
 // # Get My Enrollments
@@ -202,6 +230,10 @@ export const getMyEnrollmentsSpec = createRoute({
     request: { params: z.object({ process_id: z.uuid(), user_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: EnrollmentSchema.array() } }, description: "User enrollments" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not requesting own enrollments and not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "User or process not found" },
     },
     description: "Get current user's course enrollments in a process",
@@ -237,6 +269,10 @@ export const getEnrollmentByIdSpec = createRoute({
     request: { params: z.object({ enrollment_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: EnrollmentSchema } }, description: "Enrollment details" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not the enrollment owner and not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment not found" },
     },
     description: "Get a specific enrollment by ID",
@@ -265,6 +301,10 @@ export const getEnrollmentProgressSpec = createRoute({
             content: { "application/json": { schema: enrollmentProgressResponseSchema } },
             description: "Full progress tree for the enrollment",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not the enrollment owner and not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment not found" },
     },
     description: "Get the full progress tree for an enrollment",
@@ -279,6 +319,7 @@ export const startCourseItemSpec = createRoute({
     request: { params: z.object({ enrollment_id: z.uuid(), item_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: AttemptSchema } }, description: "Item started successfully" },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not the enrollment owner" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment or item not found" },
         422: {
             content: { "application/json": { schema: ErrorSchema } },
@@ -304,6 +345,7 @@ export const submitCourseItemSpec = createRoute({
     },
     responses: {
         200: { content: { "application/json": { schema: AttemptSchema } }, description: "Item submitted successfully" },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not the enrollment owner" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment or item not found" },
         422: {
             content: { "application/json": { schema: ErrorSchema } },
@@ -322,6 +364,10 @@ export const reassignEnrollmentSpec = createRoute({
     request: { params: z.object({ enrollment_id: z.uuid() }) },
     responses: {
         201: { description: "Reassigned successfully" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Enrollment not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },

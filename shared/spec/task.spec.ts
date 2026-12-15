@@ -62,6 +62,10 @@ export const createTaskSpec = createRoute({
     request: { body: { content: { "application/json": { schema: createTaskReqSchema } } } },
     responses: {
         201: { content: { "application/json": { schema: TaskSchema } }, description: "Task created successfully" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
@@ -96,6 +100,10 @@ export const updateTaskSpec = createRoute({
     },
     responses: {
         200: { content: { "application/json": { schema: TaskSchema } }, description: "Task updated successfully" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Task not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
@@ -124,6 +132,10 @@ export const getTasksByProcessSpec = createRoute({
         200: {
             content: { "application/json": { schema: TaskSchema.array() } },
             description: "List of tasks for the process",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
@@ -155,6 +167,10 @@ export const checkTaskTitleSpec = createRoute({
         200: {
             content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
             description: "Whether the title is available",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
     },
     description: "Check if a task title is available in a process",

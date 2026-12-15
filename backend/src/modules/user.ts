@@ -13,6 +13,7 @@ import type { z } from "zod";
 import { db } from "../db/client.ts";
 import { userProcesses } from "../db/schema/jointables.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
+import { isAdminAnywhere, isProcessAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { promoteObject } from "../utils/s3.ts";
@@ -36,6 +37,10 @@ const getUsersByProcessHandler: SafeRouteHandler<typeof getUsersByProcessSpec> =
 
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
+
+    if (!(await isProcessAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const upConditions = and(
         eq(userProcesses.processId, process_id),
@@ -111,6 +116,7 @@ userAPI.safeOpenapi(updateUserSpec, updateUserHandler);
 // # Email Availability
 
 const emailAvailabilityHandler: SafeRouteHandler<typeof emailAvailabilitySpec> = async c => {
+    if (!(await isAdminAnywhere(c.get("userId")))) return c.json({ message: "Not authorized" }, 403);
     const { email } = c.req.valid("query");
 
     const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, email.toLowerCase())).limit(1);
@@ -123,6 +129,7 @@ userAPI.safeOpenapi(emailAvailabilitySpec, emailAvailabilityHandler);
 // # EmpId Availability
 
 const empIdAvailabilityHandler: SafeRouteHandler<typeof empIdAvailabilitySpec> = async c => {
+    if (!(await isAdminAnywhere(c.get("userId")))) return c.json({ message: "Not authorized" }, 403);
     const { empId } = c.req.valid("query");
 
     const existing = await db.select({ id: users.id }).from(users).where(eq(users.empId, empId)).limit(1);
@@ -135,6 +142,7 @@ userAPI.safeOpenapi(empIdAvailabilitySpec, empIdAvailabilityHandler);
 // # Lookup Users
 
 const lookupUsersHandler: SafeRouteHandler<typeof lookupUsersSpec> = async c => {
+    if (!(await isAdminAnywhere(c.get("userId")))) return c.json({ message: "Not authorized" }, 403);
     const query = c.req.valid("query");
 
     const conditions = query.query

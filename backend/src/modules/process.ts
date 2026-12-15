@@ -20,6 +20,7 @@ import { contents } from "../db/schema/content_questions.ts";
 import { userProcesses } from "../db/schema/jointables.ts";
 import { assignments, courses, tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, batches, users } from "../db/schema/users_processes.ts";
+import { isAdminAnywhere, isProcessAdmin, isSuperAdmin, isTrainerOrAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { promoteObject } from "../utils/s3.ts";
@@ -52,6 +53,10 @@ function mapProcess(process_: typeof processes.$inferSelect): z.infer<typeof Pro
 
 const createProcessHandler: SafeRouteHandler<typeof createProcessSpec> = async c => {
     const body = c.req.valid("json");
+
+    if (!(await isSuperAdmin(c.get("userId")))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     let code: string;
     for (;;) {
@@ -93,6 +98,10 @@ const updateProcessHandler: SafeRouteHandler<typeof updateProcessSpec> = async c
     const process = await assertProcess(process_id);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
+    if (!(await isProcessAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const [updated] = await db
         .update(processes)
         .set({ ...body, updatedBy: c.get("userId") })
@@ -110,6 +119,10 @@ processAPI.safeOpenapi(updateProcessSpec, updateProcessHandler);
 // # Get All Processes
 
 const getAllProcessesHandler: SafeRouteHandler<typeof getAllProcessesSpec> = async c => {
+    if (!(await isSuperAdmin(c.get("userId")))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const all = await db.select().from(processes);
     return c.json(all.map(mapProcess), 200);
 };
@@ -123,6 +136,12 @@ const getProcessesByUserHandler: SafeRouteHandler<typeof getProcessesByUserSpec>
 
     const [user] = await db.select().from(users).where(eq(users.id, user_id)).limit(1);
     if (!user) return c.json({ message: "User not found" }, 404);
+
+    // Users may list their own processes; anyone managing users may list anyone's.
+    const callerId = c.get("userId");
+    if (user_id !== callerId && !(await isAdminAnywhere(callerId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const userProcs = await db
         .select({ processId: userProcesses.processId })
@@ -147,15 +166,14 @@ const getProcessByIdHandler: SafeRouteHandler<typeof getProcessByIdSpec> = async
     const process = await assertProcess(process_id);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
-    // if authed user (from context) is blocked from process
+    // Any process member may read the process; outsiders get a 404 so ids don't leak existence.
     const userId = c.get("userId");
-    if (userId) {
-        const userProcess = await db
-            .select()
-            .from(userProcesses)
-            .where(and(eq(userProcesses.userId, userId), eq(userProcesses.processId, process_id)));
-        if (userProcess.length > 0 && userProcess[0].isBlocked) return c.json({ message: "Process not found" }, 404);
-    }
+    const userProcess = await db
+        .select()
+        .from(userProcesses)
+        .where(and(eq(userProcesses.userId, userId), eq(userProcesses.processId, process_id)));
+    if (userProcess.length === 0) return c.json({ message: "Process not found" }, 404);
+    if (userProcess[0].isBlocked) return c.json({ message: "Process not found" }, 404);
 
     return c.json(mapProcess(process), 200);
 };
@@ -167,6 +185,10 @@ processAPI.safeOpenapi(getProcessByIdSpec, getProcessByIdHandler);
 const createBatchHandler: SafeRouteHandler<typeof createBatchInProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
     const body = c.req.valid("json");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const process = await assertProcess(process_id);
     if (!process) return c.json({ message: "Process not found" }, 404);
@@ -190,6 +212,10 @@ processAPI.safeOpenapi(createBatchInProcessSpec, createBatchHandler);
 
 const getBatchesHandler: SafeRouteHandler<typeof getBatchesByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const process = await assertProcess(process_id);
     if (!process) return c.json({ message: "Process not found" }, 404);
@@ -233,11 +259,24 @@ const addUsersToBatchHandler: SafeRouteHandler<typeof addUsersToProcessSpec> = a
     const [batch] = await db.select().from(batches).where(eq(batches.id, batch_id)).limit(1);
     if (!batch) return c.json({ message: "Batch or Users not found" }, 404);
 
+    // Only Admins may enroll users with a role (role-minting).
+    if (!(await isProcessAdmin(c.get("userId"), batch.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const userIds = body.enrollments.map(e => e.userId);
-    const existingUsers = await db.select({ id: users.id }).from(users).where(inArray(users.id, userIds));
+    const existingUsers = await db
+        .select({ id: users.id, isSuperAdmin: users.isSuperAdmin })
+        .from(users)
+        .where(inArray(users.id, userIds));
 
     if (existingUsers.length !== userIds.length) {
         return c.json({ message: "Batch or Users not found" }, 404);
+    }
+
+    const superAdminIds = new Set(existingUsers.filter(u => u.isSuperAdmin).map(u => u.id));
+    if (body.enrollments.some(e => superAdminIds.has(e.userId) && e.role !== "Admin")) {
+        return c.json({ message: "Super admins can only be enrolled as Admin" }, 422);
     }
 
     await db
@@ -267,11 +306,24 @@ const directEnrollHandler: SafeRouteHandler<typeof directEnrollSpec> = async c =
     const process = await assertProcess(process_id);
     if (!process) return c.json({ message: "Process or Users not found" }, 404);
 
+    // Only Admins may enroll users with a role (role-minting).
+    if (!(await isProcessAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const userIds = body.enrollments.map(e => e.userId);
-    const existingUsers = await db.select({ id: users.id }).from(users).where(inArray(users.id, userIds));
+    const existingUsers = await db
+        .select({ id: users.id, isSuperAdmin: users.isSuperAdmin })
+        .from(users)
+        .where(inArray(users.id, userIds));
 
     if (existingUsers.length !== userIds.length) {
         return c.json({ message: "Process or Users not found" }, 404);
+    }
+
+    const superAdminIds = new Set(existingUsers.filter(u => u.isSuperAdmin).map(u => u.id));
+    if (body.enrollments.some(e => superAdminIds.has(e.userId) && e.role !== "Admin")) {
+        return c.json({ message: "Super admins can only be enrolled as Admin" }, 422);
     }
 
     await db
@@ -295,6 +347,10 @@ processAPI.safeOpenapi(directEnrollSpec, directEnrollHandler);
 
 const getProcessStatsHandler: SafeRouteHandler<typeof getProcessStatsSpec> = async c => {
     const { process_id } = c.req.valid("param");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const process = await assertProcess(process_id);
     if (!process) return c.json({ message: "Process not found" }, 404);
@@ -324,6 +380,11 @@ processAPI.safeOpenapi(getProcessStatsSpec, getProcessStatsHandler);
 const blockUserHandler: SafeRouteHandler<typeof blockUserSpec> = async c => {
     const { process_id, user_id } = c.req.valid("param");
     const { action } = c.req.valid("json");
+
+    // User management is an admin duty.
+    if (!(await isProcessAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const [link] = await db
         .select()

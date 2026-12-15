@@ -6,7 +6,7 @@ import {
     getContentByProcessSpec,
     updateContentSpec,
 } from "@lms/shared/spec/content.spec";
-import { and, eq, ilike, inArray } from "drizzle-orm";
+import { and, eq, ilike } from "drizzle-orm";
 import type { z } from "zod";
 
 import { db } from "../db/client.ts";
@@ -14,6 +14,7 @@ import { contents, tags } from "../db/schema/content_questions.ts";
 import { contentTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { autoTagContentAsync } from "../utils/ai.ts";
+import { isTrainerOrAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { promoteObject } from "../utils/s3.ts";
@@ -36,10 +37,17 @@ async function mapContent(content: typeof contents.$inferSelect): Promise<z.infe
     };
 }
 
+// NOTE: trainee access to individual content reads is not yet gated. The Player fetches content
+// via GET /{content_id}; gating it requires the assigned-check work (docs/flows/authorization.md).
+
 // # Create Content
 
 const createContentHandler: SafeRouteHandler<typeof createContentSpec> = async c => {
     const body = c.req.valid("json");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), body.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const [process] = await db.select().from(processes).where(eq(processes.id, body.processId)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
@@ -76,6 +84,10 @@ const updateContentHandler: SafeRouteHandler<typeof updateContentSpec> = async c
     const [existing] = await db.select().from(contents).where(eq(contents.id, content_id)).limit(1);
     if (!existing) return c.json({ message: "Content not found" }, 404);
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), existing.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const [updated] = await db
         .update(contents)
         .set({ ...body, updatedBy: c.get("userId") })
@@ -92,6 +104,10 @@ contentAPI.safeOpenapi(updateContentSpec, updateContentHandler);
 const getContentByProcessHandler: SafeRouteHandler<typeof getContentByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
     const query = c.req.valid("query");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
@@ -129,6 +145,10 @@ contentAPI.safeOpenapi(getContentByIdSpec, getContentByIdHandler);
 const checkContentTitleHandler: SafeRouteHandler<typeof checkContentTitleSpec> = async c => {
     const { process_id } = c.req.valid("param");
     const { title } = c.req.valid("query");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const existing = await db
         .select()

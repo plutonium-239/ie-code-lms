@@ -56,6 +56,10 @@ export const createAssignmentSpec = createRoute({
             content: { "application/json": { schema: AssignmentSchema.array() } },
             description: "Assignments created successfully",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: {
             content: { "application/json": { schema: ErrorSchema } },
             description: "Process, assignee, or referenced content/task not found",
@@ -85,6 +89,10 @@ export const getAssignmentsByUserSpec = createRoute({
             content: { "application/json": { schema: AssignmentSchema.array() } },
             description: "Assignments for the user",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not requesting own assignments and not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "User or process not found" },
     },
     description: "Get assignments for a user within a process",
@@ -105,6 +113,10 @@ export const getAssignmentsByProcessSpec = createRoute({
             content: { "application/json": { schema: AssignmentSchema.array() } },
             description: "Assignments for the process",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
     description: "Get all assignments for a specific process",
@@ -119,6 +131,10 @@ export const getAssignmentByIdSpec = createRoute({
     request: { params: z.object({ assignment_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: AssignmentSchema } }, description: "Assignment details" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not the assignment owner and not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
     },
     description: "Get a specific assignment by ID",
@@ -136,6 +152,7 @@ export const startAssignmentSpec = createRoute({
             content: { "application/json": { schema: AttemptSchema } },
             description: "Assignment attempt started; returns the new attempt row",
         },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not the assignment owner" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
         422: {
             content: { "application/json": { schema: ErrorSchema } },
@@ -164,6 +181,7 @@ export const submitAssignmentSpec = createRoute({
             content: { "application/json": { schema: AssignmentSchema } },
             description: "Assignment submitted successfully",
         },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not the assignment owner" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
@@ -179,6 +197,10 @@ export const reassignAssignmentSpec = createRoute({
     request: { params: z.object({ assignment_id: z.uuid() }) },
     responses: {
         201: { description: "Reassigned successfully" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Assignment not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
@@ -199,6 +221,10 @@ export const assignTraineesSpec = createRoute({
     request: { body: { content: { "application/json": { schema: assignTraineesReqSchema } } } },
     responses: {
         201: { description: "Trainees assigned successfully" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: {
             content: { "application/json": { schema: ErrorSchema } },
             description: "Assignment not found or trainee not in process",

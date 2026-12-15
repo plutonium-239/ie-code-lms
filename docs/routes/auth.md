@@ -9,11 +9,12 @@ All routes accept `application/json`.
 ## `POST /v1/auth/register`
 
 ### Purpose
-Create a new user account. Admin-only. No self sign-up.
+Create a new user account. Requires the caller to be an Admin of at least one process or a super admin. No self sign-up.
 
 ### What the route does
 1. Validates the request body.
-2. Checks for uniqueness collision on `empId`.
+2. Rejects callers who are not an Admin anywhere or a super admin (`403`).
+3. Checks for uniqueness collision on `empId`.
 3. Sets the initial password to `<EMPID>@IE` (all letters of empId capitalized). `is_temp_password_updated` is set to `false`.
 4. Hashes the password and inserts a new row into `users`.
 5. If `email` is provided, sends a registration email to the user containing their name and temporary password.
@@ -22,13 +23,12 @@ Create a new user account. Admin-only. No self sign-up.
 ### How it does it
 
 #### Request body schema
-| Field          | Type                   | Required | Notes                                                                                        |
-|:---------------|:-----------------------|:---------|:---------------------------------------------------------------------------------------------|
-| `name`         | `string`               | Yes      | Display name.                                                                                |
-| `empId`        | `string`               | Yes      | Employee ID. Must be globally unique (`users_emp_id_key`).                                   |
-| `email`        | `string` (valid email) | No       | Optional. If provided, must be globally unique (`users_email_key`).                          |
-| `mobileNumber` | `string`               | No       | Stored as `mobile_number` varchar(20).                                                       |
-| `permissions`  | `string[]`             | No       | Allowed values: `"Add Users"`, `"Assign Tasks"`, `"Review Tasks"`, `"Add Content"`, `"All"`. |
+| Field          | Type                   | Required | Notes                                                               |
+|:---------------|:-----------------------|:---------|:--------------------------------------------------------------------|
+| `name`         | `string`               | Yes      | Display name.                                                       |
+| `empId`        | `string`               | Yes      | Employee ID. Must be globally unique (`users_emp_id_key`).          |
+| `email`        | `string` (valid email) | No       | Optional. If provided, must be globally unique (`users_email_key`). |
+| `mobileNumber` | `string`               | No       | Stored as `mobile_number` varchar(20).                              |
 
 #### Database objects touched
 
@@ -40,7 +40,7 @@ Create a new user account. Admin-only. No self sign-up.
   - `emp_id`: `varchar(100)` - from request.
   - `email`: `varchar(255)` - from request or `NULL`.
   - `mobile_number`: `varchar(20)` - from request, or `NULL`.
-  - `permissions`: `user_permission_enum[]` - from request, or `NULL`.
+  - `is_super_admin`: `boolean` - always `false` for API-created users (seeded directly in the DB).
   - `password`: `text` - **hashed** value of `<EMPID>@IE`.
   - `is_verified`: `boolean` - default `false`.
   - `online`: `boolean` - default `false`.
@@ -53,6 +53,7 @@ Create a new user account. Admin-only. No self sign-up.
 
 #### Response contract
 - `201 Created` - `{ id: "<uuid>" }` - Registration succeeded. The ID lets the caller enroll the user into a process.
+- `403 Forbidden` - `{ message: "Not authorized" }` - caller is not an Admin anywhere or a super admin.
 - `409 Conflict` - `{ message: "User with this Employee ID already exists" }`
 - `422 Unprocessable Entity` - Zod validation failure.
 
@@ -150,41 +151,50 @@ No request body.
 ## `POST /v1/auth/forgot-password`
 
 ### Purpose
-Generate a password reset OTP. Behavior depends on the caller's authentication context.
+Generate a password reset OTP. Behavior depends on the caller's authentication context and whether `processId` is provided.
 
 ### What the route does
-1. Validates the request body (`empId`).
+1. Validates the request body (`empId`, optional `processId`).
 2. Looks up the user by `empId`.
 3. If the user does not exist, returns `404`.
-4. Generates a 4-digit OTP, sets an expiry timestamp (10 minutes), and stores both on the user row.
-5. If the caller is authenticated (admin context from JWT): returns the OTP directly in the response body.
-6. If the caller is not authenticated and the user has an email: sends the OTP via email, returns `204`.
-7. If the caller is not authenticated and the user has no email: returns `404` (cannot deliver OTP).
+4. Admin path (caller is authenticated, `processId` is provided, and the caller is an Admin of that process):
+   - If the user is enrolled in that process, generates a 4-digit OTP, sets an expiry timestamp (10 minutes), stores both on the user row, and returns the OTP in the response body.
+   - If the user is not enrolled in that process, falls through to the self-service path.
+5. Self-service path (any caller not covered by the admin path):
+   - If the caller is authenticated and is not the target user, returns `403`.
+   - If the user has no registered email, returns `404` (the OTP cannot be delivered).
+   - Otherwise generates the OTP the same way, sends it via email, and returns `204`.
 
 ### How it does it
 
 #### Request body schema
-| Field   | Type     | Required | Notes                                |
-|:--------|:---------|:---------|:-------------------------------------|
-| `empId` | `string` | Yes      | Employee ID of the account to reset. |
+| Field       | Type     | Required | Notes                                                             |
+|:------------|:---------|:---------|:------------------------------------------------------------------|
+| `empId`     | `string` | Yes      | Employee ID of the account to reset.                              |
+| `processId` | `UUID`   | No       | Process whose Admin receives the OTP for any user enrolled in it. |
 
 #### Database objects touched
 
 **`users` table**
 - Query `users` by `emp_id`.
-- If found, update it:
+- If an OTP is generated, update it:
   - `password_reset_token`: set to a randomly generated 4-digit string (e.g., `"0384"`).
   - `password_reset_token_expiry`: set to a future timestamp (10 minutes from now).
 
+**`user_processes` table** (admin path only)
+- Query by `user_id` = caller and `process_id` = request `processId` to confirm the caller's role is `Admin` there.
+- Query by `user_id` = target user and `process_id` = request `processId` to confirm the user is enrolled in the process.
+
 #### Data transformations
-- OTP generation: `crypto.randomUUID()` used to derive a random 4-digit string, zero-padded.
+- OTP generation: `Math.random()` picks an integer from 1000 to 9999, stored as a string.
 - The OTP is persisted as-is in `password_reset_token`. No hashing.
 - Expiry: stored as a timestamp with timezone. Must reject tokens where `NOW() > password_reset_token_expiry`.
 
 #### Response contract
-- `200 OK` - `{ token: "<4-digit OTP string>" }` — when caller is authenticated (admin context).
-- `204 No Content` — when caller is not authenticated and OTP was emailed to the user.
-- `404 Not Found` - `{ message: "User not found" }` — when the user doesn't exist, or when the caller is unauthenticated and the user has no email.
+- `200 OK` - `{ token: "<4-digit OTP string>" }` — admin path: the caller is an Admin of `processId` and the user is enrolled in it.
+- `204 No Content` — self-service path: the OTP was emailed to the user's registered address.
+- `403 Forbidden` - `{ message: "Not authorized" }` — the caller is authenticated but is neither the target user nor an Admin of `processId` for them.
+- `404 Not Found` - `{ message: "User not found" }` — when the user doesn't exist, or when the self-service path finds the user has no email.
 - `422 Unprocessable Entity` - Zod validation failure (e.g., missing `empId`).
 
 ---

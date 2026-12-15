@@ -46,6 +46,7 @@ export const getUsersByProcessSpec = createRoute({
             content: { "application/json": { schema: UserScopedToProcessSchema.array() } },
             description: "List of users for the process",
         },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not an admin of this process" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
     description: "Get paginated users for a specific process",
@@ -98,6 +99,7 @@ export const emailAvailabilitySpec = createRoute({
             content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
             description: "Whether the email is available",
         },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not an admin" },
     },
     description: "Check if an email address is already registered",
 });
@@ -114,6 +116,7 @@ export const empIdAvailabilitySpec = createRoute({
             content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
             description: "Whether the Employee ID is available",
         },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not an admin" },
     },
     description: "Check if an Employee ID is already registered",
 });
@@ -136,6 +139,7 @@ export const lookupUsersSpec = createRoute({
             content: { "application/json": { schema: UserSchema.array() } },
             description: "Matching users across all processes",
         },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not an admin" },
     },
     description: "Search users by name, email, or employee ID across the entire system",
 });

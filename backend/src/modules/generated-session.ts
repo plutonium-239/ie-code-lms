@@ -13,6 +13,7 @@ import { generatedQuestionSessions, questionOptions, questions, tags } from "../
 import { questionTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
 import { generateQuestions } from "../utils/ai.ts";
+import { isTrainerOrAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { generateColorFromName } from "./tag.ts";
@@ -42,6 +43,10 @@ function mapSession(session: typeof generatedQuestionSessions.$inferSelect): z.i
 const generateSessionHandler: SafeRouteHandler<typeof generateSessionSpec> = async c => {
     const { process_id } = c.req.valid("param");
     const body = c.req.valid("json");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
@@ -174,6 +179,10 @@ generatedSessionAPI.safeOpenapi(generateSessionSpec, generateSessionHandler);
 const getAllSessionsHandler: SafeRouteHandler<typeof getAllSessionsSpec> = async c => {
     const { process_id } = c.req.valid("param");
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
@@ -199,6 +208,10 @@ const bulkChangeSessionStatusHandler: SafeRouteHandler<typeof bulkChangeSessionS
         .where(eq(generatedQuestionSessions.id, session_id))
         .limit(1);
     if (!session) return c.json({ message: "Session not found" }, 404);
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), session.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     await db
         .update(questions)

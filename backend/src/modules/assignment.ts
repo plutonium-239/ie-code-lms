@@ -18,6 +18,7 @@ import { contents, questionOptions, questions } from "../db/schema/content_quest
 import { taskQuestions, userProcesses } from "../db/schema/jointables.ts";
 import { assignments, attempts, metaAssignments, tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes, users } from "../db/schema/users_processes.ts";
+import { isTrainerOrAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 
@@ -132,6 +133,10 @@ export function mapAttempt(row: typeof attempts.$inferSelect): z.infer<typeof At
 const createAssignmentHandler: SafeRouteHandler<typeof createAssignmentSpec> = async c => {
     const body = c.req.valid("json");
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), body.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const [process] = await db.select().from(processes).where(eq(processes.id, body.processId)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
@@ -181,6 +186,11 @@ const getAssignmentsByUserHandler: SafeRouteHandler<typeof getAssignmentsByUserS
     const [user] = await db.select().from(users).where(eq(users.id, user_id)).limit(1);
     if (!user) return c.json({ message: "User or process not found" }, 404);
 
+    const callerId = c.get("userId");
+    if (user_id !== callerId && !(await isTrainerOrAdmin(callerId, process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const offset = (page - 1) * limit;
@@ -213,6 +223,10 @@ assignmentAPI.safeOpenapi(getAssignmentsByUserSpec, getAssignmentsByUserHandler)
 const getAssignmentsByProcessHandler: SafeRouteHandler<typeof getAssignmentsByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
     const query = c.req.valid("query");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
@@ -249,6 +263,11 @@ const getAssignmentByIdHandler: SafeRouteHandler<typeof getAssignmentByIdSpec> =
         .limit(1);
     if (!row) return c.json({ message: "Assignment not found" }, 404);
 
+    const callerId = c.get("userId");
+    if (row.assignment.traineeId !== callerId && !(await isTrainerOrAdmin(callerId, row.assignment.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     return c.json(mapAssignment({ ...row.assignment, metaAssignment: row.metaAssignment }), 200);
 };
 
@@ -261,6 +280,10 @@ const startAssignmentHandler: SafeRouteHandler<typeof startAssignmentSpec> = asy
 
     const [existing] = await db.select().from(assignments).where(eq(assignments.id, assignment_id)).limit(1);
     if (!existing) return c.json({ message: "Assignment not found" }, 404);
+
+    if (existing.traineeId !== c.get("userId")) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     if (existing.status === "In Progress") {
         const [attempt] = await db
@@ -364,6 +387,10 @@ const submitAssignmentHandler: SafeRouteHandler<typeof submitAssignmentSpec> = a
         .where(eq(assignments.id, assignment_id))
         .limit(1);
     if (!row) return c.json({ message: "Assignment not found" }, 404);
+
+    if (row.assignment.traineeId !== c.get("userId")) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const { assignment, metaAssignment } = row;
 
@@ -482,6 +509,10 @@ const reassignAssignmentHandler: SafeRouteHandler<typeof reassignAssignmentSpec>
     const [original] = await db.select().from(assignments).where(eq(assignments.id, assignment_id)).limit(1);
     if (!original) return c.json({ message: "Assignment not found" }, 404);
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), original.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     if (original.status !== "Failed") {
         return c.json({ message: "Assignment must be in Failed status to be reassigned" }, 422);
     }
@@ -513,6 +544,10 @@ const assignTraineesHandler: SafeRouteHandler<typeof assignTraineesSpec> = async
         .where(eq(metaAssignments.taskId, body.metaAssignmentId))
         .limit(1);
     if (!meta) return c.json({ message: "Content/Task not found" }, 404);
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), meta.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const existingUsers = await db.select({ id: users.id }).from(users).where(inArray(users.id, body.traineeIds));
     if (existingUsers.length !== body.traineeIds.length) {

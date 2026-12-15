@@ -25,7 +25,7 @@ export default defineConfig(({ mode, command }) => {
 
     if (!parsed.data.VITE_POSTHOG_KEY) {
         console.warn("VITE_POSTHOG_KEY is not set: posthog analytics are disabled.");
-        if (command === "build") console.warn("The posthog-js module will not be included in the build.")
+        if (command === "build") console.warn("The posthog-js module will not be included in the build.");
     }
 
     return {
