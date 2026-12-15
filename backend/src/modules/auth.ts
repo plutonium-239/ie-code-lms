@@ -21,7 +21,7 @@ import { userProcesses } from "../db/schema/jointables.ts";
 import { users } from "../db/schema/users_processes.ts";
 import { requireAuth } from "../middlewares/auth.ts";
 import { sendMail, sendRegistrationMail } from "../utils/email.ts";
-import { isAdminAnywhere, isProcessAdmin } from "../utils/general.ts";
+import { isAdminAnywhere, isProcessAdmin, isSuperAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 
@@ -156,17 +156,20 @@ authAPI.safeOpenapi(logoutSpec, logoutHandler);
 const tokenHandler: SafeRouteHandler<typeof tokenSpec> = async c => {
     const userId = c.get("userId");
 
-    const enrollments = await db
-        .select({ processId: userProcesses.processId, role: userProcesses.role })
-        .from(userProcesses)
-        .where(eq(userProcesses.userId, userId));
+    const [enrollments, userIsSuperAdmin] = await Promise.all([
+        db
+            .select({ processId: userProcesses.processId, role: userProcesses.role })
+            .from(userProcesses)
+            .where(and(eq(userProcesses.userId, userId), eq(userProcesses.isBlocked, false))),
+        isSuperAdmin(userId),
+    ]);
 
     const roles: Record<string, (typeof userRoleValues)[number]> = {};
     for (const e of enrollments) {
         roles[e.processId] = e.role;
     }
 
-    const token = await new SignJWT({ sub: userId, roles: roles })
+    const token = await new SignJWT({ sub: userId, roles, isSuperAdmin: userIsSuperAdmin })
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt()
         .setExpirationTime(env.TRAININGSIM_JWT_EXPIRY)
