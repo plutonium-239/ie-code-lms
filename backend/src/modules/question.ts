@@ -12,6 +12,7 @@ import { db } from "../db/client.ts";
 import { questionOptions, questions, tags } from "../db/schema/content_questions.ts";
 import { questionTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
+import { isTrainerOrAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 import { mapTag } from "./tag.ts";
@@ -90,6 +91,10 @@ function mapQuestion(
 const createQuestionHandler: SafeRouteHandler<typeof createQuestionSpec> = async c => {
     const body = c.req.valid("json");
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), body.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const [process] = await db.select().from(processes).where(eq(processes.id, body.processId)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
@@ -147,6 +152,10 @@ const updateQuestionHandler: SafeRouteHandler<typeof updateQuestionSpec> = async
     const [existing] = await db.select().from(questions).where(eq(questions.id, question_id)).limit(1);
     if (!existing) return c.json({ message: "Question not found" }, 404);
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), existing.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     if (existing.status !== "Draft") {
         const touchedProtected = protectedFields.some(f => f in body && body[f] !== undefined);
         if (touchedProtected) {
@@ -194,6 +203,10 @@ const checkQuestionTitleHandler: SafeRouteHandler<typeof checkQuestionTitleSpec>
     const { process_id } = c.req.valid("param");
     const { title } = c.req.valid("query");
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const existing = await db
         .select()
         .from(questions)
@@ -210,6 +223,10 @@ questionAPI.safeOpenapi(checkQuestionTitleSpec, checkQuestionTitleHandler);
 const getQuestionsByProcessHandler: SafeRouteHandler<typeof getQuestionsByProcessSpec> = async c => {
     const { process_id } = c.req.valid("param");
     const query = c.req.valid("query");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);

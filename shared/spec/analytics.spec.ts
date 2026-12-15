@@ -56,6 +56,10 @@ export const getBatchSummarySpec = createRoute({
     request: { params: z.object({ batch_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: batchSummarySchema } }, description: "Batch summary metrics" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Batch not found" },
     },
     description: "Get high-level progress, active trainee, and content engagement metrics for a batch",
@@ -72,6 +76,10 @@ export const getBatchBottlenecksSpec = createRoute({
         200: {
             content: { "application/json": { schema: z.array(bottleneckSchema) } },
             description: "Per-module bottleneck metrics",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Batch not found" },
     },
@@ -93,6 +101,10 @@ export const getBatchAttemptsSpec = createRoute({
             content: { "application/json": { schema: attemptsResponseSchema } },
             description: "Paginated quiz attempts in the batch plus per-task average scores",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Batch not found" },
     },
     description: "List quiz attempts across assignments and course items in a batch, with per-task average scores",
@@ -110,6 +122,10 @@ export const getTraineeOverviewSpec = createRoute({
             content: { "application/json": { schema: traineeOverviewSchema } },
             description: "Trainee completion percentage and pacing status",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Batch or trainee not found" },
     },
     description: "Get completion percentage and on-track/behind status for a single trainee in a batch",
@@ -126,6 +142,10 @@ export const getTraineeAttemptsTimelineSpec = createRoute({
         200: {
             content: { "application/json": { schema: attemptsResponseSchema } },
             description: "The trainee's attempts plus the batch-wide per-task averages",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Batch or trainee not found" },
     },

@@ -14,6 +14,7 @@ import { db } from "../db/client.ts";
 import { contents, generatedContentTags, tags } from "../db/schema/content_questions.ts";
 import { contentTags } from "../db/schema/jointables.ts";
 import { processes } from "../db/schema/users_processes.ts";
+import { isTrainerOrAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 
@@ -42,6 +43,10 @@ function mapGeneratedTag(gt: typeof generatedContentTags.$inferSelect): z.infer<
 
 const createTagHandler: SafeRouteHandler<typeof createTagSpec> = async c => {
     const body = c.req.valid("json");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), body.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const [process] = await db.select().from(processes).where(eq(processes.id, body.processId)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
@@ -81,6 +86,10 @@ const getTagsByProcessHandler: SafeRouteHandler<typeof getTagsByProcessSpec> = a
     const { process_id } = c.req.valid("param");
     const query = c.req.valid("query");
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
@@ -101,6 +110,10 @@ const updateTagHandler: SafeRouteHandler<typeof updateTagSpec> = async c => {
     const [existing] = await db.select().from(tags).where(eq(tags.id, id)).limit(1);
     if (!existing) return c.json({ message: "Tag not found" }, 404);
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), existing.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const [updated] = await db
         .update(tags)
         .set({ ...body, updatedBy: c.get("userId") })
@@ -120,6 +133,10 @@ const getContentTagsHandler: SafeRouteHandler<typeof getContentTagsSpec> = async
     const [content] = await db.select().from(contents).where(eq(contents.id, content_id)).limit(1);
     if (!content) return c.json({ message: "Content not found" }, 404);
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), content.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const generatedTags = await db
         .select()
         .from(generatedContentTags)
@@ -134,6 +151,16 @@ tagAPI.safeOpenapi(getContentTagsSpec, getContentTagsHandler);
 
 const reviewContentTagsHandler: SafeRouteHandler<typeof reviewContentTagsSpec> = async c => {
     const body = c.req.valid("json");
+
+    const [decisionTag] = await db
+        .select({ processId: contents.processId })
+        .from(generatedContentTags)
+        .innerJoin(contents, eq(generatedContentTags.contentId, contents.id))
+        .where(eq(generatedContentTags.id, body.decisions[0]?.tagId ?? "00000000-0000-0000-0000-000000000000"))
+        .limit(1);
+    if (decisionTag && !(await isTrainerOrAdmin(c.get("userId"), decisionTag.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const approveCount = body.decisions.filter(d => d.action === "approve").length;
     if (approveCount > 5) {
@@ -162,6 +189,10 @@ const acceptContentTagsHandler: SafeRouteHandler<typeof acceptContentTagsSpec> =
 
     const [content] = await db.select().from(contents).where(eq(contents.id, content_id)).limit(1);
     if (!content) return c.json({ message: "Content not found" }, 404);
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), content.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const generatedTags = await db
         .select()

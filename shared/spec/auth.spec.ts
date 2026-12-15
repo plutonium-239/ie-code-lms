@@ -20,13 +20,15 @@ export const registerSpec = createRoute({
             content: { "application/json": { schema: z.object({ id: z.uuid() }) } },
             description: "A new user is registered successfully. Returns the new user's ID.",
         },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not authorized" },
         409: {
             content: { "application/json": { schema: ErrorSchema } },
             description: "A user with this Employee ID already exists",
         },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
-    description: "Register a new user (admin only). Password is set to <EMPID>@IE by default.",
+    description:
+        "Register a new user. Requires the caller to be an Admin of at least one process or a super admin. Password is set to <EMPID>@IE by default.",
 });
 
 // # login
@@ -70,7 +72,7 @@ export const logoutSpec = createRoute({
 
 // # forgot password
 
-const forgotPasswordReqSchema = z.object({ empId: z.string() });
+const forgotPasswordReqSchema = z.object({ empId: z.string(), processId: z.uuid().optional() });
 
 export const forgotPasswordSpec = createRoute({
     method: "post",
@@ -80,14 +82,15 @@ export const forgotPasswordSpec = createRoute({
     responses: {
         200: {
             content: { "application/json": { schema: z.object({ token: z.string() }) } },
-            description: "OTP generated and returned (admin context)",
+            description: "OTP generated and returned to the admin",
         },
-        204: { description: "OTP sent to user's email (user has email registered)" },
+        204: { description: "OTP emailed to the user's registered email (self-service)" },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not authorized" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "User not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description:
-        "Request a password reset OTP. If the requester is authenticated (admin), the OTP is returned. If not authenticated and the user has an email, the OTP is emailed. If not authenticated and no email, returns 404.",
+        "Generate a password reset OTP. Admin path: an authenticated Admin of processId receives the OTP in the response for any user enrolled in that process. Self-service path: callers may only request an OTP for any empId, which is emailed if the account has a registered email address — otherwise 404.",
 });
 
 // # reset password

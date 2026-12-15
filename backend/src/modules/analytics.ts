@@ -22,6 +22,7 @@ import {
     tasks,
 } from "../db/schema/tasks_assignments_courses.ts";
 import { batches } from "../db/schema/users_processes.ts";
+import { isTrainerOrAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 
@@ -88,6 +89,10 @@ const getBatchSummaryHandler: SafeRouteHandler<typeof getBatchSummarySpec> = asy
 
     const batch = await getBatch(batch_id);
     if (!batch) return c.json({ message: "Batch not found" }, 404);
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), batch.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const processId = batch.processId;
     const traineeIds = await getBatchTraineeIds(batch_id);
@@ -235,6 +240,10 @@ const getBatchBottlenecksHandler: SafeRouteHandler<typeof getBatchBottlenecksSpe
 
     const batch = await getBatch(batch_id);
     if (!batch) return c.json({ message: "Batch not found" }, 404);
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), batch.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const processId = batch.processId;
     const traineeIds = await getBatchTraineeIds(batch_id);
@@ -403,6 +412,10 @@ const getBatchAttemptsHandler: SafeRouteHandler<typeof getBatchAttemptsSpec> = a
     const batch = await getBatch(batch_id);
     if (!batch) return c.json({ message: "Batch not found" }, 404);
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), batch.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const processId = batch.processId;
     const traineeIds = await getBatchTraineeIds(batch_id);
     if (traineeIds.length === 0) return c.json({ attempts: [], tasks: [], total: 0 }, 200);
@@ -543,6 +556,10 @@ const getTraineeOverviewHandler: SafeRouteHandler<typeof getTraineeOverviewSpec>
     const batch = await getBatch(batch_id);
     if (!batch) return c.json({ message: "Batch or trainee not found" }, 404);
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), batch.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const enrolled = await verifyTraineeInBatch(batch_id, trainee_id);
     if (!enrolled) return c.json({ message: "Batch or trainee not found" }, 404);
 
@@ -612,6 +629,10 @@ const getTraineeAttemptsTimelineHandler: SafeRouteHandler<typeof getTraineeAttem
 
     const batch = await getBatch(batch_id);
     if (!batch) return c.json({ message: "Batch or trainee not found" }, 404);
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), batch.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const enrolled = await verifyTraineeInBatch(batch_id, trainee_id);
     if (!enrolled) return c.json({ message: "Batch or trainee not found" }, 404);

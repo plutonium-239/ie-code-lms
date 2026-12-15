@@ -45,6 +45,7 @@ export const createProcessSpec = createRoute({
             content: { "application/json": { schema: ProcessSchema } },
             description: "Process created successfully",
         },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not a super admin" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Create a new training process with optional banner and profile uploads",
@@ -76,6 +77,7 @@ export const updateProcessSpec = createRoute({
             content: { "application/json": { schema: ProcessSchema } },
             description: "Process updated successfully",
         },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not an admin of this process" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
     description: "Update a process by ID",
@@ -92,6 +94,7 @@ export const getAllProcessesSpec = createRoute({
             content: { "application/json": { schema: ProcessSchema.array() } },
             description: "List of all processes",
         },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not a super admin" },
     },
     description: "Get all processes (Admin view)",
 });
@@ -107,6 +110,10 @@ export const getProcessesByUserSpec = createRoute({
         200: {
             content: { "application/json": { schema: ProcessSchema.array() } },
             description: "List of processes assigned to the user",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not requesting own processes and not an admin",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "User not found" },
     },
@@ -150,6 +157,10 @@ export const createBatchInProcessSpec = createRoute({
     },
     responses: {
         201: { description: "Batch created successfully" }, // Empty 201 response
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
     description: "Create a batch in a process",
@@ -164,6 +175,10 @@ export const getBatchesByProcessSpec = createRoute({
     request: { params: z.object({ process_id: z.uuid() }) },
     responses: {
         200: { content: { "application/json": { schema: BatchSpec.array() } }, description: "All batches fetched" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
     description: "Get all batches for a process",
@@ -186,7 +201,12 @@ export const addUsersToProcessSpec = createRoute({
     },
     responses: {
         201: { description: "Users successfully added to the batch" }, // Empty 201 response
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not an admin of this process" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Batch or Users not found" },
+        422: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Attempting to enroll a super admin with a non-Admin role",
+        },
     },
     description: "Assign one or more users to a batch with a role",
 });
@@ -210,7 +230,12 @@ export const directEnrollSpec = createRoute({
     },
     responses: {
         201: { description: "Users successfully enrolled" },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not an admin of this process" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process or Users not found" },
+        422: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Attempting to enroll a super admin with a non-Admin role",
+        },
     },
     description: "Enroll one or more users directly into a process (without a batch)",
 });
@@ -234,6 +259,10 @@ export const getProcessStatsSpec = createRoute({
             content: { "application/json": { schema: processStatsSchema } },
             description: "Asset counts for the process dashboard",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
     description: "Get total counts of content, tasks, courses, and assignments for a process",
@@ -253,6 +282,7 @@ export const blockUserSpec = createRoute({
     },
     responses: {
         204: { description: "User block status updated successfully" },
+        403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not an admin of this process" },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process or User not found" },
     },
     description: "Toggle block/unblock status for a user within a specific process",

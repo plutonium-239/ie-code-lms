@@ -71,6 +71,10 @@ export const createQuestionSpec = createRoute({
             content: { "application/json": { schema: QuestionSchema } },
             description: "Question created successfully",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
@@ -106,6 +110,10 @@ export const updateQuestionSpec = createRoute({
             content: { "application/json": { schema: QuestionSchema } },
             description: "Question updated successfully",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Question not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
@@ -123,6 +131,10 @@ export const checkQuestionTitleSpec = createRoute({
         200: {
             content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
             description: "Whether the question text is available",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
     },
     description: "Check if a question title is available in a process",
@@ -151,6 +163,10 @@ export const getQuestionsByProcessSpec = createRoute({
         200: {
             content: { "application/json": { schema: QuestionSchema.array() } },
             description: "List of questions for the process",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },

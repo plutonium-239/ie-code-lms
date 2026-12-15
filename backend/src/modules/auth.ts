@@ -21,7 +21,7 @@ import { userProcesses } from "../db/schema/jointables.ts";
 import { users } from "../db/schema/users_processes.ts";
 import { requireAuth } from "../middlewares/auth.ts";
 import { sendMail, sendRegistrationMail } from "../utils/email.ts";
-import { isSuperAdmin } from "../utils/general.ts";
+import { isAdminAnywhere, isProcessAdmin, isSuperAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 
@@ -34,6 +34,10 @@ export const authAPI = new SafeOpenAPIHono();
 
 const registerHandler: SafeRouteHandler<typeof registerSpec> = async c => {
     const body = c.req.valid("json");
+
+    if (!(await isAdminAnywhere(c.get("userId")))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const existing = await db.select().from(users).where(eq(users.empId, body.empId)).limit(1);
 
@@ -180,39 +184,48 @@ authAPI.safeOpenapi(tokenSpec, tokenHandler);
 // # Forgot Password
 
 const forgotPasswordHandler: SafeRouteHandler<typeof forgotPasswordSpec> = async c => {
-    const body = c.req.valid("json");
+    const { empId, processId } = c.req.valid("json");
+    const callerId = c.get("userId");
 
-    const [user] = await db.select().from(users).where(eq(users.empId, body.empId)).limit(1);
-
+    const [user] = await db.select().from(users).where(eq(users.empId, empId)).limit(1);
     if (!user) return c.json({ message: "User not found" }, 404);
 
-    const otp = String(Math.floor(1000 + Math.random() * 9000));
-    const expiry = new Date(Date.now() + 10 * 60 * 1000);
+    const generateOtp = async () => {
+        const otp = String(Math.floor(1000 + Math.random() * 9000));
+        const expiry = new Date(Date.now() + 10 * 60 * 1000);
+        await db
+            .update(users)
+            .set({ passwordResetToken: otp, passwordResetTokenExpiry: expiry })
+            .where(eq(users.id, user.id));
+        return otp;
+    };
 
-    await db
-        .update(users)
-        .set({ passwordResetToken: otp, passwordResetTokenExpiry: expiry })
-        .where(eq(users.id, user.id));
-
-    const isAuthed = c.get("userId") !== undefined;
-
-    if (isAuthed) {
-        return c.json({ token: otp }, 200);
+    // Admin path: Admin of the given process may fetch the OTP for any user enrolled in it.
+    if (callerId && processId && (await isProcessAdmin(callerId, processId))) {
+        const [enrollment] = await db
+            .select({ userId: userProcesses.userId })
+            .from(userProcesses)
+            .where(and(eq(userProcesses.userId, user.id), eq(userProcesses.processId, processId)))
+            .limit(1);
+        if (enrollment) return c.json({ token: await generateOtp() }, 200);
     }
 
-    if (user.email) {
-        try {
-            await sendMail(user.email, "Password Reset", `<p>Your password reset OTP is: <strong>${otp}</strong></p>`);
-        } catch (err) {
-            console.error("[EMAIL] Failed to send password reset email:", err);
-            // request still returns 204, so the 5xx flush never runs for it
-            captureException(err);
-            void flush(2000);
-        }
-        return c.body(null, 204);
-    }
+    // Self-service path: authenticated callers may only request an OTP for their own account.
+    if (callerId && user.id !== callerId) return c.json({ message: "Not authorized" }, 403);
 
-    return c.json({ message: "User not found" }, 404);
+    // The OTP is delivered via the registered email; accounts without one cannot self-serve.
+    if (!user.email) return c.json({ message: "User not found" }, 404);
+
+    const otp = await generateOtp();
+    try {
+        await sendMail(user.email, "Password Reset", `<p>Your password reset OTP is: <strong>${otp}</strong></p>`);
+    } catch (err) {
+        console.error("[EMAIL] Failed to send password reset email:", err);
+        // request still returns 204, so the 5xx flush never runs for it
+        captureException(err);
+        void flush(2000);
+    }
+    return c.body(null, 204);
 };
 
 authAPI.safeOpenapi(forgotPasswordSpec, forgotPasswordHandler);

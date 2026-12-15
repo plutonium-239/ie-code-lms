@@ -34,6 +34,10 @@ export const createTagSpec = createRoute({
             content: { "application/json": { schema: TagSchema.array() } },
             description: "Tags created successfully",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         409: {
             content: { "application/json": { schema: ErrorSchema } },
             description: "Tag already exists in this process",
@@ -56,6 +60,10 @@ export const getTagsByProcessSpec = createRoute({
             content: { "application/json": { schema: TagSchema.array() } },
             description: "List of tags for the process",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
     description: "Get tags for a specific process",
@@ -75,6 +83,10 @@ export const updateTagSpec = createRoute({
     },
     responses: {
         200: { content: { "application/json": { schema: TagSchema } }, description: "Tag updated successfully" },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Tag not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
@@ -104,6 +116,10 @@ export const getContentTagsSpec = createRoute({
             content: { "application/json": { schema: GeneratedTagSchema.array() } },
             description: "List of content tags",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
     },
     description: "Get AI-generated staging tags for a specific content item",
@@ -125,6 +141,10 @@ export const reviewContentTagsSpec = createRoute({
             content: { "application/json": { schema: GeneratedTagSchema.array() } },
             description: "Tags reviewed successfully",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
     description: "Approve or reject staging tags for content",
@@ -141,6 +161,10 @@ export const acceptContentTagsSpec = createRoute({
         200: {
             content: { "application/json": { schema: TagSchema.array() } },
             description: "Tags approved and moved to standard tags",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
     },

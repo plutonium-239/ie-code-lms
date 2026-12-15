@@ -30,7 +30,7 @@ import {
     metaAssignments,
     tasks,
 } from "../db/schema/tasks_assignments_courses.ts";
-import { processes, users } from "../db/schema/users_processes.ts";
+import { processes } from "../db/schema/users_processes.ts";
 import { isSuperAdmin, isTrainerOrAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
@@ -178,10 +178,25 @@ function mapEnrollment(
     };
 }
 
+async function canReadCourse(userId: string, courseId: string, processId: string): Promise<boolean> {
+    if (await isTrainerOrAdmin(userId, processId)) return true;
+    const enrollments = await db
+        .select({ id: courseEnrollments.id })
+        .from(courseEnrollments)
+        .where(and(eq(courseEnrollments.courseId, courseId), eq(courseEnrollments.traineeId, userId)))
+        .limit(1);
+    return enrollments.length > 0;
+}
+
 // # Create Course
 
 const createCourseHandler: SafeRouteHandler<typeof createCourseSpec> = async c => {
     const body = c.req.valid("json");
+    const callerId = c.get("userId");
+
+    if (!(await isTrainerOrAdmin(callerId, body.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const [process] = await db.select().from(processes).where(eq(processes.id, body.processId)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
@@ -193,8 +208,8 @@ const createCourseHandler: SafeRouteHandler<typeof createCourseSpec> = async c =
             description: body.description,
             processId: body.processId,
             thumbnail: body.thumbnail,
-            createdBy: c.get("userId"),
-            updatedBy: c.get("userId"),
+            createdBy: callerId,
+            updatedBy: callerId,
         })
         .returning();
 
@@ -217,7 +232,7 @@ const createCourseHandler: SafeRouteHandler<typeof createCourseSpec> = async c =
                         item,
                         body.processId,
                         new Date().toISOString(),
-                        c.get("userId"),
+                        callerId,
                         msg => {
                             rejectMsg = msg;
                         },
@@ -245,6 +260,10 @@ courseAPI.safeOpenapi(createCourseSpec, createCourseHandler);
 const getAllCoursesHandler: SafeRouteHandler<typeof getAllCoursesSpec> = async c => {
     const { process_id } = c.req.valid("param");
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
@@ -265,6 +284,10 @@ const getCourseByIdHandler: SafeRouteHandler<typeof getCourseByIdSpec> = async c
     const [course] = await db.select().from(courses).where(eq(courses.id, course_id)).limit(1);
     if (!course) return c.json({ message: "Course not found" }, 404);
 
+    if (!(await canReadCourse(c.get("userId"), course_id, course.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const structure = await getCourseStructure(course_id);
     return c.json(mapCourse(course, structure), 200);
 };
@@ -276,14 +299,19 @@ courseAPI.safeOpenapi(getCourseByIdSpec, getCourseByIdHandler);
 const updateCourseHandler: SafeRouteHandler<typeof updateCourseSpec> = async c => {
     const { course_id } = c.req.valid("param");
     const body = c.req.valid("json");
+    const callerId = c.get("userId");
 
     const [existing] = await db.select().from(courses).where(eq(courses.id, course_id)).limit(1);
     if (!existing) return c.json({ message: "Course not found" }, 404);
 
+    if (!(await isTrainerOrAdmin(callerId, existing.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const { modules: _modules, ...courseFields } = body;
     const [updated] = await db
         .update(courses)
-        .set({ ...courseFields, updatedBy: c.get("userId") })
+        .set({ ...courseFields, updatedBy: callerId })
         .where(eq(courses.id, course_id))
         .returning();
 
@@ -320,7 +348,7 @@ const updateCourseHandler: SafeRouteHandler<typeof updateCourseSpec> = async c =
                         item,
                         existing.processId,
                         new Date().toISOString(),
-                        c.get("userId"),
+                        callerId,
                         msg => {
                             rejectMsg = msg;
                         },
@@ -351,6 +379,10 @@ const getAssigneeListHandler: SafeRouteHandler<typeof getAssigneeListSpec> = asy
     const [course] = await db.select().from(courses).where(eq(courses.id, course_id)).limit(1);
     if (!course) return c.json({ message: "Course not found" }, 404);
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), course.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const enrollments = await db.select().from(courseEnrollments).where(eq(courseEnrollments.courseId, course_id));
 
     const dueDateMap = await computeEnrollmentDueDates(enrollments);
@@ -368,9 +400,14 @@ courseAPI.safeOpenapi(getAssigneeListSpec, getAssigneeListHandler);
 const assignCourseHandler: SafeRouteHandler<typeof assignCourseSpec> = async c => {
     const { course_id } = c.req.valid("param");
     const body = c.req.valid("json");
+    const callerId = c.get("userId");
 
     const [course] = await db.select().from(courses).where(eq(courses.id, course_id)).limit(1);
     if (!course) return c.json({ message: "Course not found" }, 404);
+
+    if (!(await isTrainerOrAdmin(callerId, course.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const enrolledRows = await db
         .select({ userId: userProcesses.userId })
@@ -391,8 +428,8 @@ const assignCourseHandler: SafeRouteHandler<typeof assignCourseSpec> = async c =
                 courseId: course_id,
                 traineeId,
                 processId: course.processId,
-                createdBy: c.get("userId"),
-                updatedBy: c.get("userId"),
+                createdBy: callerId,
+                updatedBy: callerId,
             })),
         );
 
@@ -406,6 +443,10 @@ courseAPI.safeOpenapi(assignCourseSpec, assignCourseHandler);
 const checkCourseTitleHandler: SafeRouteHandler<typeof checkCourseTitleSpec> = async c => {
     const { process_id } = c.req.valid("param");
     const { query } = c.req.valid("query");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const existing = await db
         .select()
@@ -426,8 +467,17 @@ const getMyEnrollmentsHandler: SafeRouteHandler<typeof getMyEnrollmentsSpec> = a
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "User or process not found" }, 404);
 
-    const [user] = await db.select().from(users).where(eq(users.id, user_id)).limit(1);
-    if (!user) return c.json({ message: "User or process not found" }, 404);
+    const [targetUser] = await db
+        .select({ id: userProcesses.userId })
+        .from(userProcesses)
+        .where(eq(userProcesses.userId, user_id))
+        .limit(1);
+    if (!targetUser) return c.json({ message: "User or process not found" }, 404);
+
+    const callerId = c.get("userId");
+    if (user_id !== callerId && !(await isTrainerOrAdmin(callerId, process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const enrollments = await db
         .select()
@@ -480,6 +530,11 @@ const getEnrollmentByIdHandler: SafeRouteHandler<typeof getEnrollmentByIdSpec> =
         .limit(1);
     if (!enrollment) return c.json({ message: "Enrollment not found" }, 404);
 
+    const callerId = c.get("userId");
+    if (enrollment.traineeId !== callerId && !(await isTrainerOrAdmin(callerId, enrollment.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const dueDateMap = await computeEnrollmentDueDates([enrollment]);
     return c.json(mapEnrollment(enrollment, dueDateMap.get(enrollment.id) ?? new Date()), 200);
 };
@@ -518,6 +573,11 @@ const getEnrollmentProgressHandler: SafeRouteHandler<typeof getEnrollmentProgres
         .where(eq(courseEnrollments.id, enrollment_id))
         .limit(1);
     if (!enrollment) return c.json({ message: "Enrollment not found" }, 404);
+
+    const callerId = c.get("userId");
+    if (enrollment.traineeId !== callerId && !(await isTrainerOrAdmin(callerId, enrollment.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const modules = await db
         .select()
@@ -597,6 +657,10 @@ const startCourseItemHandler: SafeRouteHandler<typeof startCourseItemSpec> = asy
         .where(eq(courseEnrollments.id, enrollment_id))
         .limit(1);
     if (!enrollment) return c.json({ message: "Enrollment or item not found" }, 404);
+
+    if (enrollment.traineeId !== c.get("userId")) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const [item] = await db.select().from(courseItems).where(eq(courseItems.id, item_id)).limit(1);
     if (!item) return c.json({ message: "Enrollment or item not found" }, 404);
@@ -737,6 +801,10 @@ const submitCourseItemHandler: SafeRouteHandler<typeof submitCourseItemSpec> = a
         .limit(1);
     if (!enrollment) return c.json({ message: "Enrollment or item not found" }, 404);
 
+    if (enrollment.traineeId !== c.get("userId")) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const [item] = await db.select().from(courseItems).where(eq(courseItems.id, item_id)).limit(1);
     if (!item) return c.json({ message: "Enrollment or item not found" }, 404);
 
@@ -869,6 +937,7 @@ courseAPI.safeOpenapi(submitCourseItemSpec, submitCourseItemHandler);
 
 const reassignEnrollmentHandler: SafeRouteHandler<typeof reassignEnrollmentSpec> = async c => {
     const { enrollment_id } = c.req.valid("param");
+    const callerId = c.get("userId");
 
     const [original] = await db
         .select()
@@ -876,6 +945,10 @@ const reassignEnrollmentHandler: SafeRouteHandler<typeof reassignEnrollmentSpec>
         .where(eq(courseEnrollments.id, enrollment_id))
         .limit(1);
     if (!original) return c.json({ message: "Enrollment not found" }, 404);
+
+    if (!(await isTrainerOrAdmin(callerId, original.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     if (original.status !== "Failed") {
         return c.json({ message: "Enrollment must be in Failed status to be reassigned" }, 422);
@@ -888,8 +961,8 @@ const reassignEnrollmentHandler: SafeRouteHandler<typeof reassignEnrollmentSpec>
             traineeId: original.traineeId,
             processId: original.processId,
             reassignedIndex: original.reassignedIndex + 1,
-            createdBy: c.get("userId"),
-            updatedBy: c.get("userId"),
+            createdBy: callerId,
+            updatedBy: callerId,
         });
 
     return c.body(null, 201);

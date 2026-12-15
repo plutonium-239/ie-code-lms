@@ -14,6 +14,7 @@ import { questions } from "../db/schema/content_questions.ts";
 import { taskQuestions } from "../db/schema/jointables.ts";
 import { tasks } from "../db/schema/tasks_assignments_courses.ts";
 import { processes } from "../db/schema/users_processes.ts";
+import { isTrainerOrAdmin } from "../utils/general.ts";
 import type { SafeRouteHandler } from "../utils/route-typing.ts";
 import { SafeOpenAPIHono } from "../utils/route-typing.ts";
 
@@ -71,6 +72,10 @@ function mapTask(task: typeof tasks.$inferSelect, questionIds: string[]): z.infe
 
 const createTaskHandler: SafeRouteHandler<typeof createTaskSpec> = async c => {
     const body = c.req.valid("json");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), body.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const [process] = await db.select().from(processes).where(eq(processes.id, body.processId)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
@@ -175,6 +180,10 @@ const updateTaskHandler: SafeRouteHandler<typeof updateTaskSpec> = async c => {
 
     const [existing] = await db.select().from(tasks).where(eq(tasks.id, task_id)).limit(1);
     if (!existing) return c.json({ message: "Task not found" }, 404);
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), existing.processId))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     if (existing.status !== "Draft") {
         const touchedProtected = protectedFields.some(f => f in body && body[f] !== undefined);
@@ -284,6 +293,10 @@ const getTasksByProcessHandler: SafeRouteHandler<typeof getTasksByProcessSpec> =
     const { process_id } = c.req.valid("param");
     const query = c.req.valid("query");
 
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
+
     const [process] = await db.select().from(processes).where(eq(processes.id, process_id)).limit(1);
     if (!process) return c.json({ message: "Process not found" }, 404);
 
@@ -317,6 +330,9 @@ const getTaskByIdHandler: SafeRouteHandler<typeof getTaskByIdSpec> = async c => 
     const [task] = await db.select().from(tasks).where(eq(tasks.id, task_id)).limit(1);
     if (!task) return c.json({ message: "Task not found" }, 404);
 
+    // NOTE: trainee access to individual task reads is not yet gated (Player fetches tasks
+    // directly); the assigned-check work is tracked in docs/flows/authorization.md.
+
     const questionIds = await getTaskQuestionIds(task_id);
     return c.json(mapTask(task, questionIds), 200);
 };
@@ -328,6 +344,10 @@ taskAPI.safeOpenapi(getTaskByIdSpec, getTaskByIdHandler);
 const checkTaskTitleHandler: SafeRouteHandler<typeof checkTaskTitleSpec> = async c => {
     const { process_id } = c.req.valid("param");
     const { title } = c.req.valid("query");
+
+    if (!(await isTrainerOrAdmin(c.get("userId"), process_id))) {
+        return c.json({ message: "Not authorized" }, 403);
+    }
 
     const existing = await db
         .select()

@@ -51,6 +51,10 @@ export const createContentSpec = createRoute({
             content: { "application/json": { schema: ContentSchema } },
             description: "Content created successfully",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
@@ -81,6 +85,10 @@ export const updateContentSpec = createRoute({
             content: { "application/json": { schema: ContentSchema } },
             description: "Content updated successfully",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Content not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
     },
@@ -109,6 +117,10 @@ export const getContentByProcessSpec = createRoute({
         200: {
             content: { "application/json": { schema: ContentSchema.array() } },
             description: "List of content for the process",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
@@ -140,6 +152,10 @@ export const checkContentTitleSpec = createRoute({
         200: {
             content: { "application/json": { schema: z.object({ available: z.boolean() }) } },
             description: "Whether the title is available",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
     },
     description: "Check if a content title is available in a process",

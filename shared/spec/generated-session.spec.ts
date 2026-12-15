@@ -45,6 +45,10 @@ export const generateSessionSpec = createRoute({
             content: { "application/json": { schema: GeneratedSessionSchema } },
             description: "Session generated successfully",
         },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
+        },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },
         502: { content: { "application/json": { schema: ErrorSchema } }, description: "AI service error" },
@@ -63,6 +67,10 @@ export const getAllSessionsSpec = createRoute({
         200: {
             content: { "application/json": { schema: GeneratedSessionSchema.array() } },
             description: "List of all generated sessions",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Process not found" },
     },
@@ -85,6 +93,10 @@ export const bulkChangeSessionStatusSpec = createRoute({
         200: {
             content: { "application/json": { schema: GeneratedSessionSchema } },
             description: "Session status updated",
+        },
+        403: {
+            content: { "application/json": { schema: ErrorSchema } },
+            description: "Not a trainer/admin of this process",
         },
         404: { content: { "application/json": { schema: ErrorSchema } }, description: "Session not found" },
         422: { content: { "application/json": { schema: ErrorSchema } }, description: "Validation failed" },

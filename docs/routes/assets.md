@@ -11,11 +11,11 @@ Issue a presigned S3 PUT URL for direct client-side file upload.
 
 ### What the route does
 1. Validates the request body.
-2. Loads the authenticated user's `permissions` (and, depending on `useCase`, their `user_processes` roles).
-3. Checks the user is authorized for the requested `useCase`:
-   - `course-content`: `permissions` includes `Add Content` or `All`.
-   - `process-banner` / `process-profile-picture`: `processId` provided — user has role `Admin` in `user_processes` for that process; `processId` absent — `permissions` includes `All`.
-   - `user-profile-picture`: `permissions` includes `All`, or has at least one `user_processes` row with role `Admin` or `Trainer`.
+2. Checks the user is authorized for the requested `useCase` (see `docs/flows/authorization.md`):
+   - `course-content`: Trainer or Admin of `processId` in `user_processes`.
+   - `process-banner` / `process-profile-picture`: Admin of `processId` in `user_processes`.
+   - `user-profile-picture`: at least one `user_processes` row with role `Admin` or `Trainer`.
+   - Super admins pass every use case.
 4. Rejects the request if the declared `contentLength` exceeds 200 MB.
 5. Derives an S3 key and generates a presigned PUT URL with binding conditions.
 6. Returns the presigned URL and the S3 key.
@@ -29,16 +29,15 @@ Issue a presigned S3 PUT URL for direct client-side file upload.
 | `contentType`   | `string`                                                                                         | Yes      | MIME type, e.g. `video/mp4`, `image/png`. Bound into the signed URL.                                                                                                                                                     |
 | `contentLength` | `integer`                                                                                        | Yes      | Declared file size in bytes (`file.size` client-side). Rejected with 422 if over 200 MB. Bound into the signed URL as the exact `Content-Length`, so S3 rejects uploads whose actual size differs.                       |
 | `useCase`       | `enum('course-content' / 'process-banner' / 'process-profile-picture' / 'user-profile-picture')` | Yes      | Determines the permission gate and the S3 key prefix.                                                                                                                                                                    |
-| `processId`     | `UUID`                                                                                           | No       | Only used for `process-banner` / `process-profile-picture`. When provided, the user must be an admin of that process. When omitted, the user must have `All` permission (new-process case). Ignored for other use cases. |
+| `processId`     | `UUID`                                                                                           | No       | Required for `course-content`, `process-banner` and `process-profile-picture` — the process whose Trainer/Admin gate applies. Ignored for `user-profile-picture`.                                                                                                                        |
 
 #### Database objects touched
 
 **`users` table**
-- Query by `id` = authenticated `userId` to read `permissions`.
+- Query by `id` = authenticated `userId` to read `is_super_admin`.
 
 **`user_processes` table**
-- For `process-banner` / `process-profile-picture` with `processId` provided: query by `userId` = authenticated `userId`, `processId` = request `processId`, `role` = `Admin` to confirm the user is an admin of that process.
-- For `user-profile-picture`: query by `userId` = authenticated `userId`, `role` IN (`Admin`, `Trainer`) to confirm the user is an admin or trainer of at least one process.
+- Role checks per use case: `course-content` and `process-banner`/`process-profile-picture` look up the caller's role for `processId`; `user-profile-picture` checks for any `Admin`/`Trainer` row.
 
 No writes are performed against the database by this route. The S3 object is created by the client's PUT to the presigned URL, not by this handler.
 
