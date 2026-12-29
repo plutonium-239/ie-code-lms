@@ -20,15 +20,15 @@
     "new-migration": "bun shared/migration_helper"
   },
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@typescript/native-preview": "^7.0.0-dev.20260707.2",
-    "concurrently": "^10.0.3",
-    "drizzle-kit": "^0.31.10",
+    "concurrently": "^10.1.0",
+    "drizzle-kit": "^0.31.11",
     "mprocs": "^0.9.6",
-    "oxfmt": "^0.51.0",
-    "oxlint": "^1.74.0"
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0"
   },
   "overrides": {
     "esbuild": "^0.25.0"
